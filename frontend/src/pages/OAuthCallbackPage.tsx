@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/Card";
 import { useAuth } from "@/contexts/AuthContext";
 import { ApiError } from "@/lib/api";
-import { oauthRedirectUri } from "@/lib/cognitoOAuth";
+import { claimOAuthCode, oauthRedirectUri } from "@/lib/cognitoOAuth";
 import { takeAuthNext } from "@/lib/authNext";
 
 const LINK_RETRY_KEY = "motorclub_oauth_link_retry";
@@ -30,6 +30,12 @@ export default function OAuthCallbackPage() {
     const code = params.get("code");
     if (!code) {
       setError(t("oauthMissingCode"));
+      return;
+    }
+    // The code is used once: take it out of the address so back or refresh never sends it again.
+    window.history.replaceState(window.history.state, "", "/auth/callback");
+    if (!claimOAuthCode(code)) {
+      setError(t("oauthRetry"));
       return;
     }
 

@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { clearPendingGoogleSignup, readPendingGoogleSignup, savePendingGoogleSignup } from "@/lib/googleSignup";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, type AuthResponse, type OAuthConfig, type User } from "@/lib/api";
-import { buildGoogleAuthorizeUrl } from "@/lib/cognitoOAuth";
+import { buildCognitoLogoutUrl, markGoogleStart } from "@/lib/cognitoOAuth";
 import { prefetchAppData } from "@/lib/prefetch";
 
 interface AuthContextType {
@@ -95,7 +95,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loginWithGoogle = async () => {
     const config = await api.getOAuthConfig();
-    window.location.href = buildGoogleAuthorizeUrl(config);
+    // Out of Cognito's own session first; the site continues to Google when it comes back (App).
+    const logoutUrl = buildCognitoLogoutUrl(config);
+    markGoogleStart();
+    window.location.href = logoutUrl;
   };
 
   const completeOAuthLogin = async (data: { code: string; redirect_uri: string }) => {

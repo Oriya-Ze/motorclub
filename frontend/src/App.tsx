@@ -1,6 +1,8 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { api } from "@/lib/api";
+import { buildGoogleAuthorizeUrl, clearGoogleStart, pendingGoogleStart } from "@/lib/cognitoOAuth";
 import Layout from "@/components/Layout";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import HomePage from "@/pages/HomePage";
@@ -55,9 +57,22 @@ function WorkshopRedirect() {
 }
 
 export default function App() {
+  // Back from the Cognito sign-out on the way to Google: carry on to Google (see loginWithGoogle).
+  const [googleStart] = useState(() => pendingGoogleStart());
+  useEffect(() => {
+    if (!googleStart) return;
+    clearGoogleStart();
+    api
+      .getOAuthConfig()
+      .then((config) => window.location.replace(buildGoogleAuthorizeUrl(config)))
+      .catch(() => window.location.replace("/auth"));
+  }, [googleStart]);
+
   useEffect(() => {
     preloadAllPagesWhenIdle();
   }, []);
+
+  if (googleStart) return <LogoLoader fullScreen />;
 
   return (
     <BrowserRouter>

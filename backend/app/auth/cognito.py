@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.base import AuthProvider, AuthTokens, AuthUser
 from app.config import settings
+from app.logging_config import get_logger
 from app.auth.validation import (
     validate_email_format,
     validate_full_name,
@@ -35,6 +36,8 @@ from app.services.pending_signup import (
 
 _jwks_cache: dict | None = None
 
+
+logger = get_logger(__name__)
 
 _SUB = re.compile(r"^[0-9a-fA-F-]{36}$")
 
@@ -558,6 +561,12 @@ class CognitoAuthProvider(AuthProvider):
             )
 
         if response.status_code != 200:
+            # Cognito's reason (e.g. invalid_grant for a code used twice or issued to a user that is gone). No tokens here.
+            try:
+                reason = response.json().get("error")
+            except ValueError:
+                reason = None
+            logger.warning("OAuth code exchange refused: status=%s error=%s", response.status_code, reason)
             raise HTTPException(status_code=401, detail="OAuth sign-in failed")
 
         auth_result = response.json()
