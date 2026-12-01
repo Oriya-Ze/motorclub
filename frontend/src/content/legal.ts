@@ -80,7 +80,7 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
       ],
     },
     terms: {
-      lastUpdated: "9 בנובמבר 2026",
+      lastUpdated: "1 בדצמבר 2026",
       intro:
         "ברוכים הבאים ל-MotorClub IL. השימוש באפליקציה כפוף לתנאים אלה. אם אינך מסכים/ה — אל תשתמש/י בשירות.",
       sections: [
@@ -143,7 +143,9 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
             "פרטי העסק שנמסרו בבקשת השדרוג ובהגדרות העסק נכונים, ומי שמגיש/ה אותם מורשה לפעול בשם העסק.",
             "האחריות למוצרים ולשירותים שהעסק מציע, למחיריהם, לאיכותם ולעמידה בדין, כולל דיני הגנת הצרכן, היא של העסק בלבד. הנהלת האתר אינה צד לעסקה בין העסק ללקוחותיו.",
             "פרטי העסק, המוצרים, השירותים והביקורות מוצגים לכל משתמשי האתר.",
-            "הנהלת האתר רשאית לבדוק בקשה לפרופיל עסקי, לאשר או לדחות אותה, ולהסיר פרופיל עסקי, מוצר או שירות לפי שיקול דעתה.",
+            "הנהלת האתר רשאית לבדוק בקשה לפרופיל עסקי, לאשר או לדחות אותה, ולהסיר פרופיל עסקי, מוצר או שירות, בכל שלב שהוא לפי שיקול דעתה.",
+            "פתיחת פרופיל עסקי וניהולו אינם כרוכים כיום בתשלום. הנהלת האתר רשאית לקבוע בעתיד דמי שימוש סמליים לפרופיל עסקי. על כך תימסר הודעה מראש לבעלי הפרופילים העסקיים, לפחות 30 יום לפני תחילת החיוב, ולא ייגבה תשלום בלי הסכמה מפורשת של העסק. עסק שלא יסכים לתשלום יוכל לסגור את הפרופיל העסקי בלי כל חיוב.",
+            "הנהלת האתר רשאית לשנות את התנאים לעסקים בכל שלב. הנוסח העדכני מוצג תמיד בעמוד זה, והמשך השימוש בפרופיל העסקי אחרי השינוי מהווה הסכמה לנוסח המעודכן.",
           ],
         },
         {
@@ -225,7 +227,7 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
       ],
     },
     terms: {
-      lastUpdated: "November 9, 2026",
+      lastUpdated: "December 1, 2026",
       intro:
         "Welcome to MotorClub IL. By using the app you agree to these terms. If you do not agree, do not use the service.",
       sections: [
@@ -288,7 +290,9 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
             "The business details given in the upgrade request and in the business settings are accurate, and whoever submits them is authorized to act on behalf of the business.",
             "The business alone is responsible for the products and services it offers, their prices and quality, and compliance with the law, including consumer protection law. The site's management is not a party to any transaction between the business and its customers.",
             "The business details, products, services and reviews are shown to all users of the site.",
-            "The site's management may review a business profile request, approve or reject it, and remove a business profile, product or service at its discretion.",
+            "The site's management may review a business profile request, approve or reject it, and remove a business profile, product or service at any stage, at its discretion.",
+            "Opening and running a business profile is currently free of charge. The site's management may introduce a nominal fee for business profiles in the future. Business profile owners will be notified at least 30 days before any charge begins, and no payment will be collected without the business's explicit consent. A business that does not agree to the fee may close its business profile at no charge.",
+            "The site's management may change these terms for businesses at any stage. The current version is always shown on this page, and continuing to use the business profile after a change constitutes acceptance of the updated version.",
           ],
         },
         {
