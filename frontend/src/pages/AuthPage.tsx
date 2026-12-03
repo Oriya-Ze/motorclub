@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
+import ConfirmPasswordField from "@/components/ConfirmPasswordField";
 import TurnstileWidget from "@/components/TurnstileWidget";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader } from "@/components/ui/Card";
@@ -32,6 +33,7 @@ export default function AuthPage() {
   // emailed code, ask for it again so confirming can still sign the member in.
   const [askPasswordOnConfirm] = useState(() => form.mode === "confirm" && !form.password);
   const [showPassword, setShowPassword] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -114,6 +116,10 @@ export default function AuthPage() {
       const validationError = validateRegisterForm(form);
       if (validationError) {
         toast.error(t(validationError));
+        return;
+      }
+      if (form.password !== confirmPassword) {
+        toast.error(t("authValidation.passwordMismatch"));
         return;
       }
       if (usernameStatus === "taken") {
@@ -421,6 +427,15 @@ export default function AuthPage() {
                   <p className="text-xs text-muted-foreground">{t("authValidation.passwordHint")}</p>
                 )}
               </div>
+            )}
+
+            {mode === "register" && (
+              <ConfirmPasswordField
+                password={form.password}
+                value={confirmPassword}
+                onChange={setConfirmPassword}
+                show={showPassword}
+              />
             )}
 
             {mode === "register" && (

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
+import ConfirmPasswordField from "@/components/ConfirmPasswordField";
 import { api } from "@/lib/api";
 import { CODE_DIGITS, digitsOnly } from "@/lib/numericInput";
 
@@ -17,6 +18,7 @@ export default function ResetPasswordPage() {
   const [email, setEmail] = useState(searchParams.get("email") ?? "");
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   const resetPassword = useMutation({
     mutationFn: () => api.resetPassword({ email, code, new_password: password }),
@@ -45,6 +47,10 @@ export default function ResetPasswordPage() {
             className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
+              if (password !== confirmPassword) {
+                toast.error(t("authValidation.passwordMismatch"));
+                return;
+              }
               resetPassword.mutate();
             }}
           >
@@ -78,8 +84,10 @@ export default function ResetPasswordPage() {
                 required
                 minLength={8}
                 dir="ltr"
+                autoComplete="new-password"
               />
             </div>
+            <ConfirmPasswordField password={password} value={confirmPassword} onChange={setConfirmPassword} />
             <Button type="submit" className="w-full" disabled={resetPassword.isPending}>
               {resetPassword.isPending ? "..." : t("resetPasswordBtn")}
             </Button>

@@ -448,6 +448,10 @@ export default function SettingsPage() {
                     onSubmit={(e) => {
                       e.preventDefault();
                       const fd = new FormData(e.currentTarget);
+                      if (fd.get("newPass") !== fd.get("confirmPass")) {
+                        toast.error(t("authValidation.passwordMismatch"));
+                        return;
+                      }
                       changePassword.mutate({
                         current: fd.get("current") as string,
                         newPass: fd.get("newPass") as string,
@@ -457,6 +461,7 @@ export default function SettingsPage() {
                   >
                     <Input name="current" type="password" placeholder={t("currentPassword")} dir="ltr" autoComplete="current-password" />
                     <Input name="newPass" type="password" placeholder={t("newPassword")} dir="ltr" autoComplete="new-password" />
+                    <Input name="confirmPass" type="password" placeholder={t("authValidation.confirmPassword")} aria-label={t("authValidation.confirmPassword")} dir="ltr" autoComplete="new-password" />
                     <Button type="submit" variant="outline" size="sm" disabled={changePassword.isPending}>
                       {t("changePassword")}
                     </Button>
