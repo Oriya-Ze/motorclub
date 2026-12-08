@@ -73,7 +73,7 @@ export default function MyProducts() {
               {product.vehicle_id && product.image_urls?.[0] ? (
                 <StoredImage sourceKey={product.image_urls[0]} className="h-16 w-16 shrink-0 rounded-xl bg-black" loading="lazy" />
               ) : product.image_urls?.[0] ? (
-                <OwnerMediaThumb storageKey={product.image_urls[0]} className="h-16 w-16 shrink-0 rounded-xl bg-black" />
+                <OwnerMediaThumb fit="cover" storageKey={product.image_urls[0]} className="h-16 w-16 shrink-0 rounded-xl bg-black" />
               ) : (
                 <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-muted">
                   <Package className="h-5 w-5 text-muted-foreground" aria-hidden />

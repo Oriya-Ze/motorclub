@@ -25,14 +25,17 @@ export default function ProductCard({
   const { t } = useTranslation();
   const image = product.image_urls?.[0];
   const seller = product.seller;
+  // Product photos are square and always fill the frame. A car for sale shows its (wide) vehicle photos as before.
+  const fit = product.vehicle_id ? "smart" : "cover";
   return (
     <article className={cn("flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card", className)}>
       <div className={cn("relative aspect-square overflow-hidden", image ? "bg-black" : "bg-muted/40")}>
         {image ? (
           imageSrc ? (
-            <FitImage src={imageSrc} alt="" className="absolute inset-0 h-full w-full" />
+            <FitImage fit={fit} src={imageSrc} alt="" className="absolute inset-0 h-full w-full" />
           ) : (
             <StoredImage
+              fit={fit}
               sourceKey={image}
               preferredKey={pickStoredImageUrl(image, null, "detail")}
               className="absolute inset-0 h-full w-full"

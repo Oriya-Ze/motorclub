@@ -19,6 +19,8 @@ interface PostImageAdjustProps {
   busy?: boolean;
   /** The ratio the crop starts at; 4:3 unless given. */
   initialAspect?: (typeof ASPECTS)[number]["value"];
+  /** Keep the starting ratio: no ratio choice, only position and zoom (product photos are always square). */
+  fixedAspect?: boolean;
   onCancel: () => void;
   onReset: () => void;
   onApply: (file: File) => void;
@@ -31,6 +33,7 @@ export default function PostImageAdjust({
   canReset,
   busy = false,
   initialAspect = 4 / 3,
+  fixedAspect = false,
   onCancel,
   onReset,
   onApply,
@@ -75,9 +78,9 @@ export default function PostImageAdjust({
     <div className="rounded-2xl border border-border bg-muted/20 p-3 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-medium">{t("composer.cropTitle")}</p>
-        <p className="text-xs text-muted-foreground">{t("composer.cropOptional")}</p>
+        <p className="text-xs text-muted-foreground">{t(fixedAspect ? "composer.cropSquare" : "composer.cropOptional")}</p>
       </div>
-      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("composer.cropRatio")}>
+      {!fixedAspect && <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("composer.cropRatio")}>
         {ASPECTS.map((option) => (
           <button
             key={option.id}
@@ -97,7 +100,7 @@ export default function PostImageAdjust({
             {option.id}
           </button>
         ))}
-      </div>
+      </div>}
       <div className="relative h-64 overflow-hidden rounded-xl bg-black">
         <Cropper
           image={src}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import FitImage from "@/components/FitImage";
+import FitImage, { type ImageFit } from "@/components/FitImage";
 import StoredImage from "@/components/StoredImage";
 import { API_BASE } from "@/lib/media";
 import { derivedImageVariantKey } from "@/lib/postMedia";
@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
  * Private keys have no public URL, so they are read through the owner-only access endpoint; public ones come
  * from their processed thumbnail.
  */
-export default function OwnerMediaThumb({ storageKey, className }: { storageKey: string; className?: string }) {
+export default function OwnerMediaThumb({ storageKey, className, fit }: { storageKey: string; className?: string; fit?: ImageFit }) {
   const isPrivate = storageKey.includes("/private/");
   const [src, setSrc] = useState("");
   useEffect(() => {
@@ -36,7 +36,7 @@ export default function OwnerMediaThumb({ storageKey, className }: { storageKey:
       if (blobUrl) URL.revokeObjectURL(blobUrl);
     };
   }, [storageKey, isPrivate]);
-  if (!isPrivate) return <StoredImage sourceKey={storageKey} preferredKey={derivedImageVariantKey(storageKey, "thumb")} className={className} />;
+  if (!isPrivate) return <StoredImage fit={fit} sourceKey={storageKey} preferredKey={derivedImageVariantKey(storageKey, "thumb")} className={className} />;
   if (!src) return <div className={cn("bg-muted", className)} />;
-  return <FitImage src={src} alt="" className={cn("bg-muted", className)} />;
+  return <FitImage fit={fit} src={src} alt="" className={cn("bg-muted", className)} />;
 }

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import FitImage from "@/components/FitImage";
+import { centerSquareFile } from "@/lib/cropImage";
 import OwnerMediaThumb from "@/components/OwnerMediaThumb";
 import { categoryFields, fieldLabel, PRODUCT_CATEGORIES, type ProductField } from "@/lib/productFields";
 import PostImageAdjust from "@/components/PostImageAdjust";
@@ -184,10 +185,12 @@ export default function ProductEditor({ open, onClose, onSaved, product }: Produ
         continue;
       }
       try {
-        const result = await api.uploadMedia(file, "product");
+        // Every product photo is a square: the middle of the photo, which the seller can then reposition.
+        const square = await centerSquareFile(file).catch(() => file);
+        const result = await api.uploadMedia(square, "product");
         setImages((prev) => [...prev, result.reference].slice(0, MAX_IMAGES));
         setLocalFiles((prev) => ({ ...prev, [result.reference]: file }));
-        const preview = URL.createObjectURL(file);
+        const preview = URL.createObjectURL(square);
         setLocalPreviews((prev) => ({ ...prev, [result.reference]: preview }));
         // Measured on the device; downloading the upload just to read its size would cost a transfer.
         const probe = new Image();
@@ -282,9 +285,9 @@ export default function ProductEditor({ open, onClose, onSaved, product }: Produ
                 {images.map((image, index) => (
                   <li key={`${image}-${index}`} className="flex items-center gap-2">
                     {localPreviews[image] ? (
-                      <FitImage src={localPreviews[image]} alt="" className="h-14 w-14 rounded-lg bg-black" />
+                      <FitImage fit="cover" src={localPreviews[image]} alt="" className="h-14 w-14 rounded-lg bg-black" />
                     ) : (
-                      <OwnerMediaThumb className="h-14 w-14 rounded-lg bg-black" storageKey={image} />
+                      <OwnerMediaThumb fit="cover" className="h-14 w-14 rounded-lg bg-black" storageKey={image} />
                     )}
                     <span className="text-xs">{index === 0 ? t("productEditor.primary") : index + 1}</span>
                     <button type="button" className="min-h-8 rounded-lg border px-2 text-xs" disabled={index === 0} onClick={() => setImages((prev) => { const next = prev.slice(); const [item] = next.splice(index, 1); next.unshift(item); return next; })}>{t("productEditor.makePrimary")}</button>
@@ -347,6 +350,7 @@ export default function ProductEditor({ open, onClose, onSaved, product }: Produ
             src={adjust.src}
             fileName="product.jpg"
             initialAspect={1}
+            fixedAspect
             canReset={false}
             onCancel={() => closeAdjust()}
             onReset={() => closeAdjust()}
