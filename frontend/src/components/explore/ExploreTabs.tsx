@@ -1,10 +1,10 @@
-import { Camera, Store, Warehouse } from "lucide-react";
+import { ShoppingBag, Store, Warehouse } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { EXPLORE_TABS, type ExploreTab } from "./types";
 
-const TAB_META: Record<ExploreTab, { icon: typeof Camera; labelKey: string }> = {
-  photos: { icon: Camera, labelKey: "exploreTabPhotos" },
+const TAB_META: Record<ExploreTab, { icon: typeof ShoppingBag; labelKey: string }> = {
+  shop: { icon: ShoppingBag, labelKey: "marketplace" },
   vehicles: { icon: Warehouse, labelKey: "exploreTabVehicles" },
   businesses: { icon: Store, labelKey: "exploreTabBusinesses" },
 };

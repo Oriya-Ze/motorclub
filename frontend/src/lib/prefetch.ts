@@ -39,7 +39,8 @@ export function prefetchAppData(queryClient: QueryClient) {
 const routePrefetch: Record<string, (qc: QueryClient) => void> = {
   "/": prefetchFeed,
   "/explore": (qc) => {
-    void qc.prefetchQuery({ queryKey: ["explore-posts"], queryFn: () => api.explorePosts() });
+    // The shop is the first tab; same key and request as MarketplacePage with no filters.
+    void qc.prefetchQuery({ queryKey: ["product-page", "", "", "newest", "", ""], queryFn: () => api.getProducts({ sort: "newest", limit: 24 }) });
     void qc.prefetchQuery({ queryKey: ["explore-vehicles"], queryFn: () => api.exploreVehicles() });
     void qc.prefetchQuery({ queryKey: ["services", "", ""], queryFn: () => api.getServices({}) });
   },

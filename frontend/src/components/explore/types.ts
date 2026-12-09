@@ -1,8 +1,9 @@
-export type ExploreTab = "photos" | "vehicles" | "businesses";
+export type ExploreTab = "shop" | "vehicles" | "businesses";
 
-export const EXPLORE_TABS: ExploreTab[] = ["photos", "vehicles", "businesses"];
+export const EXPLORE_TABS: ExploreTab[] = ["shop", "vehicles", "businesses"];
 
 export function parseExploreTab(value: string | null): ExploreTab {
   if (value === "vehicles" || value === "businesses") return value;
-  return "photos";
+  // The shop took the place of the photos tab; old ?tab=photos and ?tab=tags links open it.
+  return "shop";
 }

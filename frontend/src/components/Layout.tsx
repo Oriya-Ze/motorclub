@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bell, Building2, Calendar, Compass, Home, Menu, MessageSquare, Plus, Settings,
-  ShoppingBag, UserCircle, Users, X,
+  UserCircle, Users, X,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -31,7 +31,6 @@ const navItems = [
   { to: "/explore", label: "explore", icon: Compass },
   { to: "/groups", label: "groups", icon: Users },
   { to: "/events", label: "events", icon: Calendar },
-  { to: "/marketplace", label: "marketplace", icon: ShoppingBag },
   { to: "/forums", label: "forums", icon: MessageSquare },
   { to: "/services", label: "services", icon: Building2 },
 ];

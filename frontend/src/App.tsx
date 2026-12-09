@@ -31,7 +31,6 @@ const ForumTopicsPage = lazy(pageLoaders.forumTopics);
 const ForumTopicPage = lazy(pageLoaders.forumTopic);
 const MessagesRedirect = lazy(pageLoaders.messages);
 const EventsPage = lazy(pageLoaders.events);
-const MarketplacePage = lazy(pageLoaders.marketplace);
 const ServicesPage = lazy(pageLoaders.services);
 const ProfilePage = lazy(pageLoaders.profile);
 const SettingsPage = lazy(pageLoaders.settings);
@@ -42,6 +41,14 @@ const AdminConsole = lazy(() => import("@/pages/admin/AdminConsole"));
 
 /** A member who joined with Google finishes setup (username and terms) before anything else; the terms stay readable. */
 const SETUP_OPEN_PATHS = ["/auth", "/privacy-policy", "/terms-of-service"];
+
+/** The shop lives under Explore. Old /marketplace links (notifications, ?product=, ?mine=1, ?create=1) keep working. */
+function ShopRedirect() {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  params.set("tab", "shop");
+  return <Navigate to={`/explore?${params.toString()}`} replace />;
+}
 
 function AccountSetupGate() {
   const { user } = useAuth();
@@ -120,7 +127,7 @@ export default function App() {
             <Route path="messages" element={<MessagesRedirect />} />
             <Route path="messages/:conversationId" element={<MessagesRedirect />} />
             <Route path="events" element={<EventsPage />} />
-            <Route path="marketplace" element={<MarketplacePage />} />
+            <Route path="marketplace" element={<ShopRedirect />} />
             <Route path="services" element={<ServicesPage />} />
             <Route path="profile" element={<ProfilePage />} />
             <Route path="profile/:userId" element={<ProfilePage />} />

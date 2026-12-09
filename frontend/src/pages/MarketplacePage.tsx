@@ -17,7 +17,8 @@ import { cn } from "@/lib/utils";
 
 const CATEGORIES = ["vehicles", "spareParts", "accessories", "other"] as const;
 
-export default function MarketplacePage() {
+/** The shop. Since it moved under Explore it is shown there as a tab (embedded); /marketplace redirects to it. */
+export default function MarketplacePage({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [category, setCategory] = useState<string>("");
@@ -74,14 +75,18 @@ export default function MarketplacePage() {
   }, [searchParams, setSearchParams]);
 
   if (isLoading && !mine) {
-    return <CardGridSkeleton count={8} className="grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" />;
+    return <CardGridSkeleton count={8} className={cn("grid-cols-2 gap-3 sm:grid-cols-3", !embedded && "lg:grid-cols-4 xl:grid-cols-5")} />;
   }
 
   return (
-    <div className="space-y-4 pb-20 md:pb-6">
+    <div className={cn("space-y-4", !embedded && "pb-20 md:pb-6")}>
       <div className="flex items-center justify-between gap-3">
         <div>
-          <PageHeading>{t("productEditor.shopTitle")}</PageHeading>
+          {embedded ? (
+            <h2 className="font-display text-xl tracking-wide">{t("productEditor.shopTitle")}</h2>
+          ) : (
+            <PageHeading>{t("productEditor.shopTitle")}</PageHeading>
+          )}
           <p className="text-sm text-muted-foreground">{t("productEditor.shopBody")}</p>
         </div>
           <Button size="sm" onClick={() => setShowCreate(true)}>
@@ -167,10 +172,10 @@ export default function MarketplacePage() {
           icon={ShoppingBag}
           title={t("noProducts")}
           description={t("marketplaceEmptyCta")}
-          action={<Link to="/explore"><Button variant="outline" size="sm">{t("explore")}</Button></Link>}
+          action={embedded ? undefined : <Link to="/explore"><Button variant="outline" size="sm">{t("explore")}</Button></Link>}
         />
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div className={cn("grid grid-cols-2 gap-3 sm:grid-cols-3", !embedded && "lg:grid-cols-4 xl:grid-cols-5")}>
           {products.map((product) => (
             <button
               key={product.id}

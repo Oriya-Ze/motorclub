@@ -1,21 +1,25 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Hash, Search, Store, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import BusinessCard from "@/components/BusinessCard";
 import EmptyState from "@/components/EmptyState";
 import ExploreSearchResults from "@/components/explore/ExploreSearchResults";
 import ExplorePhotoGrid from "@/components/explore/ExplorePhotoGrid";
+import LogoLoader from "@/components/LogoLoader";
+import { pageLoaders } from "@/lib/pageLoaders";
 import ExploreTabs from "@/components/explore/ExploreTabs";
 import ExploreVehicleGrid from "@/components/explore/ExploreVehicleGrid";
 import { parseExploreTab, type ExploreTab } from "@/components/explore/types";
 import PageHeading from "@/components/PageHeading";
 import { ListPageSkeleton } from "@/components/Skeleton";
-import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { api } from "@/lib/api";
 import { pickStoredImageUrl } from "@/lib/postMedia";
+
+// The shop is its own chunk, loaded with the shop tab.
+const Shop = lazy(pageLoaders.marketplace);
 
 export default function ExplorePage() {
   const { t } = useTranslation();
@@ -43,10 +47,6 @@ export default function ExplorePage() {
     return () => window.clearTimeout(timer);
   }, [searchText]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { data: explorePosts = [], isLoading: postsLoading } = useQuery({
-    queryKey: ["explore-posts"],
-    queryFn: () => api.explorePosts(),
-  });
 
   const { data: businesses = [], isLoading: businessesLoading } = useQuery({
     queryKey: ["services", "", ""],
@@ -76,6 +76,8 @@ export default function ExplorePage() {
     const nextParams = new URLSearchParams(params);
     nextParams.set("tab", next);
     nextParams.delete("tag");
+    // The shop's own state (its "mine" tab) stays with the shop.
+    if (next !== "shop") nextParams.delete("mine");
     setParams(nextParams, { replace: true });
   };
 
@@ -157,10 +159,11 @@ export default function ExplorePage() {
 
       <ExploreTabs active={tab} onChange={setTab} />
 
-      {tab === "photos" && (
-        <section className="space-y-3">
-          <h2 className="font-display text-xl tracking-wide">{t("explorePhotos")}</h2>
-          <ExplorePhotoGrid posts={explorePosts} isLoading={postsLoading} />
+      {tab === "shop" && (
+        <section>
+          <Suspense fallback={<LogoLoader />}>
+            <Shop embedded />
+          </Suspense>
         </section>
       )}
 
@@ -209,16 +212,6 @@ export default function ExplorePage() {
         </section>
       )}
 
-      {tab === "photos" && !postsLoading && explorePosts.length > 0 && (
-        <div className="pt-2 flex flex-wrap gap-2 justify-center">
-          <Button variant="outline" size="sm" onClick={() => setTab("vehicles")}>
-            {t("exploreTabVehicles")}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setTab("businesses")}>
-            {t("exploreTabBusinesses")}
-          </Button>
-        </div>
-      )}
       </>
       )}
     </div>
