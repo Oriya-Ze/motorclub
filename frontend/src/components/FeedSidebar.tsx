@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { api } from "@/lib/api";
 import { useBootSettled } from "@/lib/bootGate";
+import { dateLocale } from "@/i18n";
 
 const WIDE = "(min-width: 1024px)";
 
@@ -59,7 +60,7 @@ export default function FeedSidebar() {
                 <li key={event.id} className="text-sm">
                   <p className="font-medium line-clamp-1">{event.title}</p>
                   <p className="text-xs text-muted-foreground">
-                    {new Date(event.event_date).toLocaleDateString(i18n.language === "he" ? "he-IL" : "en-US", {
+                    {new Date(event.event_date).toLocaleDateString(dateLocale(i18n.language), {
                       weekday: "short",
                       day: "numeric",
                       month: "short",

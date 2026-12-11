@@ -11,12 +11,14 @@ import StoriesBar from "@/components/StoriesBar";
 import { PostSkeleton } from "@/components/Skeleton";
 import { Button } from "@/components/ui/Button";
 import { api } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 
 const PAGE_SIZE = 10;
 
 export default function FeedPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
   const {
@@ -54,9 +56,13 @@ export default function FeedPage() {
   return (
     <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 justify-center">
       <div className="w-full lg:w-[min(100%,42rem)] space-y-0 pb-2">
-        <div className="px-4 md:px-0 pb-3">
-          <StoriesBar />
-        </div>
+        {user ? (
+          <div className="px-4 md:px-0 pb-3">
+            <StoriesBar />
+          </div>
+        ) : (
+          <h1 className="px-4 md:px-0 pb-3 text-xl font-bold">{t("guest.feedTitle")}</h1>
+        )}
 
         {isLoading ? (
           <>
@@ -69,7 +75,7 @@ export default function FeedPage() {
             icon={Car}
             title={t("noPostsTitle")}
             description={t("noPostsDesc")}
-            action={
+            action={user ? (
               <div className="flex flex-col sm:flex-row gap-2 justify-center pt-2">
                 <Button onClick={() => navigate("/", { state: { openCreatePost: true } })}>
                   {t("emptyFeedCtaPost")}
@@ -78,7 +84,7 @@ export default function FeedPage() {
                   {t("emptyFeedCtaGarage")}
                 </Button>
               </div>
-            }
+            ) : undefined}
           />
           </div>
         ) : (

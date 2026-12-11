@@ -27,6 +27,7 @@ import { VIDEO_UPLOADS_ENABLED } from "@/lib/mediaUpload";
 import { formatEngineLabel } from "@/lib/formatLabels";
 import { displayName, formatHandle } from "@/lib/utils";
 import { digitsOnly, YEAR_DIGITS } from "@/lib/numericInput";
+import { dateLocale } from "@/i18n";
 
 function SpecItem({ label, value }: { label: string; value: string }) {
   return (
@@ -184,7 +185,7 @@ export default function VehiclePage() {
   const vehicleUrl = `${window.location.origin}/vehicles/${vehicle.id}`;
   const ownerPath = owner ? getUserProfilePath(owner) : "/";
   const mods = vehicle.mod_items?.filter((item) => item.name) ?? [];
-  const clubSince = new Date(vehicle.created_at).toLocaleDateString(i18n.language === "he" ? "he-IL" : "en-US", {
+  const clubSince = new Date(vehicle.created_at).toLocaleDateString(dateLocale(i18n.language), {
     month: "short",
     year: "numeric",
   });
@@ -370,7 +371,7 @@ export default function VehiclePage() {
 
               {owner && (
                 <div className="flex items-center gap-3">
-                  <Link to={user ? ownerPath : "/auth"} className="flex items-center gap-3 min-w-0 flex-1">
+                  <Link to={ownerPath} className="flex items-center gap-3 min-w-0 flex-1">
                     <Avatar user={owner} size="md" />
                     <div className="min-w-0">
                       <p className="font-medium text-sm truncate">{displayName(owner)}</p>

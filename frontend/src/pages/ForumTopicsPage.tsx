@@ -11,12 +11,15 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { ListPageSkeleton } from "@/components/Skeleton";
 import { Input } from "@/components/ui/Input";
 import { api } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 import { forumDescription, forumName } from "@/lib/forum";
+import { dateLocale } from "@/i18n";
 
 export default function ForumTopicsPage() {
   const { t, i18n } = useTranslation();
   const { forumId } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [showCreate, setShowCreate] = useState(false);
   const [title, setTitle] = useState("");
@@ -65,10 +68,12 @@ export default function ForumTopicsPage() {
             {forum ? forumName(forum, i18n.language) : t("topics")}
           </h1>
         </div>
-        <Button size="sm" className="gap-1.5 shrink-0" onClick={() => setShowCreate(true)}>
-          <Plus className="w-4 h-4" />
-          {t("createTopic")}
-        </Button>
+        {user && (
+          <Button size="sm" className="gap-1.5 shrink-0" onClick={() => setShowCreate(true)}>
+            <Plus className="w-4 h-4" />
+            {t("createTopic")}
+          </Button>
+        )}
       </div>
 
       {forum && forumDescription(forum, i18n.language) && (
@@ -79,7 +84,7 @@ export default function ForumTopicsPage() {
         <EmptyState
           icon={MessageSquare}
           title={t("noTopics")}
-          action={<Button onClick={() => setShowCreate(true)}>{t("createTopic")}</Button>}
+          action={user ? <Button onClick={() => setShowCreate(true)}>{t("createTopic")}</Button> : undefined}
         />
       ) : (
         <div className="space-y-3">
@@ -100,7 +105,7 @@ export default function ForumTopicsPage() {
                         </span>
                         <span>
                           {new Date(topic.created_at).toLocaleDateString(
-                            i18n.language === "he" ? "he-IL" : "en-US"
+                            dateLocale(i18n.language)
                           )}
                         </span>
                       </div>

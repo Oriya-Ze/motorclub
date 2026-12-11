@@ -69,12 +69,12 @@ export default function LandingPage() {
             <Link to="/auth?register=1" className={buttonClassName({ size: "lg", className: "justify-center" })}>
               {t("landing.join")}
             </Link>
-            <a
-              href={showCommunity ? "#landing-cars" : "#landing-sample"}
+            <Link
+              to="/feed"
               className={buttonClassName({ size: "lg", variant: "outline", className: "justify-center border-white/25 bg-white/5 text-white backdrop-blur-sm hover:bg-white/15" })}
             >
-              {showCommunity ? t("landing.discover") : t("landing.seeHow")}
-            </a>
+              {t("landing.browse")}
+            </Link>
           </div>
         </div>
       </section>
@@ -144,6 +144,9 @@ export default function LandingPage() {
           </Link>
           <Link to="/auth" className="text-sm text-foreground/75 underline-offset-4 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md">
             {t("login")}
+          </Link>
+          <Link to="/feed" className="text-sm text-foreground/75 underline-offset-4 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md">
+            {t("landing.browse")}
           </Link>
         </div>
       </section>

@@ -1,16 +1,30 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import ar from "./ar";
 
 const resources = {
   he: {
     translation: {
       appName: "MotorClub IL",
+      guest: {
+        joinTitle: "צופים בקהילה בלי חשבון",
+        joinText: "כדי לעשות לייק, להגיב, לעקוב ולשלוח הודעות צריך להצטרף. ההרשמה בחינם.",
+        feedTitle: "מה חדש בקהילה",
+        likesCount: "{{count}} לייקים",
+        signInToComment: "כדי להגיב צריך חשבון.",
+        signInToFollow: "כדי לעקוב או לשלוח הודעה צריך חשבון.",
+        signInToReview: "כדי לדרג את העסק צריך חשבון.",
+        signInToJoinEvent: "כדי להצטרף לאירוע צריך חשבון.",
+        signInToReply: "כדי להגיב בפורום צריך חשבון.",
+        signInToContactSeller: "כדי לפנות למוכר צריך חשבון.",
+      },
       appTitle: "קהילת המנועים הישראלית",
       appSubtitle: "הכביש והשטח פתוחים. שתפו רכב, אופנוע או כלי שטח, גלו בעלי מקצוע, והצטרפו לקהילה.",
       landing: {
         heroTitle: "הבית של חובבי הרכב, האופנועים והשטח",
         heroBody: "שתפו את הכלי שלכם, גלו חלקים ואביזרים ומצאו מוסכים ובעלי מקצוע מהקהילה.",
         join: "הצטרפו לקהילה",
+        browse: "הצצה לקהילה בלי הרשמה",
         discover: "גלו כלים מהקהילה",
         seeHow: "ראו איך זה עובד",
         heroEyebrow: "קהילת הרכב של ישראל",
@@ -990,6 +1004,7 @@ const resources = {
       and: "ו",
       hebrew: "עברית",
       english: "English",
+      arabic: "العربية",
       settingsTitle: "הגדרות",
       settingsSubtitle: "נהל את החשבון וההעדפות שלך",
       authValidation: {
@@ -1372,12 +1387,25 @@ const resources = {
   en: {
     translation: {
       appName: "MotorClub IL",
+      guest: {
+        joinTitle: "You're browsing without an account",
+        joinText: "Join to like, comment, follow and send messages. Signing up is free.",
+        feedTitle: "What's new in the community",
+        likesCount: "{{count}} likes",
+        signInToComment: "You need an account to comment.",
+        signInToFollow: "You need an account to follow or send a message.",
+        signInToReview: "You need an account to rate this business.",
+        signInToJoinEvent: "You need an account to join this event.",
+        signInToReply: "You need an account to reply in the forum.",
+        signInToContactSeller: "You need an account to contact the seller.",
+      },
       appTitle: "The Israeli motors community",
       appSubtitle: "Road and trail are open. Share a car, motorcycle, or off-roader, find shops, join the community.",
       landing: {
         heroTitle: "Home for car, motorcycle, and off-road people",
         heroBody: "Share your machine, find parts and accessories, and meet workshops and specialists from the community.",
         join: "Join the community",
+        browse: "Look around without signing up",
         discover: "Discover machines from the community",
         seeHow: "See how it works",
         heroEyebrow: "Israel's motoring community",
@@ -2348,6 +2376,7 @@ const resources = {
       and: "and",
       hebrew: "עברית",
       english: "English",
+      arabic: "العربية",
       settingsTitle: "Settings",
       settingsSubtitle: "Manage your account and preferences",
       authValidation: {
@@ -2728,31 +2757,53 @@ const resources = {
       },
     },
   },
+  ar: { translation: ar },
 };
 
 export const LANGUAGE_STORAGE_KEY = "motorclub_language";
 
-export type AppLanguage = "he" | "en";
+export type AppLanguage = "he" | "en" | "ar";
+
+export const APP_LANGUAGES: AppLanguage[] = ["he", "ar", "en"];
+
+/** Each language names itself, so a reader finds theirs whatever language the page is in. */
+export const LANGUAGE_LABEL_KEYS: Record<AppLanguage, "hebrew" | "english" | "arabic"> = {
+  he: "hebrew",
+  en: "english",
+  ar: "arabic",
+};
+
+const RTL_LANGUAGES = new Set<AppLanguage>(["he", "ar"]);
+
+function asAppLanguage(value: string | null | undefined): AppLanguage | null {
+  if (!value) return null;
+  const base = value.toLowerCase().split("-")[0];
+  return base === "he" || base === "en" || base === "ar" ? base : null;
+}
 
 function readStoredLanguage(): AppLanguage | null {
   try {
-    const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    return stored === "en" || stored === "he" ? stored : null;
+    return asAppLanguage(localStorage.getItem(LANGUAGE_STORAGE_KEY));
   } catch {
     return null;
   }
 }
 
+/** First visit: an Arabic-speaking browser opens in Arabic; otherwise the page's own language (Hebrew). */
 function readDocumentLanguage(): AppLanguage {
-  const docLang = document.documentElement.lang;
-  return docLang === "en" ? "en" : "he";
+  if (typeof navigator !== "undefined" && asAppLanguage(navigator.language) === "ar") return "ar";
+  return document.documentElement.lang === "en" ? "en" : "he";
 }
 
 export function resolveAppLanguage(): AppLanguage {
-  const active = i18n.language || i18n.resolvedLanguage;
-  if (active?.startsWith("en")) return "en";
-  if (active?.startsWith("he")) return "he";
-  return readStoredLanguage() ?? readDocumentLanguage();
+  return asAppLanguage(i18n.language || i18n.resolvedLanguage) ?? readStoredLanguage() ?? readDocumentLanguage();
+}
+
+/** Locale for dates and numbers. Arabic keeps Western digits, as written in Israel. */
+export function dateLocale(language: string | undefined): string {
+  const lang = asAppLanguage(language) ?? "he";
+  if (lang === "ar") return "ar-u-nu-latn";
+  return lang === "he" ? "he-IL" : "en-US";
 }
 
 export function applyAppLanguage(language: AppLanguage) {
@@ -2762,7 +2813,7 @@ export function applyAppLanguage(language: AppLanguage) {
     // ignore storage failures (private mode, etc.)
   }
   document.documentElement.lang = language;
-  document.documentElement.dir = language === "he" ? "rtl" : "ltr";
+  document.documentElement.dir = RTL_LANGUAGES.has(language) ? "rtl" : "ltr";
 }
 
 const initialLanguage = readStoredLanguage() ?? readDocumentLanguage();
@@ -2772,7 +2823,7 @@ i18n.use(initReactI18next).init({
   resources,
   lng: initialLanguage,
   fallbackLng: "he",
-  supportedLngs: ["he", "en"],
+  supportedLngs: ["he", "en", "ar"],
   nonExplicitSupportedLngs: true,
   interpolation: { escapeValue: false },
 });

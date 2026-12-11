@@ -10,9 +10,11 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { ListPageSkeleton } from "@/components/Skeleton";
 import { Input } from "@/components/ui/Input";
 import { useAuth } from "@/contexts/AuthContext";
+import { GuestActionLink } from "@/components/GuestPrompt";
 import { api, type ForumTopic } from "@/lib/api";
 import { forumName } from "@/lib/forum";
 import { cn } from "@/lib/utils";
+import { dateLocale } from "@/i18n";
 
 export default function ForumTopicPage() {
   const { t, i18n } = useTranslation();
@@ -110,7 +112,7 @@ export default function ForumTopicPage() {
               <h1 className="text-xl font-display tracking-wide">{topic.title}</h1>
               <p className="text-sm text-muted-foreground">
                 {topic.author.full_name} ·{" "}
-                {new Date(topic.created_at).toLocaleDateString(i18n.language === "he" ? "he-IL" : "en-US")}
+                {new Date(topic.created_at).toLocaleDateString(dateLocale(i18n.language))}
               </p>
             </div>
             {user?.id === topic.user_id && (
@@ -175,6 +177,9 @@ export default function ForumTopicPage() {
 
       <Card>
         <CardContent className="pt-6">
+          {!user ? (
+            <GuestActionLink text={t("guest.signInToReply")} />
+          ) : (
           <form
             className="flex gap-2"
             onSubmit={(e) => {
@@ -192,6 +197,7 @@ export default function ForumTopicPage() {
               <Send className="w-4 h-4" />
             </Button>
           </form>
+          )}
         </CardContent>
       </Card>
     </div>

@@ -13,6 +13,7 @@ import MediaLightbox from "@/components/MediaLightbox";
 import VehiclePlaceholder from "@/components/VehiclePlaceholder";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/contexts/AuthContext";
+import { GuestActionLink } from "@/components/GuestPrompt";
 import { api, Product } from "@/lib/api";
 import { getUserProfilePath } from "@/lib/businessProfile";
 import { withReturnTo } from "@/lib/returnTo";
@@ -162,6 +163,8 @@ export default function ProductDetailModal({ product, onClose, onChanged }: Prod
                 {t("marketplaceDelete")}
               </Button>
             </div>
+          ) : !user ? (
+            <GuestActionLink text={t("guest.signInToContactSeller")} className="text-center" />
           ) : (
             <>
             <Button

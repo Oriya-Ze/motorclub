@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { clearPendingGoogleSignup, readPendingGoogleSignup, savePendingGoogleSignup } from "@/lib/googleSignup";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type AuthResponse, type OAuthConfig, type User } from "@/lib/api";
 import { buildCognitoLogoutUrl, markGoogleStart } from "@/lib/cognitoOAuth";
 import { prefetchAppData } from "@/lib/prefetch";
@@ -81,6 +81,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       .finally(() => setLoading(false));
   }, [queryClient]);
+
+  // A visitor who signs in (or a member who signs out) must not keep pages loaded for the other: likes,
+  // saves and private profiles differ by viewer.
+  const previousUserId = useRef(user?.id ?? null);
+  useEffect(() => {
+    const id = user?.id ?? null;
+    if (previousUserId.current === id) return;
+    previousUserId.current = id;
+    void queryClient.resetQueries();
+  }, [user?.id, queryClient]);
 
   const login = async (email: string, password: string, captchaToken?: string) => {
     const res = await api.login({

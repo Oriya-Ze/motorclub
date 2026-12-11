@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.business_types import WORKSHOP_BUSINESS_TYPES
 from app.database import get_db
-from app.deps import get_current_user, get_user_model, user_to_public
+from app.deps import get_current_user, get_optional_user, get_optional_user_model, get_user_model, user_to_public
 from app.models import Event, EventParticipant, Product, User, Vehicle
 from app.schemas import (
     EventCreate,
@@ -204,7 +204,7 @@ async def _get_active_business(db: AsyncSession, user_id: uuid.UUID) -> User:
 @events_router.get("", response_model=list[EventResponse])
 async def list_events(
     db: AsyncSession = Depends(get_db),
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_optional_user),
 ):
     result = await db.execute(select(Event).order_by(Event.event_date.asc()))
     events = result.scalars().all()
@@ -213,7 +213,7 @@ async def list_events(
         participants_count = await db.scalar(
             select(func.count()).select_from(EventParticipant).where(EventParticipant.event_id == e.id)
         )
-        is_joined = bool(
+        is_joined = current_user is not None and bool(
             await db.scalar(
                 select(EventParticipant).where(
                     EventParticipant.event_id == e.id,
@@ -368,7 +368,7 @@ async def list_products(
     skip: int = 0,
     limit: int = 24,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_current_user),
+    _=Depends(get_optional_user),
 ):
     filters = [User.is_active.is_(True), Product.listing_status == "published"]
     if category:
@@ -427,12 +427,13 @@ async def list_my_products(
 async def get_product(
     product_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-    user: User = Depends(get_user_model),
+    user: User | None = Depends(get_optional_user_model),
 ):
     product = await db.get(Product, product_id)
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
-    if product.listing_status != "published" and product.business_id != user.id and not user.is_admin and not user.is_moderator:
+    may_see_unpublished = user is not None and (product.business_id == user.id or user.is_admin or user.is_moderator)
+    if product.listing_status != "published" and not may_see_unpublished:
         raise HTTPException(status_code=404, detail="Product not found")
     return await _product_response(db, product)
 
@@ -607,7 +608,7 @@ async def list_businesses(
     business_type: str | None = None,
     q: str | None = None,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_current_user),
+    _=Depends(get_optional_user),
 ):
     result = await db.execute(_list_businesses_query(business_type=business_type, q=q))
     return [await _business_public(db, u) for u in result.scalars().all()]
@@ -617,7 +618,7 @@ async def list_businesses(
 async def get_business_listing(
     user_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_current_user),
+    _=Depends(get_optional_user),
 ):
     user = await _get_active_business(db, user_id)
     return await _business_public(db, user)
@@ -628,7 +629,7 @@ async def list_services(
     business_type: str | None = None,
     q: str | None = None,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_current_user),
+    _=Depends(get_optional_user),
 ):
     result = await db.execute(_list_businesses_query(business_type=business_type, q=q))
     return [await _business_public(db, u) for u in result.scalars().all()]
@@ -638,7 +639,7 @@ async def list_services(
 async def get_service(
     user_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_current_user),
+    _=Depends(get_optional_user),
 ):
     user = await _get_active_business(db, user_id)
     return await _business_public(db, user)
@@ -649,7 +650,7 @@ async def list_workshops(
     business_type: str | None = None,
     q: str | None = None,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_current_user),
+    _=Depends(get_optional_user),
 ):
     if business_type and business_type not in WORKSHOP_BUSINESS_TYPES:
         raise HTTPException(status_code=400, detail="Invalid workshop specialty")
@@ -667,7 +668,7 @@ async def list_workshops(
 async def get_workshop(
     user_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_current_user),
+    _=Depends(get_optional_user),
 ):
     user = await _get_active_business(db, user_id)
     if not ({user.business_type, *(user.business_types or [])} & WORKSHOP_BUSINESS_TYPES):

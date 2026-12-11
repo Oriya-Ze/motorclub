@@ -14,6 +14,7 @@ import { CardGridSkeleton } from "@/components/Skeleton";
 import { Button } from "@/components/ui/Button";
 import { api, Product } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/contexts/AuthContext";
 
 const CATEGORIES = ["vehicles", "spareParts", "accessories", "other"] as const;
 
@@ -44,7 +45,9 @@ export default function MarketplacePage({ embedded = false }: { embedded?: boole
   });
   const products = page.data?.items ?? [];
   const isLoading = page.isLoading;
-  const mine = searchParams.get("mine") === "1";
+  const { user } = useAuth();
+  // A visitor reads the shop; their own listings and the publish form need an account.
+  const mine = Boolean(user) && searchParams.get("mine") === "1";
   const productParam = searchParams.get("product");
 
   const setMine = (value: boolean) => {
@@ -68,7 +71,7 @@ export default function MarketplacePage({ embedded = false }: { embedded?: boole
 
   useEffect(() => {
     if (searchParams.get("create") !== "1") return;
-    setShowCreate(true);
+    if (user) setShowCreate(true);
     const next = new URLSearchParams(searchParams);
     next.delete("create");
     setSearchParams(next, { replace: true });
@@ -89,11 +92,14 @@ export default function MarketplacePage({ embedded = false }: { embedded?: boole
           )}
           <p className="text-sm text-muted-foreground">{t("productEditor.shopBody")}</p>
         </div>
+        {user && (
           <Button size="sm" onClick={() => setShowCreate(true)}>
             {t("productEditor.publish")}
           </Button>
+        )}
       </div>
 
+      {user && (
       <div role="tablist" aria-label={t("productEditor.shopTitle")} className="inline-flex rounded-xl border border-border bg-card/50 p-1">
         {[false, true].map((value) => (
           <button
@@ -111,6 +117,7 @@ export default function MarketplacePage({ embedded = false }: { embedded?: boole
           </button>
         ))}
       </div>
+      )}
 
       {mine ? (
         <MyProducts />
@@ -204,6 +211,7 @@ export default function MarketplacePage({ embedded = false }: { embedded?: boole
         />
       )}
 
+      {user && (
       <CreateProductModal
         open={showCreate}
         onClose={() => setShowCreate(false)}
@@ -213,6 +221,7 @@ export default function MarketplacePage({ embedded = false }: { embedded?: boole
           void queryClient.invalidateQueries({ queryKey: ["my-products"] });
         }}
       />
+      )}
     </div>
   );
 }

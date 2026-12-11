@@ -548,8 +548,10 @@ class ApiClient {
       }
       const errorBody = await response.json().catch(() => null);
       const message = this.errorMessageFromBody(errorBody, "Unauthorized");
+      // A session that ended goes back to sign-in. A guest browsing without one stays on the page.
+      const hadSession = Boolean(this.token || this.refreshToken);
       this.setToken(null);
-      if (!window.location.pathname.startsWith("/auth")) {
+      if (hadSession && !window.location.pathname.startsWith("/auth")) {
         window.location.href = "/auth";
       }
       throw new Error(translateApiError(message));

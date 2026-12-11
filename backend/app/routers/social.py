@@ -6,7 +6,7 @@ from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.deps import get_current_user, get_optional_user_model, get_user_model, load_users, user_to_public
+from app.deps import get_current_user, get_optional_user, get_optional_user_model, get_user_model, load_users, user_to_public
 from app.services.visibility import can_view_profile_content, viewable_owner_ids
 from app.media.image_assets import build_image_media_map, public_image_key
 from app.models import Notification, Post, Story, User, Vehicle
@@ -200,7 +200,7 @@ async def explore_posts(db: AsyncSession = Depends(get_db), viewer=Depends(get_c
 
 
 @explore_router.get("/hashtags")
-async def trending_hashtags(db: AsyncSession = Depends(get_db), _=Depends(get_current_user)):
+async def trending_hashtags(db: AsyncSession = Depends(get_db), _=Depends(get_optional_user)):
     result = await db.execute(select(Post.hashtags).where(Post.hashtags != None, publicly_visible()).limit(100))
     counts: dict[str, int] = {}
     for (tags,) in result.all():
@@ -223,7 +223,7 @@ def _escape_like(text: str) -> str:
 async def explore_search(
     q: str = Query(min_length=1, max_length=80),
     db: AsyncSession = Depends(get_db),
-    viewer: User = Depends(get_user_model),
+    viewer: User | None = Depends(get_optional_user_model),
 ):
     """Posts (photo, video or text) and hashtags matching q. People, businesses, products and vehicles come from
     their own search endpoints, which already apply their visibility rules."""
@@ -238,13 +238,15 @@ async def explore_search(
     text_pattern = f"%{_escape_like(stem)}%"
     tag_pattern = f"%{_escape_like(tag)}%"
     tags_text = func.array_to_string(Post.hashtags, " ")
+    viewer_id = viewer.id if viewer else None
+    hidden_filter = [not_hidden_by(viewer_id)] if viewer_id else []
 
     rows = (
         await db.execute(
             select(Post)
             .where(
                 publicly_visible(),
-                not_hidden_by(viewer.id),
+                *hidden_filter,
                 or_(Post.content.ilike(text_pattern), cast(tags_text, String).ilike(tag_pattern)),
             )
             .order_by(Post.created_at.desc())
@@ -252,7 +254,7 @@ async def explore_search(
         )
     ).scalars().all()
     user_map = await load_users(db, (p.user_id for p in rows))
-    viewable = await viewable_owner_ids(db, user_map, viewer.id)
+    viewable = await viewable_owner_ids(db, user_map, viewer_id)
     posts = [p for p in rows if p.user_id in viewable and p.user_id in user_map][:SEARCH_POST_LIMIT]
 
     image_keys = [p.image_urls[0] for p in posts if p.image_urls and not is_private_storage_key(p.image_urls[0])]
@@ -290,7 +292,7 @@ async def explore_search(
         )
     ).all()
     # Count only posts this viewer could open, so a private profile's tags do not leak through the numbers.
-    tag_viewable = await viewable_owner_ids(db, list({owner for owner, _ in tag_rows}), viewer.id)
+    tag_viewable = await viewable_owner_ids(db, list({owner for owner, _ in tag_rows}), viewer_id)
     counts: dict[str, int] = {}
     for owner, tags in tag_rows:
         if owner not in tag_viewable:

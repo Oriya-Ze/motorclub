@@ -15,11 +15,12 @@ import { Input } from "@/components/ui/Input";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, User } from "@/lib/api";
 import { cn, displayName } from "@/lib/utils";
+import { dateLocale } from "@/i18n";
 
 type Tab = "chat" | "members" | "about";
 
 function formatTime(iso: string, locale: string) {
-  return new Date(iso).toLocaleTimeString(locale === "he" ? "he-IL" : "en-US", {
+  return new Date(iso).toLocaleTimeString(dateLocale(locale), {
     hour: "2-digit",
     minute: "2-digit",
   });
@@ -27,7 +28,7 @@ function formatTime(iso: string, locale: string) {
 
 function formatDate(iso: string | undefined, locale: string) {
   if (!iso) return "";
-  return new Date(iso).toLocaleDateString(locale === "he" ? "he-IL" : "en-US", {
+  return new Date(iso).toLocaleDateString(dateLocale(locale), {
     year: "numeric",
     month: "long",
     day: "numeric",

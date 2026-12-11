@@ -16,7 +16,7 @@ import { SettingsSkeleton } from "@/components/Skeleton";
 import { Input } from "@/components/ui/Input";
 import { useAuth } from "@/contexts/AuthContext";
 import { useImageCropUpload } from "@/hooks/useImageCropUpload";
-import { applyAppLanguage, type AppLanguage } from "@/i18n";
+import { APP_LANGUAGES, applyAppLanguage, LANGUAGE_LABEL_KEYS, type AppLanguage } from "@/i18n";
 import { api } from "@/lib/api";
 import type { BusinessUpgradeFormData } from "@/lib/businessTypes";
 import { applyTheme, type Theme } from "@/lib/theme";
@@ -403,8 +403,8 @@ export default function SettingsPage() {
                       <Globe className="w-4 h-4 text-primary" />
                       <h3 className="font-semibold">{t("language")}</h3>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      {(["he", "en"] as const).map((lang) => (
+                    <div className="grid grid-cols-3 gap-2">
+                      {APP_LANGUAGES.map((lang) => (
                         <button
                           key={lang}
                           type="button"
@@ -414,7 +414,7 @@ export default function SettingsPage() {
                             settings.language === lang ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-muted/50 text-muted-foreground"
                           )}
                         >
-                          {lang === "he" ? t("hebrew") : t("english")}
+                          <span lang={lang}>{t(LANGUAGE_LABEL_KEYS[lang])}</span>
                         </button>
                       ))}
                     </div>

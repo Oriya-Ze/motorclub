@@ -6,6 +6,7 @@ import { buildGoogleAuthorizeUrl, clearGoogleStart, pendingGoogleStart } from "@
 import Layout from "@/components/Layout";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import HomePage from "@/pages/HomePage";
+import FeedPage from "@/pages/FeedPage";
 import { pageLoaders, preloadAllPagesWhenIdle } from "@/lib/pageLoaders";
 import LogoLoader from "@/components/LogoLoader";
 
@@ -48,6 +49,13 @@ function ShopRedirect() {
   const params = new URLSearchParams(search);
   params.set("tab", "shop");
   return <Navigate to={`/explore?${params.toString()}`} replace />;
+}
+
+/** The feed for visitors; a member's feed is the home page. */
+function GuestFeedRoute() {
+  const { user, loading } = useAuth();
+  if (loading) return <LogoLoader fullScreen />;
+  return user ? <Navigate to="/" replace /> : <FeedPage />;
 }
 
 function AccountSetupGate() {
@@ -97,6 +105,20 @@ export default function App() {
           <Route path="/privacy-policy" element={<LegalPage type="privacy" />} />
           <Route path="/terms-of-service" element={<LegalPage type="terms" />} />
           <Route path="/vehicles/:vehicleId" element={<VehiclePage />} />
+          {/* Read-only for visitors without an account, as on Instagram: look around, sign up to take part. */}
+          <Route path="feed" element={<GuestFeedRoute />} />
+          <Route path="explore" element={<ExplorePage />} />
+          <Route path="posts/:postId" element={<PostPage />} />
+          <Route path="profile/:userId" element={<ProfilePage />} />
+          <Route path="services" element={<ServicesPage />} />
+          <Route path="services/:userId" element={<BusinessProfilePage />} />
+          <Route path="workshops" element={<Navigate to="/services" replace />} />
+          <Route path="workshops/:userId" element={<WorkshopRedirect />} />
+          <Route path="marketplace" element={<ShopRedirect />} />
+          <Route path="events" element={<EventsPage />} />
+          <Route path="forums" element={<ForumsPage />} />
+          <Route path="forums/:forumId" element={<ForumTopicsPage />} />
+          <Route path="forums/topic/:topicId" element={<ForumTopicPage />} />
         </Route>
 
         <Route element={<ProtectedRoute />}>
@@ -110,27 +132,15 @@ export default function App() {
           />
           <Route path="stories/:storyId" element={<StoryViewerPage />} />
           <Route element={<Layout />}>
-            <Route path="explore" element={<ExplorePage />} />
-            <Route path="posts/:postId" element={<PostPage />} />
-            <Route path="workshops" element={<Navigate to="/services" replace />} />
-            <Route path="workshops/:userId" element={<WorkshopRedirect />} />
-            <Route path="services/:userId" element={<BusinessProfilePage />} />
             <Route path="garage" element={<GaragePage />} />
             <Route path="notifications" element={<NotificationsPage />} />
             <Route path="stories/create" element={<CreateStoryPage />} />
             <Route path="community" element={<CommunityPage />} />
             <Route path="groups" element={<GroupsPage />} />
             <Route path="groups/:groupId" element={<GroupDetailPage />} />
-            <Route path="forums" element={<ForumsPage />} />
-            <Route path="forums/:forumId" element={<ForumTopicsPage />} />
-            <Route path="forums/topic/:topicId" element={<ForumTopicPage />} />
             <Route path="messages" element={<MessagesRedirect />} />
             <Route path="messages/:conversationId" element={<MessagesRedirect />} />
-            <Route path="events" element={<EventsPage />} />
-            <Route path="marketplace" element={<ShopRedirect />} />
-            <Route path="services" element={<ServicesPage />} />
             <Route path="profile" element={<ProfilePage />} />
-            <Route path="profile/:userId" element={<ProfilePage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="settings/delete-account" element={<DeleteAccountPage />} />
           </Route>

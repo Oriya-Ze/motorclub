@@ -34,6 +34,7 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { ProfileSkeleton, PostSkeleton } from "@/components/Skeleton";
 import { useAuth } from "@/contexts/AuthContext";
+import { GuestActionLink } from "@/components/GuestPrompt";
 import { api, BusinessTaggedWork, Post, Product, Vehicle } from "@/lib/api";
 import {
   DAY_KEYS,
@@ -125,7 +126,7 @@ export default function BusinessProfilePage() {
   });
 
   useEffect(() => {
-    if (userId && business && authUser?.id !== userId) {
+    if (userId && business && authUser && authUser.id !== userId) {
       void api.recordBusinessEvent(userId, "view").catch(() => undefined);
     }
   }, [userId, business?.id, authUser?.id]);
@@ -228,7 +229,7 @@ export default function BusinessProfilePage() {
   });
 
   const trackEvent = (eventType: string) => {
-    if (!userId || authUser?.id === userId) return;
+    if (!userId || !authUser || authUser.id === userId) return;
     void api.recordBusinessEvent(userId, eventType).catch(() => undefined);
   };
 
@@ -356,7 +357,7 @@ export default function BusinessProfilePage() {
           ) : (
             <span />
           )}
-          {!isOwn && (
+          {!isOwn && authUser && (
             <button
               type="button"
               className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors"
@@ -722,6 +723,7 @@ export default function BusinessProfilePage() {
         </div>
       ) : (
         <div className="space-y-4">
+          {!authUser && <GuestActionLink text={t("guest.signInToReview")} />}
           {canReview && (
             <Card ref={reviewFormRef} className="border-border/60 scroll-mt-24">
               <CardContent className="pt-4 pb-4 space-y-3">

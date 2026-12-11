@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.media.image_assets import build_image_media_map, public_image_key
-from app.deps import get_current_user, get_optional_user_model, get_user_model, load_users, user_to_public
+from app.deps import get_current_user, get_optional_user, get_optional_user_model, get_user_model, load_users, user_to_public
 from app.models import BusinessReview, BusinessService, BusinessView, User, Vehicle
 from app.schemas import (
     BusinessAnalyticsResponse,
@@ -158,7 +158,7 @@ async def delete_service(
 async def get_business(
     user_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_current_user),
+    _=Depends(get_optional_user),
 ):
     user = await _get_active_business(db, user_id)
     return await _business_public(db, user)
@@ -168,7 +168,7 @@ async def get_business(
 async def list_business_services(
     user_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_current_user),
+    _=Depends(get_optional_user),
 ):
     await _get_active_business(db, user_id)
     result = await db.execute(
@@ -243,7 +243,7 @@ async def list_business_works(
 async def list_reviews(
     user_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_current_user),
+    _=Depends(get_optional_user),
 ):
     await _get_active_business(db, user_id)
     result = await db.execute(

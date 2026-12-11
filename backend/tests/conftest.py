@@ -6,10 +6,23 @@ from httpx import ASGITransport, AsyncClient
 
 import app.config as config_module
 from app.config import Settings
-from app.deps import get_user_model
+from app.deps import get_current_user, get_optional_user, get_user_model
 from app.main import app
 from app.media.factory import reset_media_storage_cache
 from app.models import User
+
+
+class _ViewerOverrides(dict):
+    """Pages guests may read take an optional viewer. A test that signs a viewer in through get_current_user
+    signs them in for those pages too (get_optional_user_model loads that viewer from the database)."""
+
+    def __setitem__(self, key, value):
+        super().__setitem__(key, value)
+        if key is get_current_user:
+            super().__setitem__(get_optional_user, value)
+
+
+app.dependency_overrides = _ViewerOverrides(app.dependency_overrides)
 
 
 def reload_settings() -> Settings:

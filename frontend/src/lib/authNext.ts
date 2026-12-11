@@ -12,6 +12,8 @@ const ALLOWED_ROOTS = [
   "/groups",
   "/forums",
   "/events",
+  "/vehicles",
+  "/feed",
 ];
 
 export function safeInternalNext(raw: string | null | undefined): string | null {

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
+import { dateLocale } from "@/i18n";
 
 export interface EventScheduleValue {
   date: string;
@@ -210,13 +211,13 @@ function MiniCalendar({
   }, [value]);
 
   const todayYmd = toYmd(new Date());
-  const monthLabel = viewMonth.toLocaleDateString(locale === "he" ? "he-IL" : "en-US", {
+  const monthLabel = viewMonth.toLocaleDateString(dateLocale(locale), {
     month: "long",
     year: "numeric",
   });
 
   const weekdayLabels = useMemo(() => {
-    const fmt = new Intl.DateTimeFormat(locale === "he" ? "he-IL" : "en-US", { weekday: "short" });
+    const fmt = new Intl.DateTimeFormat(dateLocale(locale), { weekday: "short" });
     const start = new Date(2024, 0, 7);
     return Array.from({ length: 7 }, (_, i) => fmt.format(new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)));
   }, [locale]);
@@ -295,7 +296,7 @@ function MiniCalendar({
 
 function formatScheduleSummary(value: EventScheduleValue, locale: string, pickDateLabel: string, nextDayLabel: string) {
   if (!value.date) return pickDateLabel;
-  const dateStr = new Date(`${value.date}T12:00:00`).toLocaleDateString(locale === "he" ? "he-IL" : "en-US", {
+  const dateStr = new Date(`${value.date}T12:00:00`).toLocaleDateString(dateLocale(locale), {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -311,7 +312,7 @@ interface EventScheduleFieldProps {
 
 export default function EventScheduleField({ value, onChange }: EventScheduleFieldProps) {
   const { t, i18n } = useTranslation();
-  const locale = i18n.language?.startsWith("he") ? "he" : "en";
+  const locale = i18n.language;
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
 

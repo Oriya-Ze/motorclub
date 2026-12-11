@@ -98,7 +98,7 @@ export default function ServicesPage() {
           title={debouncedSearch || category ? t("servicesNoSearchResults") : t("noServices")}
           description={debouncedSearch || category ? t("servicesSearchEmpty") : t("servicesEmptyCta")}
           action={
-            !debouncedSearch && !category ? (
+            user && !debouncedSearch && !category ? (
               <Link to="/settings">
                 <Button variant="outline" size="sm">{t("businessUpgrade")}</Button>
               </Link>

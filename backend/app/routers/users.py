@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.business_types import check_business_entity, chosen_business_types, is_valid_business_type
 from app.database import get_db
-from app.deps import get_current_user, get_user_model, load_users, user_to_private, user_to_public
+from app.deps import get_current_user, get_optional_user, get_optional_user_model, get_user_model, load_users, user_to_private, user_to_public
 from app.models import BusinessUpgradeRequest, Follower, Post, ProfileSettings, User
 from app.routers.social import create_notification
 from app.schemas import (
@@ -54,7 +54,7 @@ async def search_users(
     limit: int = Query(default=20, ge=1, le=50),
     account_type: str | None = Query(default=None, max_length=20),
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_current_user),
+    _=Depends(get_optional_user),
 ):
     stem = q.strip()
     pattern = f"%{stem}%"
@@ -79,7 +79,7 @@ async def search_users(
 
 
 @router.get("/{user_id}", response_model=UserPublic)
-async def get_user(user_id: uuid.UUID, db: AsyncSession = Depends(get_db), _=Depends(get_current_user)):
+async def get_user(user_id: uuid.UUID, db: AsyncSession = Depends(get_db), _=Depends(get_optional_user)):
     user = await db.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -382,7 +382,7 @@ async def follow_user(
 
 
 @router.get("/{user_id}/followers/count")
-async def followers_count(user_id: uuid.UUID, db: AsyncSession = Depends(get_db), _=Depends(get_current_user)):
+async def followers_count(user_id: uuid.UUID, db: AsyncSession = Depends(get_db), _=Depends(get_optional_user)):
     count = await db.scalar(
         select(func.count()).select_from(Follower).where(
             Follower.following_id == user_id, Follower.status == FOLLOW_ACCEPTED
@@ -392,7 +392,7 @@ async def followers_count(user_id: uuid.UUID, db: AsyncSession = Depends(get_db)
 
 
 @router.get("/{user_id}/following/count")
-async def following_count(user_id: uuid.UUID, db: AsyncSession = Depends(get_db), _=Depends(get_current_user)):
+async def following_count(user_id: uuid.UUID, db: AsyncSession = Depends(get_db), _=Depends(get_optional_user)):
     count = await db.scalar(
         select(func.count()).select_from(Follower).where(
             Follower.follower_id == user_id, Follower.status == FOLLOW_ACCEPTED
@@ -401,11 +401,11 @@ async def following_count(user_id: uuid.UUID, db: AsyncSession = Depends(get_db)
     return {"count": count or 0}
 
 
-async def _require_follow_list(db: AsyncSession, user_id: uuid.UUID, viewer: User) -> None:
+async def _require_follow_list(db: AsyncSession, user_id: uuid.UUID, viewer: User | None) -> None:
     target = await db.get(User, user_id)
     if not target:
         raise HTTPException(status_code=404, detail="User not found")
-    if not await can_view_profile_content(db, user_id, viewer.id):
+    if not await can_view_profile_content(db, user_id, viewer.id if viewer else None):
         raise HTTPException(status_code=403, detail="Followers are private")
 
 
@@ -413,7 +413,7 @@ async def _require_follow_list(db: AsyncSession, user_id: uuid.UUID, viewer: Use
 async def list_followers(
     user_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-    viewer: User = Depends(get_user_model),
+    viewer: User | None = Depends(get_optional_user_model),
 ):
     await _require_follow_list(db, user_id, viewer)
     result = await db.execute(
@@ -434,7 +434,7 @@ async def list_followers(
 async def list_following(
     user_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-    viewer: User = Depends(get_user_model),
+    viewer: User | None = Depends(get_optional_user_model),
 ):
     await _require_follow_list(db, user_id, viewer)
     result = await db.execute(

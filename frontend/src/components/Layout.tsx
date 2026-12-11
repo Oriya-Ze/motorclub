@@ -11,6 +11,8 @@ import CreateFab from "@/components/CreateFab";
 import MobileHeaderActions from "@/components/MobileHeaderActions";
 import { MessagesPanelProvider, MessagesSideButton } from "@/components/MessagesPanel";
 import ThemeSync from "@/components/ThemeSync";
+import { GuestJoinBar } from "@/components/GuestPrompt";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { conversationsQuery, LIVE_POLL_MS, unreadCountQuery } from "@/lib/liveQueries";
 import UserSearch from "@/components/UserSearch";
 import Avatar from "@/components/Avatar";
@@ -225,28 +227,102 @@ export default function Layout() {
   );
 }
 
+/** What a visitor without an account can open: read only. Groups, messages and personal pages need an account. */
+const guestNavItems = [
+  { to: "/feed", label: "feed", icon: Home },
+  { to: "/explore", label: "explore", icon: Compass },
+  { to: "/events", label: "events", icon: Calendar },
+  { to: "/forums", label: "forums", icon: MessageSquare },
+  { to: "/services", label: "services", icon: Building2 },
+];
+
 function GuestLayout() {
   const { t } = useTranslation();
+  const location = useLocation();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  // The landing page carries its own call to join; everywhere else a bar at the bottom does.
+  const onLanding = location.pathname === "/";
+  const edgeToEdge = location.pathname === "/feed" || /^\/posts\/[^/]+$/.test(location.pathname);
+
+  useEffect(() => setMobileOpen(false), [location.pathname]);
+
+  const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+    cn(
+      "nav-link",
+      isActive ? "nav-link-active text-primary bg-primary/10" : "text-muted-foreground hover:text-foreground hover:bg-muted/50",
+    );
 
   return (
     <>
       <header className="sticky top-0 z-50 glass-card border-b border-border/50">
-        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2">
-            <img src="/logo-192.png" alt={t("appName")} className="w-9 h-9 rounded-xl object-cover" />
-            <span className="font-bold text-lg font-display tracking-wide">{t("appName")}</span>
-          </Link>
-          <div className="flex items-center gap-2">
-            <Link to="/auth" className={buttonClassName({ variant: "outline", size: "sm" })}>{t("login")}</Link>
-            <Link to="/auth?register=1" className={buttonClassName({ size: "sm" })}>{t("register")}</Link>
+        <div className="max-w-7xl mx-auto px-4">
+          <div className="h-16 flex items-center justify-between gap-3 min-w-0">
+            <Link to="/" className="flex items-center gap-2 shrink-0">
+              <img src="/logo-192.png" alt={t("appName")} className="w-9 h-9 rounded-xl object-cover" />
+              <span className="font-bold text-lg hidden sm:block font-display tracking-wide">{t("appName")}</span>
+            </Link>
+            <div className="hidden md:block flex-1 min-w-0 max-w-sm lg:max-w-md mx-2">
+              <UserSearch />
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <LanguageSwitcher className="hidden sm:inline-flex" />
+              <Link to="/auth" className={buttonClassName({ variant: "outline", size: "sm" })}>{t("login")}</Link>
+              <Link to="/auth?register=1" className={buttonClassName({ size: "sm" })}>{t("register")}</Link>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="xl:hidden"
+                aria-label={t("mainNav")}
+                aria-expanded={mobileOpen}
+                onClick={() => setMobileOpen(!mobileOpen)}
+              >
+                {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              </Button>
+            </div>
           </div>
+          <nav className="hidden xl:flex flex-wrap items-center gap-1 pb-3 pt-0.5 border-t border-border/40" aria-label={t("mainNav")}>
+            {guestNavItems.map(({ to, label, icon: Icon }) => (
+              <NavLink key={to} to={to} className={navLinkClass}>
+                <Icon className="w-4 h-4 shrink-0" />
+                {t(label)}
+              </NavLink>
+            ))}
+          </nav>
         </div>
+        {mobileOpen && (
+          <nav className="xl:hidden border-t border-border/50 px-4 py-3 flex flex-col gap-1 max-h-[70vh] overflow-y-auto" aria-label={t("mainNav")}>
+            <div className="pb-3 md:hidden"><UserSearch /></div>
+            <LanguageSwitcher className="mb-2 self-start sm:hidden" />
+            {guestNavItems.map(({ to, label, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                className={({ isActive }) =>
+                  cn(
+                    "flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-medium",
+                    isActive ? "text-primary bg-primary/10" : "text-muted-foreground",
+                  )
+                }
+              >
+                <Icon className="w-4 h-4" />
+                {t(label)}
+              </NavLink>
+            ))}
+          </nav>
+        )}
       </header>
-      <main className="feed-scroll max-w-7xl mx-auto px-4 py-4 md:py-6 page-enter">
+      <main
+        className={cn(
+          "feed-scroll max-w-7xl mx-auto py-4 md:py-6 page-enter",
+          edgeToEdge ? "px-0 md:px-4" : "px-4",
+          !onLanding && "pb-32",
+        )}
+      >
         <Suspense fallback={<div className="flex min-h-[50vh] items-center justify-center"><LogoLoader delayed /></div>}>
           <Outlet />
         </Suspense>
       </main>
+      {!onLanding && <GuestJoinBar />}
     </>
   );
 }

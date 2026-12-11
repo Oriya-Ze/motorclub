@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.deps import get_current_user, get_user_model, load_users, user_to_public
+from app.deps import get_current_user, get_optional_user, get_user_model, load_users, user_to_public
 from app.models import Forum, ForumReply, ForumTopic, Group, GroupMember, GroupMessage, User
 from app.routers.social import create_notification
 from app.schemas import (
@@ -491,13 +491,13 @@ async def send_group_message(
 
 
 @forums_router.get("", response_model=list[ForumResponse])
-async def list_forums(db: AsyncSession = Depends(get_db), _=Depends(get_current_user)):
+async def list_forums(db: AsyncSession = Depends(get_db), _=Depends(get_optional_user)):
     result = await db.execute(select(Forum).order_by(Forum.name))
     return [ForumResponse.model_validate(f) for f in result.scalars().all()]
 
 
 @forums_router.get("/{forum_id}/topics", response_model=list[ForumTopicResponse])
-async def list_topics(forum_id: uuid.UUID, db: AsyncSession = Depends(get_db), _=Depends(get_current_user)):
+async def list_topics(forum_id: uuid.UUID, db: AsyncSession = Depends(get_db), _=Depends(get_optional_user)):
     result = await db.execute(
         select(ForumTopic).where(ForumTopic.forum_id == forum_id).order_by(ForumTopic.created_at.desc())
     )
@@ -561,7 +561,7 @@ async def create_topic(
 
 
 @forums_router.get("/topics/{topic_id}", response_model=ForumTopicResponse)
-async def get_topic(topic_id: uuid.UUID, db: AsyncSession = Depends(get_db), _=Depends(get_current_user)):
+async def get_topic(topic_id: uuid.UUID, db: AsyncSession = Depends(get_db), _=Depends(get_optional_user)):
     topic = await db.get(ForumTopic, topic_id)
     if not topic:
         raise HTTPException(status_code=404, detail="Topic not found")
@@ -585,7 +585,7 @@ async def get_topic(topic_id: uuid.UUID, db: AsyncSession = Depends(get_db), _=D
 
 
 @forums_router.get("/topics/{topic_id}/replies", response_model=list[ForumReplyResponse])
-async def list_replies(topic_id: uuid.UUID, db: AsyncSession = Depends(get_db), _=Depends(get_current_user)):
+async def list_replies(topic_id: uuid.UUID, db: AsyncSession = Depends(get_db), _=Depends(get_optional_user)):
     result = await db.execute(
         select(ForumReply).where(ForumReply.topic_id == topic_id).order_by(ForumReply.created_at.asc())
     )

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { ListPageSkeleton } from "@/components/Skeleton";
 import { useAuth } from "@/contexts/AuthContext";
+import { GuestActionLink } from "@/components/GuestPrompt";
 import { api } from "@/lib/api";
 import { eventHasEnded } from "@/lib/formatLabels";
 
@@ -130,6 +131,8 @@ export default function EventsPage() {
           </div>
           {ended ? (
             <p className="text-sm text-muted-foreground">{t("eventEnded")}</p>
+          ) : !user ? (
+            <GuestActionLink text={t("guest.signInToJoinEvent")} />
           ) : event.is_joined ? (
             <Button
               size="sm"

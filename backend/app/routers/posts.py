@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.deps import get_current_user, get_user_model, load_users, user_to_public
+from app.deps import get_optional_user, get_optional_user_model, get_user_model, load_users, user_to_public
 from app.models import Comment, Post, PostLike, SavedPost, User, Vehicle, VehicleFollower
 from app.routers.social import create_notification
 from app.media.image_assets import build_image_media_map
@@ -19,8 +19,24 @@ router = APIRouter(prefix="/posts", tags=["posts"])
 HASHTAG_RE = re.compile(r"#(\w+)")
 
 
-def _unavailable_if_hidden(post: Post, viewer_id: uuid.UUID) -> None:
+def _unavailable_if_hidden(post: Post, viewer_id: uuid.UUID | None) -> None:
     if post.hidden_at is not None and post.user_id != viewer_id:
+        raise HTTPException(status_code=404, detail="content_unavailable")
+
+
+def _from_public_profiles():
+    """Guests see posts of public profiles only; a private profile shares with its approved followers."""
+    from app.models import ProfileSettings
+
+    return Post.user_id.not_in(
+        select(ProfileSettings.user_id).where(ProfileSettings.profile_public.is_not(True))
+    )
+
+
+async def _guest_may_view(db: AsyncSession, post: Post) -> None:
+    from app.services.visibility import profile_is_public
+
+    if not await profile_is_public(db, post.user_id):
         raise HTTPException(status_code=404, detail="content_unavailable")
 
 
@@ -203,16 +219,21 @@ async def list_posts(
     user_id: uuid.UUID | None = None,
     vehicle_id: uuid.UUID | None = None,
     db: AsyncSession = Depends(get_db),
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_optional_user),
 ):
-    own_profile = user_id is not None and user_id == current_user.id
+    viewer_id = current_user.id if current_user else None
+    own_profile = user_id is not None and user_id == viewer_id
     from app.services.post_moderation import publicly_visible
 
     from app.services.post_moderation import not_hidden_by
 
     query = select(Post).order_by(Post.created_at.desc())
     if not own_profile:
-        query = query.where(publicly_visible(), not_hidden_by(current_user.id))
+        query = query.where(publicly_visible())
+    if viewer_id is None:
+        query = query.where(_from_public_profiles())
+    elif not own_profile:
+        query = query.where(not_hidden_by(viewer_id))
     if hashtag:
         query = query.where(Post.hashtags.contains([hashtag.lower()]))
     if user_id:
@@ -221,7 +242,7 @@ async def list_posts(
         query = query.where(Post.vehicle_id == vehicle_id)
     result = await db.execute(query.offset(skip).limit(limit))
     posts = result.scalars().all()
-    return await _batch_post_responses(db, posts, current_user.id)
+    return await _batch_post_responses(db, posts, viewer_id)
 
 
 @router.get("/saved", response_model=list[PostResponse])
@@ -242,18 +263,21 @@ async def saved_posts(db: AsyncSession = Depends(get_db), user: User = Depends(g
 async def get_post(
     post_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_optional_user),
 ):
     post = await db.get(Post, post_id)
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
-    if post.hidden_at is not None and post.user_id != current_user.id:
-        viewer = await db.get(User, current_user.id)
+    viewer_id = current_user.id if current_user else None
+    if post.hidden_at is not None and post.user_id != viewer_id:
+        viewer = await db.get(User, viewer_id) if viewer_id else None
         from app.deps import is_staff
 
         if not viewer or not is_staff(viewer):
             raise HTTPException(status_code=404, detail="content_unavailable")
-    return await _post_to_response(db, post, current_user.id)
+    if viewer_id is None:
+        await _guest_may_view(db, post)
+    return await _post_to_response(db, post, viewer_id)
 
 
 async def _apply_publication(db: AsyncSession, post: Post, body: PostCreate, user: User, request: Request) -> None:
@@ -447,11 +471,17 @@ async def toggle_save(
 
 
 @router.get("/{post_id}/comments", response_model=list[CommentResponse])
-async def list_comments(post_id: uuid.UUID, db: AsyncSession = Depends(get_db), user: User = Depends(get_user_model)):
+async def list_comments(
+    post_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    user: User | None = Depends(get_optional_user_model),
+):
     post = await db.get(Post, post_id)
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
-    _unavailable_if_hidden(post, user.id)
+    _unavailable_if_hidden(post, user.id if user else None)
+    if user is None:
+        await _guest_may_view(db, post)
     result = await db.execute(
         select(Comment).where(Comment.post_id == post_id).order_by(Comment.created_at.asc())
     )

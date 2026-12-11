@@ -15,6 +15,7 @@ import { api, type ConversationSummary, type User } from "@/lib/api";
 import { getUserProfilePath } from "@/lib/businessProfile";
 import { conversationsQuery } from "@/lib/liveQueries";
 import { cn, displayName, formatHandle } from "@/lib/utils";
+import { dateLocale } from "@/i18n";
 
 function dayKeyFromDate(date: Date) {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
@@ -31,14 +32,14 @@ function formatDayLabel(iso: string, language: string, t: (key: string, opts?: R
   yesterday.setDate(today.getDate() - 1);
   if (dayKey(iso) === dayKeyFromDate(today)) return t("messageToday");
   if (dayKey(iso) === dayKeyFromDate(yesterday)) return t("messageYesterday");
-  return date.toLocaleDateString(language === "he" ? "he-IL" : "en-US", {
+  return date.toLocaleDateString(dateLocale(language), {
     day: "numeric",
     month: "long",
     year: date.getFullYear() === today.getFullYear() ? undefined : "numeric",
   });
 }
 function formatTime(iso: string, locale: string) {
-  return new Date(iso).toLocaleTimeString(locale === "he" ? "he-IL" : "en-US", {
+  return new Date(iso).toLocaleTimeString(dateLocale(locale), {
     hour: "2-digit",
     minute: "2-digit",
   });
