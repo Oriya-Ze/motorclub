@@ -747,7 +747,19 @@ const resources = {
           electric: "חשמלאות רכב",
         },
       },
+      commentFailed: "לא הצלחנו לפרסם את התגובה",
+      comments: {
+        reply: "השב",
+        replyingTo: "משיב/ה ל{{name}}",
+        cancelReply: "ביטול התשובה",
+        writeReply: "כתוב תשובה...",
+      },
+      mentions: {
+        suggestions: "חברים לתיוג",
+      },
       notifications: {
+        mention: "{{name}} תייג/ה אותך בתגובה",
+        commentReply: "{{name}} השיב/ה לתגובה שלך",
         title: "התראות",
         markAllRead: "סמן הכל כנקרא",
         empty: "אין התראות עדיין",
@@ -1278,6 +1290,8 @@ const resources = {
       resetPasswordSuccess: "הסיסמה עודכנה בהצלחה",
       enterResetCode: "הזן קוד איפוס",
       apiErrors: {
+        replyToReply: "אפשר להשיב רק לתגובה ראשית",
+        commentNotFound: "התגובה כבר לא קיימת",
         unauthorized: "נדרשת התחברות",
         videoUploadsDisabled: "העלאת וידאו עדיין לא פתוחה. אפשר לפרסם תמונות.",
         confirmationMismatch: "שם המשתמש שהוקלד לא תואם",
@@ -2133,7 +2147,19 @@ const resources = {
           electric: "Auto electric",
         },
       },
+      commentFailed: "Could not post the comment",
+      comments: {
+        reply: "Reply",
+        replyingTo: "Replying to {{name}}",
+        cancelReply: "Cancel reply",
+        writeReply: "Write a reply...",
+      },
+      mentions: {
+        suggestions: "Members to tag",
+      },
       notifications: {
+        mention: "{{name}} tagged you in a comment",
+        commentReply: "{{name}} replied to your comment",
         title: "Notifications",
         markAllRead: "Mark all as read",
         empty: "No notifications yet",
@@ -2662,6 +2688,8 @@ const resources = {
       resetPasswordSuccess: "Password updated successfully",
       enterResetCode: "Enter reset code",
       apiErrors: {
+        replyToReply: "You can only reply to a top-level comment",
+        commentNotFound: "That comment no longer exists",
         unauthorized: "Sign in required",
         videoUploadsDisabled: "Video uploads are not open yet. You can post photos.",
         confirmationMismatch: "The username you typed does not match",

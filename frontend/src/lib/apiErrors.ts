@@ -70,6 +70,8 @@ const EXACT_ERROR_KEYS: Record<string, string> = {
   "If the email is pending verification, a new code was sent": "apiErrors.resendConfirmationGeneric",
   "Password reset successfully": "apiErrors.passwordResetSuccess",
   "Post not found": "apiErrors.postNotFound",
+  reply_to_reply_not_allowed: "apiErrors.replyToReply",
+  comment_not_found: "apiErrors.commentNotFound",
   "You can only delete your own posts": "apiErrors.postDeleteForbidden",
   "Group not found": "apiErrors.groupNotFound",
   "Join the group to view members": "apiErrors.groupMembersForbidden",

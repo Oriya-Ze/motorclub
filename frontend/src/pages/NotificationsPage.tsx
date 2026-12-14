@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, Car, Check, Eye, Heart, MessageCircle, ShoppingBag, UserPlus, Users, X } from "lucide-react";
+import { AtSign, Bell, Car, Check, Eye, Heart, MessageCircle, ShoppingBag, UserPlus, Users, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -12,6 +12,8 @@ import { cn, displayName } from "@/lib/utils";
 const iconMap: Record<string, typeof Bell> = {
   like: Heart,
   comment: MessageCircle,
+  comment_reply: MessageCircle,
+  mention: AtSign,
   follow: UserPlus,
   follow_request: UserPlus,
   follow_accepted: UserPlus,
@@ -83,6 +85,9 @@ export default function NotificationsPage() {
     if (n.type === "vehicle_follow") return t("notifications.vehicleFollow", { name });
     if (n.type === "vehicle_spot") return t("notifications.vehicleSpot", { name });
     if (n.type === "vehicle_post") return t("notifications.vehiclePost", { name });
+    // For these the body is the comment itself, and the name comes from the actor.
+    if (n.type === "mention" && n.actor_name) return t("notifications.mention", { name: n.actor_name });
+    if (n.type === "comment_reply" && n.actor_name) return t("notifications.commentReply", { name: n.actor_name });
     return n.title;
   };
 

@@ -184,16 +184,20 @@ class PostResponse(BaseModel):
 
 
 class CommentCreate(BaseModel):
-    content: str = Field(min_length=1)
+    content: str = Field(min_length=1, max_length=2000)
+    parent_id: UUID | None = None
 
 
 class CommentResponse(BaseModel):
     id: UUID
     post_id: UUID
     user_id: UUID
+    parent_id: UUID | None = None
     content: str
     created_at: datetime
     author: UserPublic
+    # Members named with @username in the text, so the app can link each name to its profile.
+    mentions: list[UserPublic] = []
 
     model_config = {"from_attributes": True}
 
@@ -631,6 +635,7 @@ class NotificationResponse(BaseModel):
     id: UUID
     user_id: UUID
     actor_id: UUID | None
+    actor_name: str | None = None
     type: str
     title: str
     body: str | None

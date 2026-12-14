@@ -764,7 +764,19 @@ const ar = {
       "electric": "كهرباء سيارات"
     }
   },
+  "commentFailed": "تعذّر نشر التعليق",
+  "comments": {
+    "reply": "ردّ",
+    "replyingTo": "ردّ على {{name}}",
+    "cancelReply": "إلغاء الرد",
+    "writeReply": "اكتب رداً..."
+  },
+  "mentions": {
+    "suggestions": "أعضاء للإشارة"
+  },
   "notifications": {
+    "mention": "{{name}} أشار إليك في تعليق",
+    "commentReply": "{{name}} ردّ على تعليقك",
     "title": "الإشعارات",
     "markAllRead": "تحديد الكل كمقروء",
     "empty": "لا توجد إشعارات بعد",
@@ -1307,6 +1319,8 @@ const ar = {
   "resetPasswordSuccess": "تم تحديث كلمة المرور بنجاح",
   "enterResetCode": "أدخل رمز إعادة التعيين",
   "apiErrors": {
+    "replyToReply": "يمكن الرد على التعليق الرئيسي فقط",
+    "commentNotFound": "هذا التعليق لم يعد موجوداً",
     "unauthorized": "يلزم تسجيل الدخول",
     "videoUploadsDisabled": "رفع الفيديو غير متاح بعد. يمكنك نشر الصور.",
     "confirmationMismatch": "اسم المستخدم الذي كتبته غير مطابق",

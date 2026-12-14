@@ -33,6 +33,40 @@ def _from_public_profiles():
     )
 
 
+async def _mentioned_viewers(db: AsyncSession, post: Post, content: str) -> list[User]:
+    """Active members mentioned by @username who can open the post; a private profile's post is not
+    announced to someone who does not follow it."""
+    from app.services.mentions import extract_mentions
+    from app.services.visibility import viewable_owner_ids
+
+    names = extract_mentions(content)
+    if not names:
+        return []
+    rows = (
+        await db.execute(select(User).where(func.lower(User.username).in_(names), User.is_active.is_(True)))
+    ).scalars().all()
+    people = []
+    for person in rows:
+        if post.user_id in await viewable_owner_ids(db, [post.user_id], person.id):
+            people.append(person)
+    return people
+
+
+async def _mentions_by_comment(db: AsyncSession, comments) -> dict[uuid.UUID, list]:
+    """The members each comment mentions, looked up for the whole list in one query."""
+    from app.services.mentions import extract_mentions
+
+    wanted = {c.id: extract_mentions(c.content) for c in comments}
+    names = {name for found in wanted.values() for name in found}
+    if not names:
+        return {}
+    users = (
+        await db.execute(select(User).where(func.lower(User.username).in_(names), User.is_active.is_(True)))
+    ).scalars().all()
+    by_name = {u.username.lower(): user_to_public(u) for u in users}
+    return {cid: [by_name[n] for n in found if n in by_name] for cid, found in wanted.items()}
+
+
 async def _guest_may_view(db: AsyncSession, post: Post) -> None:
     from app.services.visibility import profile_is_public
 
@@ -488,6 +522,7 @@ async def list_comments(
     comments = result.scalars().all()
     responses = []
     user_map = await load_users(db, (c.user_id for c in comments))
+    mentions = await _mentions_by_comment(db, comments)
     for c in comments:
         author = user_map.get(c.user_id)
         responses.append(
@@ -495,9 +530,11 @@ async def list_comments(
                 id=c.id,
                 post_id=c.post_id,
                 user_id=c.user_id,
+                parent_id=c.parent_id,
                 content=c.content,
                 created_at=c.created_at,
                 author=user_to_public(author),
+                mentions=mentions.get(c.id, []),
             )
         )
     return responses
@@ -515,13 +552,41 @@ async def create_comment(
         raise HTTPException(status_code=404, detail="Post not found")
     _unavailable_if_hidden(post, user.id)
 
-    comment = Comment(id=uuid.uuid4(), post_id=post_id, user_id=user.id, content=body.content)
+    parent_author_id: uuid.UUID | None = None
+    if body.parent_id is not None:
+        parent = await db.get(Comment, body.parent_id)
+        if parent is None or parent.post_id != post_id:
+            raise HTTPException(status_code=404, detail="comment_not_found")
+        if parent.parent_id is not None:
+            # One level only: a reply cannot be replied to.
+            raise HTTPException(status_code=400, detail="reply_to_reply_not_allowed")
+        parent_author_id = parent.user_id
+
+    comment = Comment(
+        id=uuid.uuid4(), post_id=post_id, user_id=user.id, parent_id=body.parent_id, content=body.content
+    )
     db.add(comment)
-    if post.user_id != user.id:
-        # Opens the post with this comment in view (PostPage reads ?comment=).
+    # Opens the post with this comment in view (PostPage reads ?comment=).
+    link = f"/posts/{post_id}?comment={comment.id}"
+    snippet = body.content[:100]
+    # One notification per person, the most specific one: a mention, then a reply, then a comment on your post.
+    notified: set[uuid.UUID] = {user.id}
+    for mentioned in await _mentioned_viewers(db, post, body.content):
+        if mentioned.id in notified:
+            continue
+        notified.add(mentioned.id)
+        await create_notification(
+            db, mentioned.id, user.id, "mention", f"{user.full_name} mentioned you in a comment", snippet, link=link
+        )
+    if parent_author_id is not None and parent_author_id not in notified:
+        notified.add(parent_author_id)
+        await create_notification(
+            db, parent_author_id, user.id, "comment_reply", f"{user.full_name} replied to your comment", snippet, link=link
+        )
+    if post.user_id not in notified:
         await create_notification(
             db, post.user_id, user.id, "comment",
-            f"{user.full_name} commented on your post", body.content[:100], link=f"/posts/{post_id}?comment={comment.id}"
+            f"{user.full_name} commented on your post", snippet, link=link
         )
     await db.commit()
     await db.refresh(comment)
@@ -529,9 +594,11 @@ async def create_comment(
         id=comment.id,
         post_id=comment.post_id,
         user_id=comment.user_id,
+        parent_id=comment.parent_id,
         content=comment.content,
         created_at=comment.created_at,
         author=user_to_public(user),
+        mentions=(await _mentions_by_comment(db, [comment])).get(comment.id, []),
     )
 
 

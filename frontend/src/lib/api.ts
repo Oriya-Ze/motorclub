@@ -210,9 +210,13 @@ export interface Comment {
   id: string;
   post_id: string;
   user_id: string;
+  /** Set on a reply: the top-level comment it answers. Replies cannot be replied to. */
+  parent_id?: string | null;
   content: string;
   created_at: string;
   author: User;
+  /** Members named with @username in the text. */
+  mentions?: User[];
 }
 
 export interface ConversationSummary {
@@ -363,6 +367,7 @@ export interface Notification {
   id: string;
   user_id: string;
   actor_id?: string | null;
+  actor_name?: string | null;
   type: string;
   title: string;
   body?: string | null;
@@ -859,10 +864,10 @@ class ApiClient {
     return this.request<Comment[]>(`/posts/${postId}/comments`);
   }
 
-  createComment(postId: string, content: string) {
+  createComment(postId: string, content: string, parentId?: string | null) {
     return this.request<Comment>(`/posts/${postId}/comments`, {
       method: "POST",
-      body: JSON.stringify({ content }),
+      body: JSON.stringify({ content, parent_id: parentId ?? null }),
     });
   }
 

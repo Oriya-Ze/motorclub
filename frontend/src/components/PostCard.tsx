@@ -1,11 +1,12 @@
 import { memo, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Bookmark, Heart, MapPin, MessageCircle, MoreHorizontal, Share2, Trash2 } from "lucide-react";
+import { Bookmark, Heart, MapPin, MessageCircle, MoreHorizontal, Share2, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import Avatar from "@/components/Avatar";
 import EmojiPicker, { insertEmoji } from "@/components/EmojiPicker";
+import MentionInput from "@/components/MentionInput";
 import PostMediaCarousel from "@/components/PostMediaCarousel";
 import PostShareSheet from "@/components/PostShareSheet";
 import VehicleBadge from "@/components/VehicleBadge";
@@ -34,6 +35,46 @@ function PostText({ text, className }: { text: string; className?: string }) {
   return <p className={className}>{parts}</p>;
 }
 
+const COMMENT_TOKEN_PATTERN = /#([\p{L}\p{N}_]+)|(?<![\w@])@([A-Za-z][A-Za-z0-9_.]{2,29})/gu;
+
+/** Comment text with #tags and @mentions as links. Only names the server confirmed as mentions become links. */
+function CommentText({ comment, returnTo }: { comment: Comment; returnTo: string }) {
+  const mentioned = new Map((comment.mentions ?? []).map((person) => [person.username.toLowerCase(), person]));
+  const text = comment.content;
+  const parts: ReactNode[] = [];
+  let last = 0;
+  for (const match of text.matchAll(COMMENT_TOKEN_PATTERN)) {
+    const start = match.index ?? 0;
+    let node: ReactNode = null;
+    let length = match[0].length;
+    if (match[1]) {
+      const tag = match[1].toLowerCase();
+      node = (
+        <Link key={`${start}-t`} to={`/explore?tag=${encodeURIComponent(tag)}`} className="text-primary hover:underline">
+          {match[0]}
+        </Link>
+      );
+    } else {
+      const name = match[2].replace(/[._]+$/, "");
+      const person = mentioned.get(name.toLowerCase());
+      if (person) {
+        length = name.length + 1;
+        node = (
+          <Link key={`${start}-m`} to={withReturnTo(getUserProfilePath(person), returnTo)} className="font-medium text-primary hover:underline" dir="ltr">
+            @{name}
+          </Link>
+        );
+      }
+    }
+    if (!node) continue;
+    if (start > last) parts.push(text.slice(last, start));
+    parts.push(node);
+    last = start + length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return <p className="user-text whitespace-pre-wrap text-sm">{parts}</p>;
+}
+
 function tagsNotInText(tags: string[] | null | undefined, text: string | null | undefined): string[] {
   const inText = new Set([...(text ?? "").matchAll(HASHTAG_PATTERN)].map((match) => match[1].toLowerCase()));
   return (tags ?? []).filter((tag) => !inText.has(tag.toLowerCase()));
@@ -59,7 +100,6 @@ import { getUserProfilePath } from "@/lib/businessProfile";
 import { withReturnTo } from "@/lib/returnTo";
 import { postHasMedia, postMediaFromPost } from "@/lib/postMedia";
 import { cn, displayName, formatHandle, formatRelativeTime } from "@/lib/utils";
-import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRequireAccount } from "@/components/GuestPrompt";
@@ -84,6 +124,8 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
   const unpublished = Boolean(post.moderation_status && post.moderation_status !== "published");
   const [showComments, setShowComments] = useState(isDetail);
   const [comment, setComment] = useState("");
+  /** The top-level comment being answered. Replies go one level deep only. */
+  const [replyTo, setReplyTo] = useState<Comment | null>(null);
   const commentInputRef = useRef<HTMLInputElement>(null);
   const [comments, setComments] = useState<Comment[]>([]);
   const [loadingComments, setLoadingComments] = useState(false);
@@ -208,11 +250,90 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
     }
   };
 
+  const commentReturnTo = `${location.pathname}${location.search}`;
+
+  const startReply = (target: Comment) => {
+    if (!requireAccount("comment")) return;
+    setReplyTo(target);
+    // Answering someone else: start the text with their name, so they are tagged.
+    if (target.user_id !== user?.id && target.author.username) {
+      const handle = `@${target.author.username} `;
+      setComment((current) => (current.trim() ? current : handle));
+    }
+    requestAnimationFrame(() => {
+      const input = commentInputRef.current;
+      input?.focus();
+      input?.setSelectionRange(input.value.length, input.value.length);
+    });
+  };
+
+  const renderComment = (c: Comment) => (
+    <div
+      key={c.id}
+      id={`comment-${c.id}`}
+      className={cn(
+        "flex gap-2 rounded-xl transition-shadow duration-700",
+        highlighted === c.id && "ring-2 ring-primary/70 ring-offset-2 ring-offset-background",
+      )}
+      aria-current={focusCommentId === c.id ? "true" : undefined}
+    >
+      <Link to={withReturnTo(getUserProfilePath(c.author), commentReturnTo)} className="shrink-0 self-start rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-hidden tabIndex={-1}>
+        <Avatar user={c.author} size="xs" />
+      </Link>
+      <div className="min-w-0 flex-1">
+        <div className="bg-muted/50 rounded-xl px-3 py-2">
+          <Link to={withReturnTo(getUserProfilePath(c.author), commentReturnTo)} className="text-xs font-medium hover:underline focus-visible:outline-none focus-visible:underline">
+            {c.author.full_name}
+          </Link>
+          <CommentText comment={c} returnTo={commentReturnTo} />
+        </div>
+        {!c.parent_id && (
+          <button
+            type="button"
+            className="mt-0.5 px-3 py-1 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:underline"
+            onClick={() => startReply(c)}
+          >
+            {t("comments.reply")}
+          </button>
+        )}
+      </div>
+      {(c.user_id === user?.id || isAuthor) && (
+        <button
+          type="button"
+          className="self-start mt-1 inline-flex min-h-8 min-w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={t("deleteComment")}
+          onClick={async () => {
+            if (!window.confirm(t("confirmDeleteComment"))) return;
+            try {
+              await api.deleteComment(post.id, c.id);
+              // Deleting a comment removes its replies too.
+              setComments((prev) => prev.filter((item) => item.id !== c.id && item.parent_id !== c.id));
+              if (replyTo?.id === c.id) setReplyTo(null);
+              queryClient.invalidateQueries({ queryKey: ["posts"] });
+              queryClient.invalidateQueries({ queryKey: ["post", post.id] });
+              toast.success(t("commentDeleted"));
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : t("commentDeleteFailed"));
+            }
+          }}
+        >
+          <Trash2 className="h-4 w-4" aria-hidden />
+        </button>
+      )}
+    </div>
+  );
+
   const submitComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!comment.trim()) return;
-    await api.createComment(post.id, comment.trim());
+    try {
+      await api.createComment(post.id, comment.trim(), replyTo?.id);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("commentFailed"));
+      return;
+    }
     setComment("");
+    setReplyTo(null);
     const data = await api.getComments(post.id);
     setComments(data);
     queryClient.invalidateQueries({ queryKey: ["posts"] });
@@ -382,48 +503,18 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
             ) : comments.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("noComments")}</p>
             ) : (
-              comments.map((c) => (
-                <div
-                  key={c.id}
-                  id={`comment-${c.id}`}
-                  className={cn(
-                    "flex gap-2 rounded-xl transition-shadow duration-700",
-                    highlighted === c.id && "ring-2 ring-primary/70 ring-offset-2 ring-offset-background",
-                  )}
-                  aria-current={focusCommentId === c.id ? "true" : undefined}
-                >
-                  <Link to={withReturnTo(getUserProfilePath(c.author), `${location.pathname}${location.search}`)} className="shrink-0 self-start rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-hidden tabIndex={-1}>
-                    <Avatar user={c.author} size="xs" />
-                  </Link>
-                  <div className="flex-1 bg-muted/50 rounded-xl px-3 py-2">
-                    <Link to={withReturnTo(getUserProfilePath(c.author), `${location.pathname}${location.search}`)} className="text-xs font-medium hover:underline focus-visible:outline-none focus-visible:underline">
-                      {c.author.full_name}
-                    </Link>
-                    <p className="user-text text-sm">{c.content}</p>
+              comments
+                .filter((c) => !c.parent_id)
+                .map((c) => (
+                  <div key={c.id} className="space-y-2">
+                    {renderComment(c)}
+                    {comments.some((r) => r.parent_id === c.id) && (
+                      <div className="ms-8 space-y-2 border-s border-border/50 ps-2">
+                        {comments.filter((r) => r.parent_id === c.id).map((r) => renderComment(r))}
+                      </div>
+                    )}
                   </div>
-                  {(c.user_id === user?.id || isAuthor) && (
-                    <button
-                      type="button"
-                      className="self-center inline-flex min-h-8 min-w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      aria-label={t("deleteComment")}
-                      onClick={async () => {
-                        if (!window.confirm(t("confirmDeleteComment"))) return;
-                        try {
-                          await api.deleteComment(post.id, c.id);
-                          setComments((prev) => prev.filter((item) => item.id !== c.id));
-                          queryClient.invalidateQueries({ queryKey: ["posts"] });
-                          queryClient.invalidateQueries({ queryKey: ["post", post.id] });
-                          toast.success(t("commentDeleted"));
-                        } catch (err) {
-                          toast.error(err instanceof Error ? err.message : t("commentDeleteFailed"));
-                        }
-                      }}
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden />
-                    </button>
-                  )}
-                </div>
-              ))
+                ))
             )}
             {!user ? (
               // A visitor sees the comment box; tapping it asks them to join instead of opening the keyboard.
@@ -435,10 +526,25 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
                 {t("writeComment")}
               </button>
             ) : (
-            <form onSubmit={submitComment} className="flex gap-2">
-              <Input ref={commentInputRef} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={t("writeComment")} className="h-9 text-sm" />
+            <form onSubmit={submitComment} className="space-y-1.5">
+              {replyTo && (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span>{t("comments.replyingTo", { name: displayName(replyTo.author) })}</span>
+                  <button
+                    type="button"
+                    className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-md hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label={t("comments.cancelReply")}
+                    onClick={() => setReplyTo(null)}
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                </div>
+              )}
+              <div className="flex gap-2">
+              <MentionInput ref={commentInputRef} value={comment} onChange={setComment} placeholder={replyTo ? t("comments.writeReply") : t("writeComment")} className="h-9 text-sm" />
               <EmojiPicker onPick={(emoji) => insertEmoji(commentInputRef.current, comment, emoji, setComment)} />
               <Button type="submit" size="sm" disabled={!comment.trim()}>{t("publish")}</Button>
+              </div>
             </form>
             )}
           </div>

@@ -42,7 +42,15 @@ async def list_notifications(
     result = await db.execute(
         select(Notification).where(Notification.user_id == user.id).order_by(Notification.created_at.desc()).limit(50)
     )
-    return [NotificationResponse.model_validate(n) for n in result.scalars().all()]
+    rows = result.scalars().all()
+    actors = await load_users(db, (n.actor_id for n in rows))
+    # The actor's name lets the app word the notification in the reader's language.
+    return [
+        NotificationResponse.model_validate(n).model_copy(
+            update={"actor_name": actors[n.actor_id].full_name if n.actor_id in actors else None}
+        )
+        for n in rows
+    ]
 
 
 @notifications_router.get("/unread-count")
