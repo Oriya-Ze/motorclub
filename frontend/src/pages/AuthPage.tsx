@@ -14,7 +14,9 @@ import { useDebouncedUsernameCheck } from "@/hooks/useDebouncedUsernameCheck";
 import { useAuthFormDraft } from "@/lib/authDraft";
 import {
   validateConfirmForm,
+  validateEmail,
   validateLoginForm,
+  validatePasswordForRegister,
   validateRegisterForm,
 } from "@/lib/authValidation";
 import { api, ApiError, type OAuthConfig } from "@/lib/api";
@@ -34,6 +36,8 @@ export default function AuthPage() {
   const [askPasswordOnConfirm] = useState(() => form.mode === "confirm" && !form.password);
   const [showPassword, setShowPassword] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
+  // Sign-up is two short steps: email and password, then name, username and terms.
+  const [registerStep, setRegisterStep] = useState<1 | 2>(1);
   const [loading, setLoading] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -45,7 +49,9 @@ export default function AuthPage() {
   const turnstileEnabled = Boolean(oauthConfig?.turnstile_enabled && oauthConfig.turnstile_site_key);
   // The captcha guards sign-up and login only; confirming the emailed code has no captcha widget.
   const captchaNeeded = turnstileEnabled && mode !== "confirm";
-  const captchaReady = !captchaNeeded || Boolean(captchaToken);
+  // The captcha sits on the last step of sign-up, next to the button that sends the form.
+  const captchaShown = captchaNeeded && !(mode === "register" && registerStep === 1);
+  const captchaReady = !captchaShown || Boolean(captchaToken);
   const { status: usernameStatus } = useDebouncedUsernameCheck(
     form.username,
     mode === "register",
@@ -108,7 +114,28 @@ export default function AuthPage() {
       }
     }
 
+    if (mode === "register" && registerStep === 1) {
+      const stepError = validateEmail(form.email) ?? validatePasswordForRegister(form.password, form.email, "");
+      if (stepError) {
+        toast.error(t(stepError));
+        return;
+      }
+      if (form.password !== confirmPassword) {
+        toast.error(t("authValidation.passwordMismatch"));
+        return;
+      }
+      setRegisterStep(2);
+      requestAnimationFrame(() => document.getElementById("auth-full-name")?.focus());
+      return;
+    }
+
     if (mode === "register") {
+      if (validateEmail(form.email) ?? validatePasswordForRegister(form.password, form.email, form.username)) {
+        // For example, a password that contains the username chosen on this step: fix it on the first step.
+        toast.error(t(validateEmail(form.email) ?? validatePasswordForRegister(form.password, form.email, form.username)!));
+        setRegisterStep(1);
+        return;
+      }
       if (!form.agree) {
         toast.error(t("agreeTermsRequired"));
         return;
@@ -141,7 +168,7 @@ export default function AuthPage() {
       return;
     }
 
-    if (captchaNeeded && !captchaToken) {
+    if (captchaShown && !captchaToken) {
       toast.error(t("authValidation.captchaRequired"));
       return;
     }
@@ -216,6 +243,8 @@ export default function AuthPage() {
     } catch (err) {
       resetCaptcha();
       toast.error(err instanceof Error ? err.message : t("error"));
+      // The email or password belong to the first step; send the member back there to fix them.
+      if (mode === "register" && err instanceof ApiError && /email|password/i.test(err.detail ?? "")) setRegisterStep(1);
     } finally {
       setLoading(false);
     }
@@ -223,6 +252,7 @@ export default function AuthPage() {
 
   const switchMode = (next: typeof mode) => {
     setMode(next);
+    setRegisterStep(1);
     if (next !== "confirm") {
       setForm({ code: "" });
     }
@@ -294,7 +324,7 @@ export default function AuthPage() {
         </CardHeader>
 
         <CardContent>
-          {mode !== "confirm" && oauthConfig?.google_enabled && (
+          {mode !== "confirm" && !(mode === "register" && registerStep === 2) && oauthConfig?.google_enabled && (
             <div className="space-y-4 mb-4">
               <Button
                 type="button"
@@ -314,8 +344,20 @@ export default function AuthPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate={mode === "register"}>
             {mode === "register" && (
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-muted-foreground" aria-live="polite">
+                  {t("registerSteps.progress", { step: registerStep, total: 2 })} ·{" "}
+                  <span className="text-foreground">{t(registerStep === 1 ? "registerSteps.account" : "registerSteps.profile")}</span>
+                </p>
+                <div className="flex gap-1.5" aria-hidden>
+                  <span className="h-1 flex-1 rounded-full bg-primary" />
+                  <span className={cn("h-1 flex-1 rounded-full", registerStep === 2 ? "bg-primary" : "bg-muted")} />
+                </div>
+              </div>
+            )}
+            {mode === "register" && registerStep === 2 && (
               <>
                 <div className="space-y-2">
                   <label className="text-sm font-medium" htmlFor="auth-full-name">{t("fullName")}</label>
@@ -367,7 +409,7 @@ export default function AuthPage() {
               </>
             )}
 
-            {(mode === "login" || mode === "register" || mode === "confirm") && (
+            {(mode === "login" || (mode === "register" && registerStep === 1) || mode === "confirm") && (
               <div className="space-y-2">
                 <label className="text-sm font-medium" htmlFor="auth-email">{t("email")}</label>
                 <Input
@@ -399,7 +441,7 @@ export default function AuthPage() {
               </div>
             )}
 
-            {(mode === "login" || mode === "register" || (mode === "confirm" && askPasswordOnConfirm)) && (
+            {(mode === "login" || (mode === "register" && registerStep === 1) || (mode === "confirm" && askPasswordOnConfirm)) && (
               <div className="space-y-2">
                 <label className="text-sm font-medium" htmlFor="auth-password">{t("password")}</label>
                 <div className="relative">
@@ -429,7 +471,7 @@ export default function AuthPage() {
               </div>
             )}
 
-            {mode === "register" && (
+            {mode === "register" && registerStep === 1 && (
               <ConfirmPasswordField
                 password={form.password}
                 value={confirmPassword}
@@ -438,7 +480,7 @@ export default function AuthPage() {
               />
             )}
 
-            {mode === "register" && (
+            {mode === "register" && registerStep === 2 && (
               <label className="flex items-start gap-2 text-sm text-muted-foreground">
                 <input
                   type="checkbox"
@@ -467,7 +509,7 @@ export default function AuthPage() {
               </label>
             )}
 
-            {turnstileEnabled && mode !== "confirm" && oauthConfig?.turnstile_site_key && (
+            {captchaShown && oauthConfig?.turnstile_site_key && (
               <TurnstileWidget
                 siteKey={oauthConfig.turnstile_site_key}
                 resetKey={captchaResetKey}
@@ -488,8 +530,20 @@ export default function AuthPage() {
                   ? t("loginBtn")
                   : mode === "confirm"
                     ? t("confirmBtn")
-                    : t("registerBtn")}
+                    : registerStep === 1
+                      ? t("registerSteps.next")
+                      : t("registerBtn")}
             </Button>
+
+            {mode === "register" && registerStep === 2 && (
+              <button
+                type="button"
+                onClick={() => setRegisterStep(1)}
+                className="block w-full text-center text-sm text-muted-foreground hover:text-primary transition-colors"
+              >
+                {t("registerSteps.back")}
+              </button>
+            )}
 
             {mode === "login" && (
               <Link to="/auth/forgot-password" className="block w-full text-center text-sm text-muted-foreground hover:text-primary transition-colors">

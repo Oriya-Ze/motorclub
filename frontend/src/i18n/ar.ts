@@ -127,6 +127,13 @@ const ar = {
   "username": "اسم المستخدم",
   "loginBtn": "تسجيل الدخول",
   "registerBtn": "إنشاء حساب",
+  "registerSteps": {
+    "progress": "الخطوة {{step}} من {{total}}",
+    "account": "بيانات الدخول",
+    "profile": "ملفك الشخصي",
+    "next": "متابعة",
+    "back": "العودة إلى الخطوة السابقة"
+  },
   "forgotPassword": "نسيت كلمة المرور",
   "loggingIn": "جارٍ تسجيل الدخول...",
   "registering": "جارٍ إنشاء الحساب...",
