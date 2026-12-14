@@ -120,6 +120,10 @@ export default function AuthPage() {
         toast.error(t(stepError));
         return;
       }
+      if (usernameStatus === "checking") {
+        toast(t("authValidation.usernameChecking"));
+        return;
+      }
       if (usernameStatus === "taken") {
         toast.error(t("authValidation.usernameTaken"));
         return;
