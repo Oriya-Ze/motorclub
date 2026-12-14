@@ -14,10 +14,10 @@ import { useDebouncedUsernameCheck } from "@/hooks/useDebouncedUsernameCheck";
 import { useAuthFormDraft } from "@/lib/authDraft";
 import {
   validateConfirmForm,
-  validateEmail,
+  validateFullName,
   validateLoginForm,
-  validatePasswordForRegister,
   validateRegisterForm,
+  validateUsername,
 } from "@/lib/authValidation";
 import { api, ApiError, type OAuthConfig } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -115,38 +115,9 @@ export default function AuthPage() {
     }
 
     if (mode === "register" && registerStep === 1) {
-      const stepError = validateEmail(form.email) ?? validatePasswordForRegister(form.password, form.email, "");
+      const stepError = validateFullName(form.full_name) ?? validateUsername(form.username);
       if (stepError) {
         toast.error(t(stepError));
-        return;
-      }
-      if (form.password !== confirmPassword) {
-        toast.error(t("authValidation.passwordMismatch"));
-        return;
-      }
-      setRegisterStep(2);
-      requestAnimationFrame(() => document.getElementById("auth-full-name")?.focus());
-      return;
-    }
-
-    if (mode === "register") {
-      if (validateEmail(form.email) ?? validatePasswordForRegister(form.password, form.email, form.username)) {
-        // For example, a password that contains the username chosen on this step: fix it on the first step.
-        toast.error(t(validateEmail(form.email) ?? validatePasswordForRegister(form.password, form.email, form.username)!));
-        setRegisterStep(1);
-        return;
-      }
-      if (!form.agree) {
-        toast.error(t("agreeTermsRequired"));
-        return;
-      }
-      const validationError = validateRegisterForm(form);
-      if (validationError) {
-        toast.error(t(validationError));
-        return;
-      }
-      if (form.password !== confirmPassword) {
-        toast.error(t("authValidation.passwordMismatch"));
         return;
       }
       if (usernameStatus === "taken") {
@@ -159,6 +130,31 @@ export default function AuthPage() {
       }
       if (usernameStatus === "invalid") {
         toast.error(t("authValidation.usernameInvalid"));
+        return;
+      }
+      setRegisterStep(2);
+      requestAnimationFrame(() => document.getElementById("auth-email")?.focus());
+      return;
+    }
+
+    if (mode === "register") {
+      const profileError = validateFullName(form.full_name) ?? validateUsername(form.username);
+      if (profileError) {
+        toast.error(t(profileError));
+        setRegisterStep(1);
+        return;
+      }
+      const validationError = validateRegisterForm(form);
+      if (validationError) {
+        toast.error(t(validationError));
+        return;
+      }
+      if (form.password !== confirmPassword) {
+        toast.error(t("authValidation.passwordMismatch"));
+        return;
+      }
+      if (!form.agree) {
+        toast.error(t("agreeTermsRequired"));
         return;
       }
     }
@@ -243,8 +239,8 @@ export default function AuthPage() {
     } catch (err) {
       resetCaptcha();
       toast.error(err instanceof Error ? err.message : t("error"));
-      // The email or password belong to the first step; send the member back there to fix them.
-      if (mode === "register" && err instanceof ApiError && /email|password/i.test(err.detail ?? "")) setRegisterStep(1);
+      // The name and username are on the first step; send the member back there to fix them.
+      if (mode === "register" && err instanceof ApiError && /username|full.?name/i.test(err.detail ?? "")) setRegisterStep(1);
     } finally {
       setLoading(false);
     }
@@ -349,7 +345,7 @@ export default function AuthPage() {
               <div className="space-y-2">
                 <p className="text-xs font-medium text-muted-foreground" aria-live="polite">
                   {t("registerSteps.progress", { step: registerStep, total: 2 })} ·{" "}
-                  <span className="text-foreground">{t(registerStep === 1 ? "registerSteps.account" : "registerSteps.profile")}</span>
+                  <span className="text-foreground">{t(registerStep === 1 ? "registerSteps.profile" : "registerSteps.account")}</span>
                 </p>
                 <div className="flex gap-1.5" aria-hidden>
                   <span className="h-1 flex-1 rounded-full bg-primary" />
@@ -357,7 +353,7 @@ export default function AuthPage() {
                 </div>
               </div>
             )}
-            {mode === "register" && registerStep === 2 && (
+            {mode === "register" && registerStep === 1 && (
               <>
                 <div className="space-y-2">
                   <label className="text-sm font-medium" htmlFor="auth-full-name">{t("fullName")}</label>
@@ -369,7 +365,7 @@ export default function AuthPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-medium" htmlFor="auth-username">{t("username")}</label>
+                  <label className="text-sm font-medium" htmlFor="auth-username">{t("registerSteps.chooseUsername")}</label>
                   <div className="relative">
                     <Input
                       id="auth-username"
@@ -409,7 +405,7 @@ export default function AuthPage() {
               </>
             )}
 
-            {(mode === "login" || (mode === "register" && registerStep === 1) || mode === "confirm") && (
+            {(mode === "login" || (mode === "register" && registerStep === 2) || mode === "confirm") && (
               <div className="space-y-2">
                 <label className="text-sm font-medium" htmlFor="auth-email">{t("email")}</label>
                 <Input
@@ -441,7 +437,7 @@ export default function AuthPage() {
               </div>
             )}
 
-            {(mode === "login" || (mode === "register" && registerStep === 1) || (mode === "confirm" && askPasswordOnConfirm)) && (
+            {(mode === "login" || (mode === "register" && registerStep === 2) || (mode === "confirm" && askPasswordOnConfirm)) && (
               <div className="space-y-2">
                 <label className="text-sm font-medium" htmlFor="auth-password">{t("password")}</label>
                 <div className="relative">
@@ -471,7 +467,7 @@ export default function AuthPage() {
               </div>
             )}
 
-            {mode === "register" && registerStep === 1 && (
+            {mode === "register" && registerStep === 2 && (
               <ConfirmPasswordField
                 password={form.password}
                 value={confirmPassword}
