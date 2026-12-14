@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { useAuth } from "@/contexts/AuthContext";
+import { useRequireAccount } from "@/components/GuestPrompt";
 import { api, Vehicle, VehicleModItem } from "@/lib/api";
 import { getBusinessProfilePath, getUserProfilePath } from "@/lib/businessProfile";
 import { mediaUrl } from "@/lib/media";
@@ -50,6 +51,7 @@ export default function VehiclePage() {
   const { t, i18n } = useTranslation();
   const { vehicleId } = useParams();
   const { user } = useAuth();
+  const requireAccount = useRequireAccount();
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -351,21 +353,15 @@ export default function VehiclePage() {
 
               {!isOwner && (
                 <div className="flex flex-wrap gap-2">
-                  {user ? (
-                    <>
-                      <Button size="sm" variant={vehicle.is_following ? "outline" : "default"} disabled={followMut.isPending} onClick={() => followMut.mutate()}>
+                  <>
+                      <Button size="sm" variant={vehicle.is_following ? "outline" : "default"} disabled={followMut.isPending} onClick={() => requireAccount("followVehicle") && followMut.mutate()}>
                         {vehicle.is_following ? t("garage.unfollowVehicle") : t("garage.followVehicle")}
                       </Button>
-                      <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={() => setReporting(true)}>
+                      <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={() => requireAccount("report") && setReporting(true)}>
                         <Flag className="w-4 h-4 me-1" aria-hidden />
                         {t("reports.title")}
                       </Button>
-                    </>
-                  ) : (
-                    <Link to="/auth">
-                      <Button size="sm">{t("login")}</Button>
-                    </Link>
-                  )}
+                  </>
                 </div>
               )}
 
@@ -378,7 +374,7 @@ export default function VehiclePage() {
                       <p className="text-xs text-muted-foreground">{formatHandle(owner)}</p>
                     </div>
                   </Link>
-                  {user && !isOwner && <FollowButton userId={owner.id} />}
+                  {!isOwner && <FollowButton userId={owner.id} />}
                 </div>
               )}
 

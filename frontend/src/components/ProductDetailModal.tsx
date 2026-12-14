@@ -13,7 +13,7 @@ import MediaLightbox from "@/components/MediaLightbox";
 import VehiclePlaceholder from "@/components/VehiclePlaceholder";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/contexts/AuthContext";
-import { GuestActionLink } from "@/components/GuestPrompt";
+import { useRequireAccount } from "@/components/GuestPrompt";
 import { api, Product } from "@/lib/api";
 import { getUserProfilePath } from "@/lib/businessProfile";
 import { withReturnTo } from "@/lib/returnTo";
@@ -56,6 +56,7 @@ interface ProductDetailModalProps {
 export default function ProductDetailModal({ product, onClose, onChanged }: ProductDetailModalProps) {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const requireAccount = useRequireAccount();
   const messagesPanel = useMessagesPanelOptional();
   const [photoOpen, setPhotoOpen] = useState(false);
   const [photoIdx, setPhotoIdx] = useState(0);
@@ -163,19 +164,17 @@ export default function ProductDetailModal({ product, onClose, onChanged }: Prod
                 {t("marketplaceDelete")}
               </Button>
             </div>
-          ) : !user ? (
-            <GuestActionLink text={t("guest.signInToContactSeller")} className="text-center" />
           ) : (
             <>
             <Button
               className="w-full gap-2"
-              onClick={() => contactSeller.mutate()}
+              onClick={() => requireAccount("contactSeller") && contactSeller.mutate()}
               disabled={contactSeller.isPending}
             >
               <Mail className="w-4 h-4" />
               {t("contactSeller")}
             </Button>
-            <Button type="button" variant="ghost" className="w-full" onClick={() => setReporting(true)}>{t("reports.title")}</Button>
+            <Button type="button" variant="ghost" className="w-full" onClick={() => requireAccount("report") && setReporting(true)}>{t("reports.title")}</Button>
             </>
           )}
           </div>

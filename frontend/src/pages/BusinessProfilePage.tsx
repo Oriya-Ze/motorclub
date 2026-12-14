@@ -34,7 +34,7 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { ProfileSkeleton, PostSkeleton } from "@/components/Skeleton";
 import { useAuth } from "@/contexts/AuthContext";
-import { GuestActionLink } from "@/components/GuestPrompt";
+import { useRequireAccount } from "@/components/GuestPrompt";
 import { api, BusinessTaggedWork, Post, Product, Vehicle } from "@/lib/api";
 import {
   DAY_KEYS,
@@ -109,6 +109,7 @@ export default function BusinessProfilePage() {
   const { t } = useTranslation();
   const { userId } = useParams();
   const { user: authUser } = useAuth();
+  const requireAccount = useRequireAccount();
   const messagesPanel = useMessagesPanelOptional();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
@@ -314,10 +315,12 @@ export default function BusinessProfilePage() {
   // shared link should not present the business directory as where they came from.
   const backPath = safeReturnTo(searchParams.get("from"));
   const reviewCount = business.review_count ?? reviews.length;
-  const canReview = Boolean(authUser && !isOwn);
+  // A visitor sees the rating buttons too; using them asks them to join.
+  const canReview = !isOwn;
 
   // «דרג» opens the reviews tab and brings the rating form into view (see the effect below).
   const openReviewsTab = () => {
+    if (!requireAccount("review")) return;
     setTab("reviews");
     setJumpToReview(true);
   };
@@ -357,11 +360,11 @@ export default function BusinessProfilePage() {
           ) : (
             <span />
           )}
-          {!isOwn && authUser && (
+          {!isOwn && (
             <button
               type="button"
               className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors"
-              onClick={() => setReporting(true)}
+              onClick={() => requireAccount("report") && setReporting(true)}
             >
               <Flag className="w-3.5 h-3.5" aria-hidden />
               {t("reports.title")}
@@ -439,7 +442,7 @@ export default function BusinessProfilePage() {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={canReview ? openReviewsTab : undefined}
+                  onClick={canReview ? (authUser ? openReviewsTab : () => setTab("reviews")) : undefined}
                   className={cn(
                     "inline-flex items-center gap-1 rounded-full bg-amber-400/10 px-2.5 py-1 text-sm font-semibold text-amber-600 dark:text-amber-400",
                     canReview && "hover:bg-amber-400/20 transition-colors cursor-pointer",
@@ -483,10 +486,10 @@ export default function BusinessProfilePage() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {!isOwn && authUser && (
+            {!isOwn && (
               <>
                 <FollowButton userId={userId!} />
-                <Button size="sm" variant="outline" disabled={messageMutation.isPending} onClick={() => messageMutation.mutate()}>
+                <Button size="sm" variant="outline" disabled={messageMutation.isPending} onClick={() => requireAccount("message") && messageMutation.mutate()}>
                   {t("workshops.message")}
                 </Button>
               </>
@@ -723,8 +726,12 @@ export default function BusinessProfilePage() {
         </div>
       ) : (
         <div className="space-y-4">
-          {!authUser && <GuestActionLink text={t("guest.signInToReview")} />}
-          {canReview && (
+          {!authUser && !isOwn && (
+            <Button size="sm" onClick={() => requireAccount("review")}>
+              {t("businessProfile.writeReview")}
+            </Button>
+          )}
+          {canReview && authUser && (
             <Card ref={reviewFormRef} className="border-border/60 scroll-mt-24">
               <CardContent className="pt-4 pb-4 space-y-3">
                 <h3 className="font-semibold">

@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/Button";
 import { api, Product } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
+import { useRequireAccount } from "@/components/GuestPrompt";
 
 const CATEGORIES = ["vehicles", "spareParts", "accessories", "other"] as const;
 
@@ -46,6 +47,7 @@ export default function MarketplacePage({ embedded = false }: { embedded?: boole
   const products = page.data?.items ?? [];
   const isLoading = page.isLoading;
   const { user } = useAuth();
+  const requireAccount = useRequireAccount();
   // A visitor reads the shop; their own listings and the publish form need an account.
   const mine = Boolean(user) && searchParams.get("mine") === "1";
   const productParam = searchParams.get("product");
@@ -92,11 +94,9 @@ export default function MarketplacePage({ embedded = false }: { embedded?: boole
           )}
           <p className="text-sm text-muted-foreground">{t("productEditor.shopBody")}</p>
         </div>
-        {user && (
-          <Button size="sm" onClick={() => setShowCreate(true)}>
-            {t("productEditor.publish")}
-          </Button>
-        )}
+        <Button size="sm" onClick={() => requireAccount("publish") && setShowCreate(true)}>
+          {t("productEditor.publish")}
+        </Button>
       </div>
 
       {user && (

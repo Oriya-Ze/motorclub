@@ -62,7 +62,7 @@ import { cn, displayName, formatHandle, formatRelativeTime } from "@/lib/utils";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/contexts/AuthContext";
-import { GuestActionLink } from "@/components/GuestPrompt";
+import { useRequireAccount } from "@/components/GuestPrompt";
 
 interface PostCardProps {
   post: Post;
@@ -94,7 +94,7 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
   const menuRef = useRef<HTMLDivElement>(null);
 
   const isAuthor = user?.id === post.user_id;
-  const isGuest = !user;
+  const requireAccount = useRequireAccount();
   const postUrl = `/posts/${post.id}`;
 
   const stopClick = (e: MouseEvent) => e.stopPropagation();
@@ -114,9 +114,10 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
     if (!isFeed) return;
     const target = e.target as HTMLElement;
     if (target.closest("a, button, input, textarea")) return;
-    if (clickTimer.current && !isGuest) {
+    if (clickTimer.current) {
       window.clearTimeout(clickTimer.current);
       clickTimer.current = null;
+      if (!requireAccount("like")) return;
       setLiked(true);
       setHeartBurst((value) => value + 1);
       if (!post.is_liked) likePost.mutate();
@@ -274,8 +275,8 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
               </span>
             )}
           </div>
-          {!isAuthor && !isGuest && (
-            <button type="button" className="p-2 text-xs text-muted-foreground" onClick={(event) => { stopClick(event); setReporting(true); }}>
+          {!isAuthor && (
+            <button type="button" className="p-2 text-xs text-muted-foreground" onClick={(event) => { stopClick(event); if (requireAccount("report")) setReporting(true); }}>
               {t("reports.title")}
             </button>
           )}
@@ -346,21 +347,14 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
         )}
 
         <div className="flex items-center gap-4 px-4 py-3" onClick={stopClick}>
-          {isGuest ? (
-            <span className="flex items-center gap-1.5 text-sm text-muted-foreground" aria-label={t("guest.likesCount", { count: post.likes_count })}>
-              <Heart className="w-5 h-5" aria-hidden />
-              {post.likes_count}
-            </span>
-          ) : (
           <button
             type="button"
-            onClick={() => likePost.mutate()}
+            onClick={() => requireAccount("like") && likePost.mutate()}
             className={cn("flex items-center gap-1.5 text-sm transition-colors", (liked || post.is_liked) ? "text-primary" : "text-muted-foreground hover:text-primary")}
           >
             <Heart className={cn("w-5 h-5", (liked || post.is_liked) && "fill-current")} />
             {post.likes_count + (liked && !post.is_liked ? 1 : 0)}
           </button>
-          )}
           <button
             type="button"
             onClick={loadComments}
@@ -369,16 +363,14 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
             <MessageCircle className="w-5 h-5" />
             {post.comments_count}
           </button>
-          {!isGuest && (
           <button
             type="button"
-            onClick={() => savePost.mutate()}
+            onClick={() => requireAccount("save") && savePost.mutate()}
             className={cn("flex items-center gap-1.5 text-sm transition-colors ms-auto", post.is_saved ? "text-primary" : "text-muted-foreground hover:text-primary")}
           >
             <Bookmark className={cn("w-5 h-5", post.is_saved && "fill-current")} />
           </button>
-          )}
-          <button type="button" onClick={() => setShowShare(true)} className={cn("text-muted-foreground hover:text-primary", isGuest && "ms-auto")} aria-label={t("sharePost")}>
+          <button type="button" onClick={() => setShowShare(true)} className="text-muted-foreground hover:text-primary" aria-label={t("sharePost")}>
             <Share2 className="w-5 h-5" />
           </button>
         </div>
@@ -433,8 +425,15 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
                 </div>
               ))
             )}
-            {isGuest ? (
-              <GuestActionLink text={t("guest.signInToComment")} />
+            {!user ? (
+              // A visitor sees the comment box; tapping it asks them to join instead of opening the keyboard.
+              <button
+                type="button"
+                onClick={() => requireAccount("comment")}
+                className="flex h-9 w-full items-center rounded-xl border border-input bg-background/50 px-3 text-start text-sm text-muted-foreground"
+              >
+                {t("writeComment")}
+              </button>
             ) : (
             <form onSubmit={submitComment} className="flex gap-2">
               <Input ref={commentInputRef} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={t("writeComment")} className="h-9 text-sm" />

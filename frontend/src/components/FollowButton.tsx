@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
 import { api } from "@/lib/api";
+import { useRequireAccount } from "@/components/GuestPrompt";
+import { useAuth } from "@/contexts/AuthContext";
 
 type Props = {
   userId: string;
@@ -12,11 +14,13 @@ type Props = {
 export default function FollowButton({ userId, size = "sm" }: Props) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const requireAccount = useRequireAccount();
 
   const { data: followStatus } = useQuery({
     queryKey: ["follow-status", userId],
     queryFn: () => api.getFollowStatus(userId),
-    enabled: Boolean(userId),
+    enabled: Boolean(userId && user),
   });
 
   const followMutation = useMutation({
@@ -47,7 +51,7 @@ export default function FollowButton({ userId, size = "sm" }: Props) {
       size={size}
       variant={following || pending ? "outline" : "default"}
       disabled={followMutation.isPending}
-      onClick={() => followMutation.mutate()}
+      onClick={() => requireAccount("follow") && followMutation.mutate()}
     >
       {following ? t("profile.unfollow") : pending ? t("profile.cancelFollowRequest") : t("profile.follow")}
     </Button>

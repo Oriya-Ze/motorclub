@@ -9,6 +9,7 @@ import HomePage from "@/pages/HomePage";
 import FeedPage from "@/pages/FeedPage";
 import { pageLoaders, preloadAllPagesWhenIdle } from "@/lib/pageLoaders";
 import LogoLoader from "@/components/LogoLoader";
+import { GuestPromptProvider } from "@/components/GuestPrompt";
 
 const AuthPage = lazy(pageLoaders.auth);
 const OAuthCallbackPage = lazy(pageLoaders.oauthCallback);
@@ -91,6 +92,7 @@ export default function App() {
 
   return (
     <BrowserRouter>
+      <GuestPromptProvider>
       <Suspense fallback={<LogoLoader fullScreen />}>
       <AccountSetupGate />
       <Routes>
@@ -149,6 +151,7 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>
+      </GuestPromptProvider>
     </BrowserRouter>
   );
 }

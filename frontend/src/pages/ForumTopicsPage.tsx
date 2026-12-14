@@ -11,7 +11,7 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { ListPageSkeleton } from "@/components/Skeleton";
 import { Input } from "@/components/ui/Input";
 import { api } from "@/lib/api";
-import { useAuth } from "@/contexts/AuthContext";
+import { useRequireAccount } from "@/components/GuestPrompt";
 import { forumDescription, forumName } from "@/lib/forum";
 import { dateLocale } from "@/i18n";
 
@@ -19,7 +19,7 @@ export default function ForumTopicsPage() {
   const { t, i18n } = useTranslation();
   const { forumId } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const requireAccount = useRequireAccount();
   const queryClient = useQueryClient();
   const [showCreate, setShowCreate] = useState(false);
   const [title, setTitle] = useState("");
@@ -68,12 +68,10 @@ export default function ForumTopicsPage() {
             {forum ? forumName(forum, i18n.language) : t("topics")}
           </h1>
         </div>
-        {user && (
-          <Button size="sm" className="gap-1.5 shrink-0" onClick={() => setShowCreate(true)}>
-            <Plus className="w-4 h-4" />
-            {t("createTopic")}
-          </Button>
-        )}
+        <Button size="sm" className="gap-1.5 shrink-0" onClick={() => requireAccount("topic") && setShowCreate(true)}>
+          <Plus className="w-4 h-4" />
+          {t("createTopic")}
+        </Button>
       </div>
 
       {forum && forumDescription(forum, i18n.language) && (
@@ -84,7 +82,7 @@ export default function ForumTopicsPage() {
         <EmptyState
           icon={MessageSquare}
           title={t("noTopics")}
-          action={user ? <Button onClick={() => setShowCreate(true)}>{t("createTopic")}</Button> : undefined}
+          action={<Button onClick={() => requireAccount("topic") && setShowCreate(true)}>{t("createTopic")}</Button>}
         />
       ) : (
         <div className="space-y-3">

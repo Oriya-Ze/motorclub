@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { ListPageSkeleton } from "@/components/Skeleton";
 import { useAuth } from "@/contexts/AuthContext";
-import { GuestActionLink } from "@/components/GuestPrompt";
+import { useRequireAccount } from "@/components/GuestPrompt";
 import { api } from "@/lib/api";
 import { eventHasEnded } from "@/lib/formatLabels";
 
@@ -33,6 +33,7 @@ function formatEventWhen(start: string, end?: string | null, nextDayLabel = "(+1
 export default function EventsPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const requireAccount = useRequireAccount();
   const queryClient = useQueryClient();
   const [showCreate, setShowCreate] = useState(false);
   const isBusiness = user?.account_type === "business";
@@ -131,8 +132,6 @@ export default function EventsPage() {
           </div>
           {ended ? (
             <p className="text-sm text-muted-foreground">{t("eventEnded")}</p>
-          ) : !user ? (
-            <GuestActionLink text={t("guest.signInToJoinEvent")} />
           ) : event.is_joined ? (
             <Button
               size="sm"
@@ -143,7 +142,7 @@ export default function EventsPage() {
               {t("leaveEvent")}
             </Button>
           ) : (
-            <Button size="sm" onClick={() => joinEvent.mutate(event.id)} disabled={joinEvent.isPending}>
+            <Button size="sm" onClick={() => requireAccount("joinEvent") && joinEvent.mutate(event.id)} disabled={joinEvent.isPending}>
               {t("joinEvent")}
             </Button>
           )}

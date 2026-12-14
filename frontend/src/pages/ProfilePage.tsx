@@ -17,7 +17,7 @@ import { ProfileSkeleton, PostSkeleton } from "@/components/Skeleton";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { useAuth } from "@/contexts/AuthContext";
-import { GuestActionLink } from "@/components/GuestPrompt";
+import { useRequireAccount } from "@/components/GuestPrompt";
 import { api, Post, Vehicle } from "@/lib/api";
 import { getBusinessProfilePath } from "@/lib/businessProfile";
 import { cn, displayName, formatHandle } from "@/lib/utils";
@@ -30,6 +30,7 @@ export default function ProfilePage() {
   const [searchParams] = useSearchParams();
   const messagesPanel = useMessagesPanelOptional();
   const { user: authUser } = useAuth();
+  const requireAccount = useRequireAccount();
   const initialTab = searchParams.get("tab");
   const [tab, setTab] = useState<Tab>(
     initialTab === "garage" || initialTab === "saved" ? initialTab : "posts"
@@ -124,8 +125,8 @@ export default function ProfilePage() {
               <div>
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                   <h1 className="text-2xl font-display tracking-wide">{displayName(profile)}</h1>
-                  {!isOwnProfile && authUser && profileUserId && (
-                    <button type="button" className="text-xs text-muted-foreground underline" onClick={() => setReporting(true)}>{t("reports.title")}</button>
+                  {!isOwnProfile && profileUserId && (
+                    <button type="button" className="text-xs text-muted-foreground underline" onClick={() => requireAccount("report") && setReporting(true)}>{t("reports.title")}</button>
                   )}
                   {profile.is_verified && (
                     <span className="inline-flex items-center gap-1 text-primary text-sm">
@@ -164,12 +165,10 @@ export default function ProfilePage() {
               <div className="pt-2 flex flex-wrap gap-2 justify-center sm:justify-start">
                 {isOwnProfile ? (
                   <Link to="/settings"><Button variant="outline" size="sm">{t("profile.editProfile")}</Button></Link>
-                ) : !authUser ? (
-                  <GuestActionLink text={t("guest.signInToFollow")} />
                 ) : (
                   <>
                     <FollowButton userId={profileUserId!} />
-                    <Button size="sm" variant="outline" disabled={messageMutation.isPending} onClick={() => messageMutation.mutate()}>
+                    <Button size="sm" variant="outline" disabled={messageMutation.isPending} onClick={() => requireAccount("message") && messageMutation.mutate()}>
                       <Mail className="w-4 h-4" />
                       {t("sendMessage")}
                     </Button>

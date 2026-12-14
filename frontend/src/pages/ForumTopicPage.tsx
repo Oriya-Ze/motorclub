@@ -10,7 +10,7 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { ListPageSkeleton } from "@/components/Skeleton";
 import { Input } from "@/components/ui/Input";
 import { useAuth } from "@/contexts/AuthContext";
-import { GuestActionLink } from "@/components/GuestPrompt";
+import { useRequireAccount } from "@/components/GuestPrompt";
 import { api, type ForumTopic } from "@/lib/api";
 import { forumName } from "@/lib/forum";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,7 @@ export default function ForumTopicPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const requireAccount = useRequireAccount();
   const [reply, setReply] = useState("");
 
   const deleteTopic = useMutation({
@@ -178,7 +179,14 @@ export default function ForumTopicPage() {
       <Card>
         <CardContent className="pt-6">
           {!user ? (
-            <GuestActionLink text={t("guest.signInToReply")} />
+            // A visitor sees the reply box; tapping it asks them to join instead of opening the keyboard.
+            <button
+              type="button"
+              onClick={() => requireAccount("reply")}
+              className="flex h-10 w-full items-center rounded-xl border border-input bg-background/50 px-4 text-start text-sm text-muted-foreground"
+            >
+              {t("writeReply")}
+            </button>
           ) : (
           <form
             className="flex gap-2"
