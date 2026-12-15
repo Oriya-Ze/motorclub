@@ -443,7 +443,7 @@ export default function AuthPage() {
 
             {(mode === "login" || (mode === "register" && registerStep === 2) || (mode === "confirm" && askPasswordOnConfirm)) && (
               <div className="space-y-2">
-                <label className="text-sm font-medium" htmlFor="auth-password">{t("password")}</label>
+                <label className="text-sm font-medium" htmlFor="auth-password">{t(mode === "register" ? "registerSteps.createPassword" : "password")}</label>
                 <div className="relative">
                   <Input
                     id="auth-password"

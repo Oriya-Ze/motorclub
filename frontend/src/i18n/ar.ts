@@ -133,7 +133,8 @@ const ar = {
     "profile": "ملفك الشخصي",
     "next": "متابعة",
     "back": "العودة إلى الخطوة السابقة",
-    "chooseUsername": "اختر اسم مستخدم"
+    "chooseUsername": "اختر اسم مستخدم",
+    "createPassword": "أنشئ كلمة مرور"
   },
   "forgotPassword": "نسيت كلمة المرور",
   "loggingIn": "جارٍ تسجيل الدخول...",
