@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Camera, Flag, Lock, PenLine, Share2, Star, Trash2, Upload, Volume2, Wrench } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import Avatar from "@/components/Avatar";
 import FollowButton from "@/components/FollowButton";
@@ -14,6 +14,7 @@ import VehicleImageCarousel from "@/components/VehicleImageCarousel";
 import VehicleModEditor from "@/components/VehicleModEditor";
 import VerifiedVehicleBadge from "@/components/VerifiedVehicleBadge";
 import VehicleSaleSection from "@/components/VehicleSaleSection";
+import VehiclePassport from "@/components/VehiclePassport";
 import VehiclePhotosField from "@/components/VehiclePhotosField";
 import { ProfileSkeleton, PostSkeleton } from "@/components/Skeleton";
 import { Button } from "@/components/ui/Button";
@@ -50,6 +51,7 @@ function displayTitle(vehicle: Vehicle) {
 export default function VehiclePage() {
   const { t, i18n } = useTranslation();
   const { vehicleId } = useParams();
+  const [searchParams] = useSearchParams();
   const { user } = useAuth();
   const requireAccount = useRequireAccount();
   const location = useLocation();
@@ -490,6 +492,8 @@ export default function VehiclePage() {
           )}
         </CardContent>
       </Card>
+
+      {isOwner && !editing && <VehiclePassport vehicleId={vehicle.id} focus={searchParams.get("reminder")} />}
 
       {similar.length > 0 && (
         <div>

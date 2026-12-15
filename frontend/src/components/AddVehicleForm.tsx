@@ -48,8 +48,10 @@ const emptyForm = {
   manual: false,
   /** "plate" fills the details from the Ministry of Transport registry; "manual" is the catalog or free text. */
   source: "plate" as "plate" | "manual",
-  /** Only used for the lookup; never sent with the vehicle. */
+  /** Sent with the vehicle so the server reads the registry itself; it keeps the plate only if savePlate is on. */
   plate: "",
+  /** Keep the plate (encrypted, owner only) for the vehicle passport: test date, open recalls and reminders. */
+  savePlate: true,
   plateFound: false,
   /** The registry recorded a colour, so it is locked too (motorcycles and heavy vehicles have none). */
   plateColor: false,
@@ -278,6 +280,7 @@ export default function AddVehicleForm({ existingCount, onCreated, onClose }: Pr
     mutationFn: () =>
       api.createVehicle({
         plate: form.source === "plate" ? plateDigits : undefined,
+        save_plate: form.source === "plate" && form.savePlate !== false,
         make: form.make.trim(),
         model: form.model.trim(),
         year: form.year ? parseInt(form.year, 10) : undefined,
@@ -413,6 +416,19 @@ export default function AddVehicleForm({ existingCount, onCreated, onClose }: Pr
                     ) : null}
                     <span>{plateError ?? (form.plateFound ? t("garage.editor.plateFound") : t("garage.editor.plateHint"))}</span>
                   </p>
+                  <label className="flex items-start gap-2 rounded-xl bg-muted/40 p-3 text-sm">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-[hsl(var(--primary))]"
+                      checked={form.savePlate !== false}
+                      onChange={(e) => setForm({ ...form, savePlate: e.target.checked })}
+                      aria-describedby={`${id}-save-plate-hint`}
+                    />
+                    <span>
+                      <span className="font-medium">{t("passport.savePlate")}</span>
+                      <span id={`${id}-save-plate-hint`} className="mt-0.5 block text-xs text-muted-foreground">{t("passport.savePlateHint")}</span>
+                    </span>
+                  </label>
                 </div>
               ) : (
               <label className="flex items-center gap-2 text-sm">

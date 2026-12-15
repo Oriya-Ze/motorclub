@@ -1,8 +1,9 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     Boolean,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -79,6 +80,7 @@ class ProfileSettings(Base):
     comment_notifications: Mapped[bool] = mapped_column(Boolean, default=True)
     event_notifications: Mapped[bool] = mapped_column(Boolean, default=True)
     email_notifications: Mapped[bool] = mapped_column(Boolean, default=True)
+    vehicle_reminder_emails: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     theme: Mapped[str] = mapped_column(String(10), default="dark")
     language: Mapped[str] = mapped_column(String(5), default="he")
 
@@ -107,6 +109,72 @@ class Vehicle(Base):
     # Added by licence plate: make, model, year, trim, engine and colour came from the registry and are locked.
     registry_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Vehicle passport. The plate is kept only with the owner's consent, encrypted (app/services/vehicle_secrets.py),
+    # and only the owner sees it. It lets the daily job refresh the test date and look for open recalls.
+    plate_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The licence's expiry: the annual test is due before it. From the registry, or typed by the owner when the
+    # registry has no date (motorcycles, heavy vehicles): license_source is "registry" or "owner".
+    license_valid_until: Mapped[date | None] = mapped_column(Date, nullable=True)
+    license_source: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    last_test_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    registry_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    insurance_mandatory_until: Mapped[date | None] = mapped_column(Date, nullable=True)
+    insurance_comprehensive_until: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+
+class VehicleRecall(Base):
+    """An open recall the Ministry of Transport lists for the vehicle's plate. When it drops off the list the
+    manufacturer's fix was done, and resolved_at is set."""
+
+    __tablename__ = "vehicle_recalls"
+    __table_args__ = (UniqueConstraint("vehicle_id", "recall_id", name="uq_vehicle_recall"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    vehicle_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("vehicles.id", ondelete="CASCADE"), index=True)
+    recall_id: Mapped[int] = mapped_column(Integer)
+    recall_type: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    category: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    opened_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class VehicleDocument(Base):
+    """A private file of the owner's (licence, policy, receipt). Never public, so it is not scanned."""
+
+    __tablename__ = "vehicle_documents"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    vehicle_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("vehicles.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    title: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    storage_key: Mapped[str] = mapped_column(String(300))
+    content_type: Mapped[str] = mapped_column(String(100))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    # False until the browser has finished uploading the file; unfinished rows are cleaned up after a day.
+    uploaded: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class VehicleReminder(Base):
+    """One reminder that went out, so the hourly job never sends the same one twice. kind is test, insurance_mandatory,
+    insurance_comprehensive or recall; stage is days before the due date (30, 7, 0), or 0 for a recall, whose due_on
+    is the first day of the month (one recall reminder a month)."""
+
+    __tablename__ = "vehicle_reminders"
+    __table_args__ = (UniqueConstraint("vehicle_id", "kind", "due_on", "stage", name="uq_vehicle_reminder"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    vehicle_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("vehicles.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(30))
+    due_on: Mapped[date] = mapped_column(Date)
+    stage: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Set when the reminder went into the weekly email (or was skipped because the member turned email off).
+    emailed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class VehicleFollower(Base):

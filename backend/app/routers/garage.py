@@ -5,6 +5,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
+from app.logging_config import get_logger
 from app.deps import get_optional_user_model, get_user_model, load_users, user_to_public
 from app.media.image_assets import image_media_for_keys
 from app.models import Post, Product, User, Vehicle, VehicleFollower
@@ -22,6 +23,8 @@ from app.schemas import (
 )
 from app.services.vehicle_brands import canonical_make, make_match_names, make_search_terms
 from app.services.visibility import can_view_profile_content, viewable_owner_ids
+
+logger = get_logger(__name__)
 
 router = APIRouter(prefix="/garage", tags=["garage"])
 
@@ -274,7 +277,7 @@ async def user_garage(
 REGISTRY_FIELDS = ("make", "model", "year", "trim", "engine", "color")
 
 
-async def _registry_details(request: Request, user: User, plate: str) -> dict:
+async def _registry_details(request: Request, user: User, plate: str):
     """Look the plate up on the server, so a vehicle marked as verified never carries details the client made up."""
     from app.rate_limit import enforce_rate_limit
     from app.services import plate_lookup
@@ -289,7 +292,7 @@ async def _registry_details(request: Request, user: User, plate: str) -> dict:
         raise HTTPException(status_code=503, detail="plate_lookup_unavailable") from exc
     if not found or not found.make or not found.model:
         raise HTTPException(status_code=404, detail="plate_not_found")
-    return {"make": found.make, "model": found.model, "year": found.year, "trim": found.trim, "engine": found.engine, "color": found.color}
+    return number, found
 
 
 @router.post("", response_model=VehicleResponse)
@@ -299,10 +302,15 @@ async def create_vehicle(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_user_model),
 ):
-    data = body.model_dump(exclude={"mod_items", "nickname", "plate"})
+    data = body.model_dump(exclude={"mod_items", "nickname", "plate", "save_plate"})
     verified = bool(body.plate and body.plate.strip())
+    found = None
     if verified:
-        registry = await _registry_details(request, user, body.plate)
+        number, found = await _registry_details(request, user, body.plate)
+        registry = {
+            "make": found.make, "model": found.model, "year": found.year,
+            "trim": found.trim, "engine": found.engine, "color": found.color,
+        }
         # The registry wins; a colour the registry does not record (motorcycles, heavy vehicles) is the owner's.
         data.update({field: value for field, value in registry.items() if value or field != "color"})
     if not (data.get("make") or "").strip() or not (data.get("model") or "").strip():
@@ -315,6 +323,16 @@ async def create_vehicle(
     await db.flush()
     if vehicle.is_primary:
         await _unset_other_primaries(db, user.id, vehicle.id)
+    if found is not None and body.save_plate:
+        # The owner agreed to keep the plate for the vehicle passport (test date, recalls, reminders).
+        from app.routers.vehicle_passport import store_plate
+        from app.services.vehicle_secrets import VehicleKeyUnavailable
+
+        try:
+            await store_plate(db, vehicle, number, found)
+        except VehicleKeyUnavailable:
+            logger.error("Vehicle data key unavailable; vehicle %s added without its plate", vehicle.id)
+            vehicle.plate_encrypted = None
     await db.commit()
     await db.refresh(vehicle)
     return await _vehicle_response(db, vehicle, with_shops=True)
@@ -374,11 +392,28 @@ async def delete_vehicle(
         raise HTTPException(status_code=404, detail="Vehicle not found")
     from app.services.media_cleanup import delete_media_files, unreferenced_media
 
+    from app.models import VehicleDocument
+    from app.services.vehicle_documents import delete_document_objects
+
     media = [*(vehicle.image_urls or []), vehicle.walkaround_url, vehicle.sound_url]
+    document_keys = (
+        await db.execute(select(VehicleDocument.storage_key).where(VehicleDocument.vehicle_id == vehicle.id))
+    ).scalars().all()
     await db.delete(vehicle)
+    # The passport's reminders lead to the vehicle; without it they would open a missing page.
+    from sqlalchemy import delete as sql_delete
+
+    from app.models import Notification
+
+    await db.execute(
+        sql_delete(Notification).where(
+            Notification.type == "vehicle_reminder", Notification.link.like(f"/vehicles/{vehicle.id}?%")
+        )
+    )
     orphaned = await unreferenced_media(db, media)
     await db.commit()
     delete_media_files(orphaned)
+    delete_document_objects(list(document_keys))
     return {"deleted": True}
 
 

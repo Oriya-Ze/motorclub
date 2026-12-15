@@ -193,3 +193,30 @@ async def send_account_deletion_email(to_email: str, code: str) -> None:
         logger.error("Resend API error %s: %s", response.status_code, response.text[:500])
         raise RuntimeError(f"Failed to send account deletion email (status {response.status_code})")
     logger.info("Account deletion email sent to %s", to_email)
+
+
+async def send_email(to_email: str, subject: str, html: str, *, headers: dict[str, str] | None = None) -> None:
+    """Send one email through Resend. Locally, without Resend configured, the email is only logged."""
+    if settings.is_local and not settings.resend_api_key and not settings.resend_secret_arn:
+        logger.info("Local email to %s: %s", to_email, subject)
+        return
+    api_key = _load_resend_api_key()
+    if not settings.resend_from_email:
+        raise RuntimeError("RESEND_FROM_EMAIL is required to send email")
+    payload: dict = {
+        "from": f"{settings.resend_from_name} <{settings.resend_from_email}>",
+        "to": [to_email],
+        "subject": subject,
+        "html": html,
+    }
+    if headers:
+        payload["headers"] = headers
+    async with httpx.AsyncClient(timeout=15) as client:
+        response = await client.post(
+            "https://api.resend.com/emails",
+            json=payload,
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        )
+    if response.status_code >= 400:
+        logger.error("Resend API error %s: %s", response.status_code, response.text[:500])
+        raise RuntimeError(f"Failed to send email (status {response.status_code})")

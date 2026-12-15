@@ -19,7 +19,7 @@ type LegalContent = {
 export const legalContent: Record<"he" | "en", LegalContent> = {
   he: {
     privacy: {
-      lastUpdated: "2 באוקטובר 2026",
+      lastUpdated: "14 בדצמבר 2026",
       intro:
         "MotorClub IL (\"האפליקציה\", \"אנחנו\") מכבדת את פרטיות המשתמשים. מדיניות זו מסבירה אילו נתונים אנו אוספים, כיצד אנו משתמשים בהם, ומהן זכויותיך.",
       sections: [
@@ -40,6 +40,14 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
             "תמונות שמועלות לאפליקציה נבדקות אוטומטית בשירות Amazon Rekognition של AWS, כדי לחסום תוכן מיני מפורש, אלימות גרפית וסמלי שנאה. עד שהבדיקה מסתיימת התמונה שמורה במקום פרטי ולא גלויה לאחרים. כשמבקשים בדיקה נוספת, איש צוות רואה את התמונה.",
             "סרטונים מתפרסמים מיד ונבדקים ידנית על ידי הצוות אחרי הפרסום. כל חבר יכול לדווח על תוכן, וצוות הניהול יכול להסיר סרטון או פוסט שמפר את הכללים.",
             "לשיפור חוויית המשתמש ופיתוח פיצ'רים חדשים.",
+          ],
+        },
+        {
+          title: "דרכון הרכב",
+          paragraphs: [
+            "אם בחרת לשמור את מספר הרישוי של כלי, הוא נשמר מוצפן ורק אתה רואה אותו. אנו משתמשים בו כדי לבדוק במאגרים הציבוריים של משרד התחבורה (data.gov.il) את תוקף רישיון הרכב, את תאריך הטסט האחרון ואם יש ריקול פתוח, בהוספה ואחר כך פעם בחודש. המספר נשלח רק לחיפוש במאגרים האלה. אפשר להסיר אותו בכל עת בעמוד הכלי, והוא נמחק עם הכלי ועם החשבון.",
+            "תאריכי ביטוח ומסמכים שהעלית לדרכון (רישיון רכב, פוליסה, קבלות) פרטיים: רק אתה יכול לראות ולפתוח אותם. הם לא נבדקים אוטומטית, לא מוצגים לאחרים, ונמחקים עם הכלי או עם החשבון.",
+            "תזכורות לטסט, לביטוח ולריקולים נשלחות באפליקציה ובדוא\"ל, לכל היותר הודעת דוא\"ל אחת בשבוע. אפשר לכבות את הדוא\"ל בהגדרות או בקישור שבכל הודעה.",
           ],
         },
         {
@@ -166,7 +174,7 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
   },
   en: {
     privacy: {
-      lastUpdated: "October 2, 2026",
+      lastUpdated: "December 14, 2026",
       intro:
         "MotorClub IL (\"the App\", \"we\") respects your privacy. This policy explains what data we collect, how we use it, and your rights.",
       sections: [
@@ -187,6 +195,14 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
             "Uploaded photos are checked automatically by AWS's Amazon Rekognition to block explicit sexual content, graphic violence, and hate symbols. Until the check finishes, the photo is stored privately and is not visible to others. When you ask for another review, a staff member sees the photo.",
             "Videos are published right away and reviewed by staff afterwards. Any member can report content, and the moderation team can remove a video or post that breaks the rules.",
             "To improve user experience and develop new features.",
+          ],
+        },
+        {
+          title: "Vehicle passport",
+          paragraphs: [
+            "If you choose to keep a vehicle's licence plate, it is stored encrypted and only you can see it. We use it to look up, in the Ministry of Transport's public registries (data.gov.il), the vehicle licence's expiry, the last test date and any open recall: when you add it, and then once a month. The plate is sent only to search those registries. You can remove it at any time on the vehicle's page, and it is deleted with the vehicle and with your account.",
+            "Insurance dates and documents you add to the passport (vehicle licence, policy, receipts) are private: only you can see and open them. They are not scanned automatically, not shown to others, and are deleted with the vehicle or your account.",
+            "Reminders for the test, insurance and recalls arrive in the app and by email, at most one email a week. You can turn the emails off in settings or through the link in every email.",
           ],
         },
         {

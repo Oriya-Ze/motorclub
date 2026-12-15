@@ -17,7 +17,11 @@ _asgi = Mangum(app, lifespan="off")
 # turned into an internal HTTP request so the tick runs on the same event loop and database pool as the API.
 # The top-level "motorclub_internal" key marks it: API Gateway events never have it, so a request from outside
 # cannot reach the internal route.
-INTERNAL_TASKS = {"bot_tick": "/api/v1/internal/bots/tick"}
+INTERNAL_TASKS = {
+    "bot_tick": "/api/v1/internal/bots/tick",
+    # Vehicle passport (app/services/vehicle_care.py): hourly; it works only 09:00–21:00 Israel time.
+    "vehicle_hourly": "/api/v1/internal/vehicles/hourly",
+}
 
 
 def _internal_event(task: str, path: str) -> dict:

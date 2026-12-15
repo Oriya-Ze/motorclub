@@ -64,6 +64,10 @@ class Settings(BaseSettings):
     account_deletion_code_expire_minutes: int = 15
     turnstile_site_key: str = ""
     turnstile_secret_key: str = ""
+    # Vehicle passport: a random 32-byte key (base64) that encrypts stored licence plates and signs reminder links.
+    # Production reads it from Secrets Manager (VEHICLE_DATA_KEY_SECRET_ARN); locally a fixed dev key is used.
+    vehicle_data_key: str = ""
+    vehicle_data_key_secret_arn: str = ""
 
     @field_validator("environment")
     @classmethod

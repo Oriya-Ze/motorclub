@@ -37,12 +37,13 @@ const ServicesPage = lazy(pageLoaders.services);
 const ProfilePage = lazy(pageLoaders.profile);
 const SettingsPage = lazy(pageLoaders.settings);
 const DeleteAccountPage = lazy(pageLoaders.deleteAccount);
+const UnsubscribeRemindersPage = lazy(() => import("@/pages/UnsubscribeRemindersPage"));
 
 // The admin console is a separate page with its own layout, loaded only when staff open it.
 const AdminConsole = lazy(() => import("@/pages/admin/AdminConsole"));
 
 /** A member who joined with Google finishes setup (username and terms) before anything else; the terms stay readable. */
-const SETUP_OPEN_PATHS = ["/auth", "/privacy-policy", "/terms-of-service"];
+const SETUP_OPEN_PATHS = ["/auth", "/privacy-policy", "/terms-of-service", "/unsubscribe/vehicle-reminders"];
 
 /** The shop lives under Explore. Old /marketplace links (notifications, ?product=, ?mine=1, ?create=1) keep working. */
 function ShopRedirect() {
@@ -106,6 +107,7 @@ export default function App() {
           <Route index element={<HomePage />} />
           <Route path="/privacy-policy" element={<LegalPage type="privacy" />} />
           <Route path="/terms-of-service" element={<LegalPage type="terms" />} />
+          <Route path="/unsubscribe/vehicle-reminders" element={<UnsubscribeRemindersPage />} />
           <Route path="/vehicles/:vehicleId" element={<VehiclePage />} />
           {/* Read-only for visitors without an account, as on Instagram: look around, sign up to take part. */}
           <Route path="feed" element={<GuestFeedRoute />} />

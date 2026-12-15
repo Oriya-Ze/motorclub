@@ -1,6 +1,7 @@
 """Vehicle details by Israeli licence plate, from the Ministry of Transport registry on data.gov.il.
 
-The registry is public. MotorClub does not store or log the plate: it only fills in the add-vehicle form.
+The registry is public. The plate is never logged. It is stored only when the owner agrees to it for the vehicle
+passport, encrypted (app/services/vehicle_secrets.py).
 """
 
 from __future__ import annotations
@@ -9,6 +10,7 @@ import asyncio
 import json
 import re
 from dataclasses import dataclass
+from datetime import date
 
 import httpx
 
@@ -38,6 +40,9 @@ class PlateVehicle:
     color: str | None
     engine: str | None
     fuel: str | None
+    # Only the private and commercial registry has these; motorcycles and heavy vehicles leave them empty.
+    license_valid_until: date | None = None
+    last_test_on: date | None = None
 
 
 def normalize_plate(raw: str) -> str | None:
@@ -90,6 +95,14 @@ def _year(value) -> int | None:
     return year if 1900 <= year <= 2100 else None
 
 
+def _date(value) -> date | None:
+    text = str(value or "").strip()[:10]
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        return None
+
+
 def _cc(value) -> str | None:
     try:
         cc = int(value)
@@ -124,6 +137,8 @@ async def lookup_plate(plate: str) -> PlateVehicle | None:
                     color=_text(car.get("tzeva_rechev")),
                     engine=engine or fuel,
                     fuel=fuel,
+                    license_valid_until=_date(car.get("tokef_dt")),
+                    last_test_on=_date(car.get("mivchan_acharon_dt")),
                 )
             for kind, row in (("motorcycle", bike), ("heavy", heavy)):
                 if row:
@@ -142,3 +157,16 @@ async def lookup_plate(plate: str) -> PlateVehicle | None:
     except httpx.HTTPError as exc:
         raise PlateLookupUnavailable from exc
     return None
+
+
+async def registry_dates(plate: str) -> tuple[date | None, date | None]:
+    """The licence expiry and the last test date, for the passport's monthly refresh. Only the private and
+    commercial registry has them, so this asks that one alone. (None, None) when it has no such vehicle."""
+    try:
+        async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS) as client:
+            car = await _first(client, PRIVATE_RESOURCE_ID, {"mispar_rechev": int(plate)})
+    except httpx.HTTPError as exc:
+        raise PlateLookupUnavailable from exc
+    if not car:
+        return None, None
+    return _date(car.get("tokef_dt")), _date(car.get("mivchan_acharon_dt"))

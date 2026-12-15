@@ -354,6 +354,7 @@ export default function SettingsPage() {
                     <Toggle label={t("commentNotifications")} checked={settings.comment_notifications} onChange={(v) => handleToggle("comment_notifications", v)} />
                     <Toggle label={t("eventNotifications")} checked={settings.event_notifications} onChange={(v) => handleToggle("event_notifications", v)} description={t("settingsEventNotificationsDesc")} />
                     <Toggle label={t("emailNotifications")} checked={settings.email_notifications} onChange={(v) => handleToggle("email_notifications", v)} description={t("settingsEmailNotificationsDesc")} />
+                    <Toggle label={t("passport.reminderEmails")} checked={settings.vehicle_reminder_emails !== false} onChange={(v) => handleToggle("vehicle_reminder_emails", v)} description={t("passport.reminderEmailsDesc")} />
                   </CardContent>
                 </Card>
 

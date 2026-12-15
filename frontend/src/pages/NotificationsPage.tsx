@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AtSign, Bell, Car, Check, Eye, Heart, MessageCircle, ShoppingBag, UserPlus, Users, X } from "lucide-react";
+import { AtSign, Bell, CalendarClock, Car, Check, Eye, Heart, MessageCircle, ShoppingBag, UserPlus, Users, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { ListPageSkeleton } from "@/components/Skeleton";
 import { api, Notification } from "@/lib/api";
 import { cn, displayName } from "@/lib/utils";
+import { dateLocale } from "@/i18n";
 
 const iconMap: Record<string, typeof Bell> = {
   like: Heart,
@@ -26,10 +27,11 @@ const iconMap: Record<string, typeof Bell> = {
   vehicle_post: MessageCircle,
   product_review: ShoppingBag,
   vehicle_removed: Car,
+  vehicle_reminder: CalendarClock,
 };
 
 export default function NotificationsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
 
   const { data: notifications = [], isLoading } = useQuery({
@@ -86,6 +88,18 @@ export default function NotificationsPage() {
     if (n.type === "vehicle_spot") return t("notifications.vehicleSpot", { name });
     if (n.type === "vehicle_post") return t("notifications.vehiclePost", { name });
     // For these the body is the comment itself, and the name comes from the actor.
+    if (n.type === "vehicle_reminder") {
+      // The link carries the reminder kind and due date (/vehicles/{id}?reminder=test&due=2027-03-01).
+      const params = new URLSearchParams((n.link ?? "").split("?")[1] ?? "");
+      const due = params.get("due");
+      const date = due
+        ? new Date(`${due}T12:00:00`).toLocaleDateString(dateLocale(i18n.language), { day: "numeric", month: "numeric", year: "numeric" })
+        : "";
+      const kind = params.get("reminder");
+      const key =
+        kind === "recall" ? "recall" : kind === "insurance_mandatory" ? "insuranceMandatory" : kind === "insurance_comprehensive" ? "insuranceComprehensive" : "test";
+      return t(`notifications.vehicleReminder.${key}`, { name, date });
+    }
     if (n.type === "mention" && n.actor_name) return t("notifications.mention", { name: n.actor_name });
     if (n.type === "comment_reply" && n.actor_name) return t("notifications.commentReply", { name: n.actor_name });
     return n.title;
@@ -158,7 +172,7 @@ export default function NotificationsPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-medium text-sm">{titleFor(n)}</p>
-                  {n.type !== "follow" && n.type !== "follow_request" && n.type !== "follow_accepted" && n.type !== "follow_rejected" && n.type !== "vehicle_follow" && n.type !== "vehicle_spot" && n.type !== "vehicle_post" && n.body && (
+                  {n.type !== "follow" && n.type !== "follow_request" && n.type !== "follow_accepted" && n.type !== "follow_rejected" && n.type !== "vehicle_follow" && n.type !== "vehicle_spot" && n.type !== "vehicle_post" && n.type !== "vehicle_reminder" && n.body && (
                     <p className="text-sm text-muted-foreground mt-0.5 truncate">{n.body}</p>
                   )}
                   <p className="text-xs text-muted-foreground mt-1">

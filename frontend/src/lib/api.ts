@@ -6,6 +6,8 @@ import {
 } from "@/lib/mediaUpload";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
+/** The API's origin, for the few paths the server returns as "/api/v1/..." (local development file routes). */
+const API_ORIGIN = API_URL.replace(/\/api\/v1\/?$/, "");
 
 export interface User {
   id: string;
@@ -328,6 +330,42 @@ export interface Vehicle {
   follower_count?: number;
   is_following?: boolean;
   sale_listing?: VehicleSaleListing | null;
+}
+
+export type PassportDueKind = "recall" | "test" | "insurance_mandatory" | "insurance_comprehensive";
+
+export interface VehicleRecall {
+  recall_id: number;
+  recall_type: string | null;
+  category: string | null;
+  description: string | null;
+  opened_on: string | null;
+  resolved_at: string | null;
+}
+
+export interface VehiclePassport {
+  has_plate: boolean;
+  plate: string | null;
+  registry_checked_at: string | null;
+  license_valid_until: string | null;
+  license_source: "registry" | "owner" | null;
+  last_test_on: string | null;
+  insurance_mandatory_until: string | null;
+  insurance_comprehensive_until: string | null;
+  recalls: VehicleRecall[];
+  due: { kind: PassportDueKind; state: "now" | "soon" | "ok"; due_on: string | null; days_left: number | null }[];
+  reminder_emails: boolean;
+}
+
+export type VehicleDocumentKind = "license" | "insurance" | "receipt" | "other";
+
+export interface VehicleDocument {
+  id: string;
+  kind: VehicleDocumentKind;
+  title: string | null;
+  content_type: string;
+  size_bytes: number;
+  created_at: string;
 }
 
 export interface VehicleCatalogMake {
@@ -781,7 +819,7 @@ class ApiClient {
     return this.request<Vehicle[]>(`/garage/search?q=${encodeURIComponent(q)}`);
   }
 
-  createVehicle(data: Partial<Vehicle> & { plate?: string }) {
+  createVehicle(data: Partial<Vehicle> & { plate?: string; save_plate?: boolean }) {
     return this.request<Vehicle>("/garage", { method: "POST", body: JSON.stringify(data) });
   }
 
@@ -801,7 +839,65 @@ class ApiClient {
     return this.request<VehicleCatalogModel[]>(`/vehicle-catalog/makes/${makeId}/models`);
   }
 
-  /** Vehicle details from the Ministry of Transport registry. The plate is not stored. */
+  getVehiclePassport(vehicleId: string) {
+    return this.request<VehiclePassport>(`/garage/${vehicleId}/passport`);
+  }
+
+  /** Keep the plate (encrypted) for the passport; the server reads the test date and open recalls right away. */
+  setVehiclePlate(vehicleId: string, plate: string) {
+    return this.request<VehiclePassport>(`/garage/${vehicleId}/plate`, {
+      method: "PUT",
+      body: JSON.stringify({ plate, consent: true }),
+    });
+  }
+
+  removeVehiclePlate(vehicleId: string) {
+    return this.request<VehiclePassport>(`/garage/${vehicleId}/plate`, { method: "DELETE" });
+  }
+
+  updateVehicleDates(
+    vehicleId: string,
+    dates: Partial<Pick<VehiclePassport, "license_valid_until" | "insurance_mandatory_until" | "insurance_comprehensive_until">>,
+  ) {
+    return this.request<VehiclePassport>(`/garage/${vehicleId}/dates`, { method: "PATCH", body: JSON.stringify(dates) });
+  }
+
+  getVehicleDocuments(vehicleId: string) {
+    return this.request<VehicleDocument[]>(`/garage/${vehicleId}/documents`);
+  }
+
+  /** A private document: the file goes straight to private storage, then the server checks it arrived. */
+  async uploadVehicleDocument(vehicleId: string, file: File, kind: VehicleDocumentKind, title: string) {
+    const created = await this.request<{ document: VehicleDocument; upload_url: string; headers: Record<string, string> }>(
+      `/garage/${vehicleId}/documents`,
+      {
+        method: "POST",
+        body: JSON.stringify({ kind, title: title.trim() || null, content_type: file.type, size_bytes: file.size, filename: file.name }),
+      },
+    );
+    const target = created.upload_url.startsWith("/") ? `${API_ORIGIN}${created.upload_url}` : created.upload_url;
+    const uploaded = await fetch(target, { method: "PUT", headers: created.headers, body: file });
+    if (!uploaded.ok) throw new ApiError(translateApiError("document_upload_failed"));
+    return this.request<VehicleDocument>(`/garage/${vehicleId}/documents/${created.document.id}/complete`, { method: "POST" });
+  }
+
+  async vehicleDocumentUrl(vehicleId: string, documentId: string) {
+    const { url } = await this.request<{ url: string }>(`/garage/${vehicleId}/documents/${documentId}/url`);
+    return url.startsWith("/") ? `${API_ORIGIN}${url}` : url;
+  }
+
+  deleteVehicleDocument(vehicleId: string, documentId: string) {
+    return this.request<{ deleted: boolean }>(`/garage/${vehicleId}/documents/${documentId}`, { method: "DELETE" });
+  }
+
+  unsubscribeVehicleReminders(token: string) {
+    return this.request<{ unsubscribed: boolean }>("/reminders/unsubscribe", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    });
+  }
+
+  /** Vehicle details from the Ministry of Transport registry (for the add-vehicle form). */
   lookupVehiclePlate(plate: string) {
     return this.request<VehiclePlateLookup>(`/vehicle-catalog/plate/${encodeURIComponent(plate)}`);
   }
@@ -1467,6 +1563,7 @@ class ApiClient {
       comment_notifications: boolean;
       event_notifications: boolean;
       email_notifications: boolean;
+      vehicle_reminder_emails: boolean;
     }>("/users/me/settings");
   }
 

@@ -458,6 +458,7 @@ class SettingsUpdate(BaseModel):
     comment_notifications: bool | None = None
     event_notifications: bool | None = None
     email_notifications: bool | None = None
+    vehicle_reminder_emails: bool | None = None
     theme: str | None = None
     language: str | None = None
 
@@ -470,6 +471,7 @@ class SettingsResponse(BaseModel):
     comment_notifications: bool
     event_notifications: bool
     email_notifications: bool
+    vehicle_reminder_emails: bool = True
     theme: str
     language: str
 
@@ -510,6 +512,8 @@ class VehicleModItem(BaseModel):
 class VehicleCreate(BaseModel):
     # With a plate the server fills make, model, year, trim, engine and colour from the registry itself.
     plate: str | None = Field(default=None, max_length=20)
+    # Keep the plate (encrypted, owner only) for the vehicle passport: test date, open recalls, reminders.
+    save_plate: bool = False
     make: str | None = Field(default=None, max_length=100)
     model: str | None = Field(default=None, max_length=100)
     year: int | None = None

@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 from sqlalchemy import delete as sql_delete
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import get_auth_provider
-from app.models import User
+from app.models import User, VehicleDocument
 from app.services.media_cleanup import delete_user_media_files, user_media
+from app.services.vehicle_documents import delete_document_objects
 
 
 async def delete_account(db: AsyncSession, user: User) -> None:
@@ -16,6 +18,9 @@ async def delete_account(db: AsyncSession, user: User) -> None:
     leaves the account usable rather than half deleted. Files are removed after the commit."""
     user_id, email, cognito_sub = user.id, user.email, user.cognito_sub
     keys, media_ids = await user_media(db, user_id)
+    document_keys = (
+        await db.execute(select(VehicleDocument.storage_key).where(VehicleDocument.user_id == user_id))
+    ).scalars().all()
     # A bulk delete lets the database's ON DELETE rules remove the member's rows. Deleting the
     # ORM object instead would try to null out foreign keys that cannot be null.
     if user in db:
@@ -28,3 +33,4 @@ async def delete_account(db: AsyncSession, user: User) -> None:
         raise HTTPException(status_code=503, detail="account_deletion_failed") from exc
     await db.commit()
     delete_user_media_files(user_id, keys, media_ids)
+    delete_document_objects(list(document_keys))
