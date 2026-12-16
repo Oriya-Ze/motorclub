@@ -215,7 +215,7 @@ export default function BusinessProfilePage() {
 
   const messageMutation = useMutation({
     mutationFn: () => api.startConversation(userId!),
-    onSuccess: (conv) => messagesPanel?.openMessages(conv.id),
+    onSuccess: (conv) => messagesPanel?.openMessages(conv),
     onError: (err: Error) => toast.error(err.message),
   });
 

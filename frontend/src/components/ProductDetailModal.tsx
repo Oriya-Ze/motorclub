@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import Avatar from "@/components/Avatar";
 import BusinessListingBadge from "@/components/BusinessListingBadge";
 import EditProductModal from "@/components/EditProductModal";
+import { productPriceLabel } from "@/components/ProductCard";
 import MediaLightbox from "@/components/MediaLightbox";
 import VehiclePlaceholder from "@/components/VehiclePlaceholder";
 import { Button } from "@/components/ui/Button";
@@ -70,7 +71,9 @@ export default function ProductDetailModal({ product, onClose, onChanged }: Prod
     mutationFn: () => api.startConversation(product.business_id),
     onSuccess: (conv) => {
       onClose();
-      messagesPanel?.openMessages(conv.id);
+      // A message ready to edit, with a link back to the product. It is sent only when the member sends it.
+      const link = `${window.location.origin}/marketplace?product=${product.id}`;
+      messagesPanel?.openMessages(conv, { draft: `${t("productInquiry", { name: product.name })} ${link}` });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -114,7 +117,7 @@ export default function ProductDetailModal({ product, onClose, onChanged }: Prod
             </div>
           )}
 
-          <p className="text-3xl font-display tracking-wide text-primary">₪{product.price.toLocaleString()}</p>
+          <p className="text-3xl font-display tracking-wide text-primary">{productPriceLabel(product, `₪${product.price.toLocaleString()}`, t)}</p>
 
           {details.length > 0 && (
             <dl className="grid grid-cols-2 gap-2 text-sm">

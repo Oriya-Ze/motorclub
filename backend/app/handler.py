@@ -21,6 +21,8 @@ INTERNAL_TASKS = {
     "bot_tick": "/api/v1/internal/bots/tick",
     # Vehicle passport (app/services/vehicle_care.py): hourly; it works only 09:00–21:00 Israel time.
     "vehicle_hourly": "/api/v1/internal/vehicles/hourly",
+    # Synced shops (app/services/product_feeds.py): hourly, for every feed an admin turned on.
+    "feed_sync": "/api/v1/internal/feeds/sync",
 }
 
 

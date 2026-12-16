@@ -87,7 +87,7 @@ export default function ProfilePage() {
 
   const messageMutation = useMutation({
     mutationFn: () => api.startConversation(profileUserId!),
-    onSuccess: (conv) => messagesPanel?.openMessages(conv.id),
+    onSuccess: (conv) => messagesPanel?.openMessages(conv),
     onError: (err: Error) => toast.error(err.message),
   });
 

@@ -66,12 +66,12 @@ export default function ShareSheet({
       if (targetUser.id === user?.id) throw new Error(t("apiErrors.cannotMessageSelf"));
       const conv = await api.startConversation(targetUser.id);
       await api.sendDirectMessage(conv.id, `${text}\n${url}`);
-      return conv.id;
+      return conv;
     },
-    onSuccess: (conversationId) => {
+    onSuccess: (conversation) => {
       toast.success(t(sentToastKey));
       onClose();
-      messagesPanel?.openMessages(conversationId);
+      messagesPanel?.openMessages(conversation);
     },
     onError: (err: Error) => toast.error(err.message),
   });

@@ -109,7 +109,8 @@ def _apply_product_fields(product: Product, body: ProductCreate | ProductUpdate)
         product.ships = data["ships"]
 
 
-async def _moderate_listing(db: AsyncSession, product: Product) -> None:
+async def _moderate_listing(db: AsyncSession, product: Product, known_bytes: dict[str, bytes] | None = None) -> None:
+    """Scan the product's photos and publish it when all pass. known_bytes: photos already in hand, by storage key."""
     from app.models import MediaScan
     from app.services.image_moderation import combine, content_hash, scan_bytes
 
@@ -117,10 +118,11 @@ async def _moderate_listing(db: AsyncSession, product: Product) -> None:
     from app.services.media_gate import promote_private_image
 
     keys = [key for key in (product.image_urls or []) if key]
+    known = known_bytes or {}
     decisions = []
     payloads = []
     for key in keys:
-        payload = _read_media_bytes(key)
+        payload = known[key] if key in known else _read_media_bytes(key)
         payloads.append(payload)
         decisions.append(scan_bytes(payload))
     for key, payload, decision in zip(keys, payloads, decisions, strict=True):
@@ -142,6 +144,9 @@ async def _moderate_listing(db: AsyncSession, product: Product) -> None:
             promote_private_image(key) if is_private_storage_key(key) else key for key in keys
         ]
     product.listing_status = "published" if product.moderation_status == "approved" else "pending_review"
+    if product.listing_status == "published" and product.stock_hidden:
+        # A synced shop's item that is sold out on the seller's site waits hidden until it is back.
+        product.listing_status = "hidden"
 
 
 def _read_media_bytes(key: str) -> bytes:
@@ -189,6 +194,8 @@ async def _product_response(
         moderation_status=product.moderation_status,
         vehicle_id=product.vehicle_id,
         vehicle_verified=bool(vehicle and vehicle.registry_verified),
+        price_from=bool(product.price_from),
+        stock_hidden=bool(product.stock_hidden),
         created_at=product.created_at,
         seller=user_to_public(seller) if seller and seller.is_active else None,
     )

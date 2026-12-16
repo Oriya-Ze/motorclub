@@ -57,6 +57,35 @@ export interface BotQueueRow {
   missing_images?: string[];
 }
 
+export interface ProductFeedStatus {
+  id: string;
+  source: string;
+  source_label: string;
+  business: { id: string; username: string; full_name: string } | null;
+  enabled: boolean;
+  running: boolean;
+  published: number;
+  in_review: number;
+  hidden: number;
+  out_of_stock: number;
+  waiting: number;
+  failed: Array<{ id: string; reason: string | null }>;
+  last_run_at: string | null;
+  last_success_at: string | null;
+  last_error: string | null;
+}
+
+export interface ProductFeedSummary {
+  created: number;
+  updated: number;
+  hidden: number;
+  restored: number;
+  failed: number;
+  waiting: number;
+  stopped_early: boolean;
+  error: string | null;
+}
+
 export interface BotStatus {
   enabled: boolean;
   bots: Array<{ id: string; username: string; full_name: string; posts: number; replies: number; likes: number }>;
@@ -192,6 +221,10 @@ export interface Product {
   vehicle_id?: string | null;
   /** The listed vehicle was added by licence plate, so its make, model and year are verified. */
   vehicle_verified?: boolean;
+  /** The lowest of several option prices: shown as "from". */
+  price_from?: boolean;
+  /** Hidden because it is out of stock on the seller's own website (a synced shop); it comes back by itself. */
+  stock_hidden?: boolean;
   created_at: string;
   seller?: User | null;
 }
@@ -1306,6 +1339,26 @@ class ApiClient {
       method: "DELETE",
       body: JSON.stringify({ confirm }),
     });
+  }
+
+  getProductFeeds() {
+    return this.request<{ feeds: ProductFeedStatus[]; sources: Array<{ key: string; label: string }> }>("/admin/feeds");
+  }
+
+  connectProductFeed(source: string, username: string) {
+    return this.request<ProductFeedStatus>("/admin/feeds", { method: "POST", body: JSON.stringify({ source, username }) });
+  }
+
+  setProductFeedEnabled(id: string, enabled: boolean) {
+    return this.request<ProductFeedStatus>(`/admin/feeds/${id}`, { method: "PATCH", body: JSON.stringify({ enabled }) });
+  }
+
+  syncProductFeed(id: string) {
+    return this.request<{ summary: ProductFeedSummary; feed: ProductFeedStatus }>(`/admin/feeds/${id}/sync`, { method: "POST" });
+  }
+
+  disconnectProductFeed(id: string, confirm: string) {
+    return this.request<{ products: number }>(`/admin/feeds/${id}`, { method: "DELETE", body: JSON.stringify({ confirm }) });
   }
 
   adminMe() {

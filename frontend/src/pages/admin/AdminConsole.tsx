@@ -3,7 +3,7 @@
  * as its own chunk, and only for staff. Hebrew only, since it is an internal tool.
  */
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, BadgeCheck, Bot, Building2, Film, Flag, Gavel, LayoutDashboard, ScrollText, Users } from "lucide-react";
+import { ArrowRight, BadgeCheck, Bot, Building2, Film, Flag, Gavel, LayoutDashboard, RefreshCw, ScrollText, Users } from "lucide-react";
 import { Navigate, NavLink, Route, Routes } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/api";
@@ -12,6 +12,7 @@ import AdminAccounts from "@/pages/admin/AdminAccounts";
 import AdminAppeals from "@/pages/admin/AdminAppeals";
 import AdminBots from "@/pages/admin/AdminBots";
 import AdminBusiness from "@/pages/admin/AdminBusiness";
+import AdminFeeds from "@/pages/admin/AdminFeeds";
 import AdminLog from "@/pages/admin/AdminLog";
 import AdminMedia from "@/pages/admin/AdminMedia";
 import AdminOverviewPage from "@/pages/admin/AdminOverview";
@@ -27,6 +28,7 @@ const NAV = [
   { to: "/admin/accounts", label: "חשבונות", icon: Users, count: null },
   { to: "/admin/log", label: "יומן פעולות", icon: ScrollText, count: null },
   { to: "/admin/bots", label: "בוטים", icon: Bot, count: null, adminOnly: true },
+  { to: "/admin/feeds", label: "חנויות מסונכרנות", icon: RefreshCw, count: null, adminOnly: true },
 ] as const;
 
 export default function AdminConsole() {
@@ -120,6 +122,7 @@ export default function AdminConsole() {
             <Route path="accounts" element={<AdminAccounts isAdmin={Boolean(me.data?.is_admin)} />} />
             <Route path="log" element={<AdminLog />} />
             {me.data?.is_admin && <Route path="bots" element={<AdminBots />} />}
+            {me.data?.is_admin && <Route path="feeds" element={<AdminFeeds />} />}
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>
         </main>

@@ -392,6 +392,8 @@ async def set_product_visibility(
     from app.services.media_gate import restore_public_image, takedown_public_image
 
     product.listing_status = "hidden" if hidden else "published"
+    # Hidden by staff, not by a synced shop's stock: the sync must not bring it back.
+    product.stock_hidden = False
     for key in product.image_urls or []:
         if hidden:
             takedown_public_image(key)
@@ -612,8 +614,10 @@ async def review_media_scan(
             product.image_urls = [promoted if k == key else k for k in (product.image_urls or [])]
             if all(not is_private_storage_key(k) for k in product.image_urls or []) and product.listing_status != "published":
                 product.moderation_status = "approved"
-                product.listing_status = "published"
-                await notify_product_review(db, product, published=True)
+                # A synced item sold out on the seller's site waits hidden; the sync shows it when it is back.
+                product.listing_status = "hidden" if product.stock_hidden else "published"
+                if not product.stock_hidden:
+                    await notify_product_review(db, product, published=True)
     else:
         promote_private_image(key)
     scan.decision = decision

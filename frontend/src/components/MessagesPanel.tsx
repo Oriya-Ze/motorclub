@@ -45,10 +45,21 @@ function formatTime(iso: string, locale: string) {
   });
 }
 
+interface OpenMessagesOptions {
+  /** Text placed in the message box for the member to edit and send. Never sent by itself. */
+  draft?: string;
+}
+
 interface MessagesPanelContextValue {
-  openMessages: (conversationId?: string) => void;
+  /**
+   * Open the panel, on a conversation when one is given. Pass the conversation returned by startConversation so a new
+   * conversation opens at once, before the conversation list is fetched again.
+   */
+  openMessages: (conversation?: string | ConversationSummary, options?: OpenMessagesOptions) => void;
   closeMessages: () => void;
 }
+
+type Draft = { conversationId: string; text: string };
 
 const MessagesPanelContext = createContext<MessagesPanelContextValue | null>(null);
 
@@ -63,16 +74,33 @@ export function useMessagesPanelOptional() {
 }
 
 export function MessagesPanelProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [conversationId, setConversationId] = useState<string | undefined>();
+  const [started, setStarted] = useState<ConversationSummary | undefined>();
+  const [draft, setDraft] = useState<Draft | undefined>();
 
-  const openMessages = useCallback((id?: string) => {
-    setConversationId(id);
-    setOpen(true);
-  }, []);
+  const openMessages = useCallback(
+    (conversation?: string | ConversationSummary, options?: OpenMessagesOptions) => {
+      const id = typeof conversation === "string" ? conversation : conversation?.id;
+      if (conversation && typeof conversation !== "string") {
+        // A conversation started a moment ago is not in the cached list yet: add it, and keep it at hand in case a
+        // list request that started before it existed answers afterwards.
+        setStarted(conversation);
+        queryClient.setQueryData<ConversationSummary[]>(conversationsQuery.queryKey, (list) =>
+          list?.some((c) => c.id === conversation.id) ? list : [conversation, ...(list ?? [])],
+        );
+      }
+      setDraft(id && options?.draft ? { conversationId: id, text: options.draft } : undefined);
+      setConversationId(id);
+      setOpen(true);
+    },
+    [queryClient],
+  );
 
   const closeMessages = useCallback(() => {
     setOpen(false);
+    setDraft(undefined);
   }, []);
 
   return (
@@ -81,8 +109,12 @@ export function MessagesPanelProvider({ children }: { children: ReactNode }) {
       {open && (
         <MessagesPanel
           conversationId={conversationId}
+          started={started}
+          draft={draft}
+          onDraftUsed={() => setDraft(undefined)}
           onClose={closeMessages}
           onConversationChange={setConversationId}
+          onConversationStarted={(conversation) => openMessages(conversation)}
         />
       )}
     </MessagesPanelContext.Provider>
@@ -129,11 +161,23 @@ export function MessagesSideButton() {
 
 interface MessagesPanelProps {
   conversationId?: string;
+  started?: ConversationSummary;
+  draft?: Draft;
+  onDraftUsed: () => void;
   onClose: () => void;
   onConversationChange: (id: string | undefined) => void;
+  onConversationStarted: (conversation: ConversationSummary) => void;
 }
 
-function MessagesPanel({ conversationId, onClose, onConversationChange }: MessagesPanelProps) {
+function MessagesPanel({
+  conversationId,
+  started,
+  draft,
+  onDraftUsed,
+  onClose,
+  onConversationChange,
+  onConversationStarted,
+}: MessagesPanelProps) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -160,7 +204,21 @@ function MessagesPanel({ conversationId, onClose, onConversationChange }: Messag
 
   const { data: conversations = [], isLoading } = useQuery({ ...conversationsQuery, refetchInterval: 10000 });
 
-  const activeConversation = conversations.find((c) => c.id === conversationId);
+  const activeConversation =
+    conversations.find((c) => c.id === conversationId) ?? (started?.id === conversationId ? started : undefined);
+
+  // Each conversation starts with an empty box, or with the draft meant for it. Text typed to one person never
+  // carries over to another.
+  useEffect(() => {
+    if (draft && draft.conversationId === conversationId) {
+      setMessage(draft.text);
+      onDraftUsed();
+      requestAnimationFrame(() => messageInputRef.current?.focus());
+    } else {
+      setMessage("");
+    }
+    // Only when the open conversation changes: the draft is used once.
+  }, [conversationId]);
 
   const { data: messages = [], isLoading: messagesLoading } = useQuery({
     queryKey: ["messages", conversationId],
@@ -329,8 +387,8 @@ function MessagesPanel({ conversationId, onClose, onConversationChange }: Messag
                     if (userId === user?.id) return;
                     try {
                       const conv = await api.startConversation(userId);
+                      onConversationStarted(conv);
                       queryClient.invalidateQueries({ queryKey: ["conversations"] });
-                      onConversationChange(conv.id);
                     } catch (err) {
                       toast.error(err instanceof Error ? err.message : t("error"));
                     }

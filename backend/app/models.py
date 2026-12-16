@@ -401,6 +401,50 @@ class Product(Base):
     )
     listing_status: Mapped[str] = mapped_column(String(20), default="published")
     moderation_status: Mapped[str] = mapped_column(String(20), default="unscanned")
+    # Hidden by a synced shop because the item is not available on the seller's own site; it comes back by itself.
+    stock_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # The price is the lowest of several options, shown as "from".
+    price_from: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ProductFeed(Base):
+    """A business's shop synced from its own website (app/services/product_feeds.py)."""
+
+    __tablename__ = "product_feeds"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    source: Mapped[str] = mapped_column(String(40), unique=True)
+    business_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    lock_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    waiting: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    failed: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class FeedProduct(Base):
+    """One item of a synced shop. product_id is NULL once the seller deleted the product: it is not imported again."""
+
+    __tablename__ = "feed_products"
+    __table_args__ = (UniqueConstraint("feed_id", "external_id", name="uq_feed_products_feed_external"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    feed_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("product_feeds.id", ondelete="CASCADE"))
+    external_id: Mapped[str] = mapped_column(String(64))
+    product_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("products.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    status: Mapped[str] = mapped_column(String(12))  # "linked" or "failed"
+    source_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    images: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    variants: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    variants_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    failure: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    attempted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

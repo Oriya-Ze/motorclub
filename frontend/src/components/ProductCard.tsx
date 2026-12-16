@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import BusinessListingBadge from "@/components/BusinessListingBadge";
 import Avatar from "@/components/Avatar";
@@ -10,6 +11,11 @@ import { cn } from "@/lib/utils";
 
 export function formatIls(price: number): string {
   return new Intl.NumberFormat("he-IL", { style: "currency", currency: "ILS", maximumFractionDigits: 2 }).format(price);
+}
+
+/** The price as shown: "from …" when it is the lowest of several option prices. */
+export function productPriceLabel(product: Pick<Product, "price_from">, formatted: string, t: TFunction): string {
+  return product.price_from ? t("productEditor.priceFrom", { price: formatted }) : formatted;
 }
 
 export default function ProductCard({
@@ -50,7 +56,7 @@ export default function ProductCard({
       </div>
       <div className="flex flex-1 flex-col gap-2 p-3">
         <h3 className="line-clamp-2 min-h-10 text-sm font-semibold">{product.name}</h3>
-        <p className="text-lg font-semibold text-primary">{formatIls(product.price)}</p>
+        <p className="text-lg font-semibold text-primary">{productPriceLabel(product, formatIls(product.price), t)}</p>
         <div className="flex flex-wrap gap-1 text-[11px] text-muted-foreground">
           {product.condition && <span>{t(`productEditor.condition.${product.condition}`)}</span>}
           {product.pickup_area && <span>{product.pickup_area}</span>}

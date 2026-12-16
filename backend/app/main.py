@@ -9,7 +9,7 @@ from app.config import settings
 from app.database import check_db_connection, close_db
 from app.logging_config import setup_logging
 from app.middleware import RequestLoggingMiddleware
-from app.routers import auth, admin, bots, business_profile, events_marketplace, garage, groups_forums, media, messages, posts, reports, social, uploads, users, vehicle_catalog, vehicle_passport
+from app.routers import auth, admin, bots, business_profile, product_feeds, events_marketplace, garage, groups_forums, media, messages, posts, reports, social, uploads, users, vehicle_catalog, vehicle_passport
 
 setup_logging(settings.log_level)
 
@@ -56,6 +56,8 @@ app.include_router(users.router, prefix="/api/v1")
 app.include_router(admin.router, prefix="/api/v1")
 app.include_router(bots.admin_router, prefix="/api/v1")
 app.include_router(bots.internal_router, prefix="/api/v1")
+app.include_router(product_feeds.admin_router, prefix="/api/v1")
+app.include_router(product_feeds.internal_router, prefix="/api/v1")
 app.include_router(reports.router, prefix="/api/v1")
 app.include_router(messages.router, prefix="/api/v1")
 app.include_router(media.router, prefix="/api/v1")

@@ -413,6 +413,10 @@ class ProductResponse(BaseModel):
     vehicle_id: UUID | None = None
     # A vehicle listing whose car was added by licence plate: make, model and year come from the registry.
     vehicle_verified: bool = False
+    # The lowest of several option prices: shown as "from".
+    price_from: bool = False
+    # Hidden because it is sold out on the seller's own site (a synced shop); it comes back by itself.
+    stock_hidden: bool = False
     created_at: datetime
     seller: UserPublic | None = None
 

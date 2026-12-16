@@ -1,29 +1,33 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Clock, EyeOff, FileText, Package, Pencil, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, EyeOff, FileText, Package, PackageX, Pencil, Trash2, XCircle } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import EditProductModal from "@/components/EditProductModal";
 import OwnerMediaThumb from "@/components/OwnerMediaThumb";
+import { productPriceLabel } from "@/components/ProductCard";
 import StoredImage from "@/components/StoredImage";
 import { Button } from "@/components/ui/Button";
 import { api, Product } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-type ProductState = "published" | "review" | "rejected" | "hidden" | "draft";
+type ProductState = "published" | "review" | "rejected" | "hidden" | "stockHidden" | "draft";
 
 const STATE_STYLE: Record<ProductState, { icon: typeof Clock; className: string }> = {
   published: { icon: CheckCircle2, className: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
   review: { icon: Clock, className: "bg-amber-500/15 text-amber-700 dark:text-amber-400" },
   rejected: { icon: XCircle, className: "bg-destructive/15 text-destructive" },
   hidden: { icon: EyeOff, className: "bg-muted text-muted-foreground" },
+  stockHidden: { icon: PackageX, className: "bg-amber-500/15 text-amber-700 dark:text-amber-400" },
   draft: { icon: FileText, className: "bg-muted text-muted-foreground" },
 };
 
 /** Where a product stands, and which explanation the seller should see. */
 function productState(product: Product): { state: ProductState; help?: string } {
   if (product.listing_status === "published") return { state: "published" };
+  // A synced shop hides an item that is out of stock on the seller's own site; that is not a removal by the team.
+  if (product.listing_status === "hidden" && product.stock_hidden) return { state: "stockHidden", help: "stockHidden" };
   if (product.listing_status === "hidden") return { state: "hidden", help: "hidden" };
   if (product.listing_status === "draft") return { state: "draft", help: "draft" };
   if (product.moderation_status === "rejected") return { state: "rejected", help: "rejected" };
@@ -87,7 +91,7 @@ export default function MyProducts() {
                     {t(`productEditor.status.${state}`)}
                   </span>
                 </div>
-                <p className="text-sm text-primary">₪{product.price.toLocaleString()}</p>
+                <p className="text-sm text-primary">{productPriceLabel(product, `₪${product.price.toLocaleString()}`, t)}</p>
                 {help ? <p className="text-xs leading-relaxed text-muted-foreground">{t(`productEditor.statusHelp.${help}`)}</p> : null}
               </div>
               <div className="flex shrink-0 flex-col gap-1 sm:flex-row">

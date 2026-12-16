@@ -65,7 +65,7 @@ export default function VehicleSaleSection({ vehicle, isOwner }: { vehicle: Vehi
 
   const contactSeller = useMutation({
     mutationFn: () => api.startConversation(vehicle.user_id),
-    onSuccess: (conv) => messagesPanel?.openMessages(conv.id),
+    onSuccess: (conv) => messagesPanel?.openMessages(conv),
     onError: (err: Error) => toast.error(err.message),
   });
 
