@@ -693,6 +693,8 @@ const resources = {
         followSuccess: "אתה עוקב אחרי הרכב",
         unfollowSuccess: "הפסקת לעקוב אחרי הרכב",
         byOwner: "של",
+        horsepower: "כ״ס",
+        ownerLabel: "הבעלים",
         followersCount: "{{count}} עוקבים",
         followersCount_one: "עוקב אחד",
         followersCount_two: "שני עוקבים",
@@ -2232,6 +2234,8 @@ const resources = {
         followSuccess: "You’re following this car",
         unfollowSuccess: "Unfollowed this car",
         byOwner: "by",
+        horsepower: "hp",
+        ownerLabel: "Owner",
         followersCount: "{{count}} followers",
         followersCount_one: "1 follower",
         sale: {

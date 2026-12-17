@@ -706,6 +706,8 @@ const ar = {
     "followSuccess": "أنت تتابع هذه السيارة",
     "unfollowSuccess": "ألغيت متابعة هذه السيارة",
     "byOwner": "لـ",
+    "horsepower": "حصان",
+    "ownerLabel": "المالك",
     "followersCount": "{{count}} متابِع",
     "followersCount_zero": "لا يوجد متابِعون",
     "followersCount_one": "متابِع واحد",

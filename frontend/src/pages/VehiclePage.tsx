@@ -31,9 +31,9 @@ import { cn, displayName, formatHandle } from "@/lib/utils";
 import { digitsOnly, YEAR_DIGITS } from "@/lib/numericInput";
 import { dateLocale } from "@/i18n";
 
-function SpecItem({ label, value }: { label: string; value: string }) {
+function SpecItem({ label, value, title }: { label: string; value: string; title?: string }) {
   return (
-    <div className="glass-card flex min-h-[60px] flex-col-reverse items-center justify-center rounded-2xl px-1.5 py-2 text-center">
+    <div title={title} className="glass-card flex min-h-[60px] flex-col-reverse items-center justify-center rounded-2xl px-1.5 py-2 text-center">
       <dt className="text-[11px] text-muted-foreground">{label}</dt>
       <dd className="max-w-full truncate text-lg font-black leading-tight">{value}</dd>
     </div>
@@ -216,12 +216,19 @@ export default function VehiclePage() {
     setEditing(true);
   };
 
+  // The registry's engine line reads like "1.2L · 85 כ״ס · בנזין": the tiles show the size and the horsepower apart.
+  const engineParts = formatEngineLabel(vehicle.engine).split(" · ").filter(Boolean);
+  const horsepower = engineParts.map((part) => part.match(/^(\d{2,4})\s*(?:כ["״]?ס|hp)$/i)?.[1]).find(Boolean);
+  const engineMain = engineParts.find((part) => !/^(\d{2,4})\s*(?:כ["״]?ס|hp)$/i.test(part));
   const specs = [
-    vehicle.engine ? { label: t("garage.engine"), value: formatEngineLabel(vehicle.engine) } : null,
+    engineMain ? { label: t("garage.engine"), value: engineMain, full: formatEngineLabel(vehicle.engine) } : null,
+    horsepower ? { label: t("garage.horsepower"), value: horsepower } : null,
     vehicle.color ? { label: t("garage.color"), value: vehicle.color } : null,
-    vehicle.trim && vehicle.trim.length <= 12 ? { label: t("garage.trim"), value: vehicle.trim } : null,
     vehicle.year ? { label: t("garage.year"), value: String(vehicle.year) } : null,
-  ].filter((item): item is { label: string; value: string } => Boolean(item));
+    vehicle.trim && vehicle.trim.length <= 12 ? { label: t("garage.trim"), value: vehicle.trim } : null,
+  ]
+    .filter((item): item is { label: string; value: string; full?: string } => Boolean(item))
+    .slice(0, 4);
   const hasDetails = Boolean(vehicle.description || mods.length || vehicle.walkaround_url || vehicle.sound_url || isOwner);
 
   if (editing) {
@@ -324,7 +331,7 @@ export default function VehiclePage() {
         </Link>
       </div>
 
-      <section className="glass-card relative z-10 mx-2 -mt-12 rounded-[20px] px-4 py-3.5" aria-labelledby="vehicle-title">
+      <section className="glass-card relative z-10 mx-2 !-mt-12 rounded-[20px] px-4 py-3.5" aria-labelledby="vehicle-title">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -362,7 +369,7 @@ export default function VehiclePage() {
       {specs.length > 0 && (
         <dl className={cn("grid gap-2", specs.length >= 4 ? "grid-cols-4" : specs.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
           {specs.map((spec) => (
-            <SpecItem key={spec.label} label={spec.label} value={spec.value} />
+            <SpecItem key={spec.label} label={spec.label} value={spec.value} title={spec.full} />
           ))}
         </dl>
       )}
@@ -372,10 +379,22 @@ export default function VehiclePage() {
           <Button className="flex-1" variant={vehicle.is_following ? "outline" : "default"} disabled={followMut.isPending} onClick={() => requireAccount("followVehicle") && followMut.mutate()}>
             {vehicle.is_following ? t("garage.unfollowVehicle") : t("garage.followVehicle")}
           </Button>
-          {owner && <FollowButton userId={owner.id} size="default" />}
           <Button size="icon" variant="outline" onClick={() => requireAccount("report") && setReporting(true)} aria-label={t("reports.title")}>
             <Flag className="w-4 h-4" aria-hidden />
           </Button>
+        </div>
+      )}
+
+      {!isOwner && owner && (
+        <div className="glass-card flex items-center gap-3 rounded-[18px] px-3.5 py-2.5">
+          <Link to={ownerPath} className="flex min-w-0 flex-1 items-center gap-3">
+            <Avatar user={owner} size="md" />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-extrabold">{displayName(owner)}</span>
+              <span className="block truncate text-xs text-muted-foreground">{t("garage.ownerLabel")} · {formatHandle(owner)}</span>
+            </span>
+          </Link>
+          <FollowButton userId={owner.id} />
         </div>
       )}
 
