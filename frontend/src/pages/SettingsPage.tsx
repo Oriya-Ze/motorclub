@@ -3,7 +3,7 @@ import {
   Bell, Building2, Camera, Eye, Globe, KeyRound, Lock, Moon, Palette, Shield, Sun, UserCircle,
   LogOut,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -17,7 +17,7 @@ import { SettingsSkeleton } from "@/components/Skeleton";
 import { Input } from "@/components/ui/Input";
 import { useAuth } from "@/contexts/AuthContext";
 import { useImageCropUpload } from "@/hooks/useImageCropUpload";
-import { APP_LANGUAGES, applyAppLanguage, LANGUAGE_LABEL_KEYS, type AppLanguage } from "@/i18n";
+import { APP_LANGUAGES, LANGUAGE_LABEL_KEYS, switchAppLanguage, type AppLanguage } from "@/i18n";
 import { api } from "@/lib/api";
 import type { BusinessUpgradeFormData } from "@/lib/businessTypes";
 import { applyTheme, type Theme } from "@/lib/theme";
@@ -36,20 +36,25 @@ function Toggle({
   label: string;
   description?: string;
 }) {
+  const id = useId();
+  // The switch is named by its label and described by the line under it. "On" is green, not the red used for
+  // actions and alerts, so an enabled setting does not read as a warning.
   return (
     <label className="flex items-start justify-between gap-4 py-3 cursor-pointer border-b border-border/40 last:border-0">
       <div className="min-w-0">
-        <span className="text-sm font-medium block">{label}</span>
-        {description && <span className="text-xs text-muted-foreground mt-0.5 block">{description}</span>}
+        <span id={`${id}-label`} className="text-sm font-medium block">{label}</span>
+        {description && <span id={`${id}-desc`} className="text-xs text-muted-foreground mt-0.5 block">{description}</span>}
       </div>
       <button
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-labelledby={`${id}-label`}
+        aria-describedby={description ? `${id}-desc` : undefined}
         onClick={() => onChange(!checked)}
         className={cn(
-          "relative w-11 h-6 rounded-full transition-colors shrink-0 mt-0.5",
-          checked ? "bg-primary" : "bg-foreground/20"
+          "relative w-11 h-6 rounded-full transition-colors shrink-0 mt-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          checked ? "bg-success" : "bg-foreground/20"
         )}
       >
         <span
@@ -184,8 +189,7 @@ export default function SettingsPage() {
   };
 
   const handleLanguage = (language: AppLanguage) => {
-    applyAppLanguage(language);
-    void i18n.changeLanguage(language);
+    void switchAppLanguage(language);
     updateSettings.mutate({ language });
   };
 
@@ -239,12 +243,13 @@ export default function SettingsPage() {
                     <div className="-mt-12 flex flex-col sm:flex-row sm:items-end gap-4 mb-6">
                       <div className="relative shrink-0 mx-auto sm:mx-0">
                         <Avatar user={user} size="2xl" preview className="border-4 border-card ring-2 ring-primary/25" />
-                        <label className="absolute bottom-0 end-0 w-9 h-9 rounded-full bg-primary text-primary-foreground flex items-center justify-center cursor-pointer shadow-md hover:opacity-90 transition-opacity">
-                          <Camera className="w-4 h-4" />
+                        <label className="absolute bottom-0 end-0 w-11 h-11 rounded-full bg-primary text-primary-foreground flex items-center justify-center cursor-pointer shadow-md hover:opacity-90 transition-opacity focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-card">
+                          <Camera className="w-4 h-4" aria-hidden />
                           <input
                             type="file"
                             accept="image/jpeg,image/png,image/webp"
-                            className="hidden"
+                            aria-label={t("settingsPage.changePhoto")}
+                            className="sr-only"
                             disabled={avatarUpload.uploading}
                             onChange={(e) => avatarUpload.handleSelect(e.target.files)}
                           />
@@ -266,8 +271,8 @@ export default function SettingsPage() {
 
                     <div className="space-y-4 border-t border-border/50 pt-5">
                       <div className="space-y-2">
-                        <label className="text-sm font-medium">{t("fullName")}</label>
-                        <Input value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                        <label htmlFor="settings-full-name" className="text-sm font-medium">{t("fullName")}</label>
+                        <Input id="settings-full-name" value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="name" />
                       </div>
                       <div className="space-y-2">
                         <label htmlFor="settings-bio" className="text-sm font-medium">{t("profile.bio")}</label>
@@ -285,12 +290,12 @@ export default function SettingsPage() {
                         <p id="settings-bio-count" className="text-xs text-muted-foreground">{bio.length}/160</p>
                       </div>
                       <div className="space-y-2">
-                        <label className="text-sm font-medium flex items-center gap-1.5">
+                        <label htmlFor="settings-username" className="text-sm font-medium flex items-center gap-1.5">
                           {t("username")}
                           <Lock className="w-3.5 h-3.5 text-muted-foreground" aria-hidden />
                         </label>
-                        <Input value={formatHandle(user)} readOnly disabled dir="ltr" className="bg-muted/40 text-muted-foreground cursor-not-allowed" />
-                        <p className="text-xs text-muted-foreground">{t("usernameLocked")}</p>
+                        <Input id="settings-username" value={formatHandle(user)} readOnly disabled dir="ltr" aria-describedby="settings-username-hint" className="bg-muted/40 text-muted-foreground cursor-not-allowed" />
+                        <p id="settings-username-hint" className="text-xs text-muted-foreground">{t("usernameLocked")}</p>
                       </div>
                       <Button size="sm" disabled={!nameChanged || !fullName.trim() || updateProfile.isPending} onClick={() => updateProfile.mutate()}>
                         {t("profile.saveChanges")}
@@ -405,6 +410,7 @@ export default function SettingsPage() {
                           key={lang}
                           type="button"
                           onClick={() => handleLanguage(lang)}
+                          aria-pressed={settings.language === lang}
                           className={cn(
                             "px-3 py-3 rounded-xl border text-sm font-medium transition-colors",
                             settings.language === lang ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-muted/50 text-muted-foreground"
@@ -503,9 +509,9 @@ export default function SettingsPage() {
               </Card>
             )}
 
-            <div className="flex flex-wrap gap-4 text-sm text-muted-foreground pt-2">
-              <Link to="/privacy-policy" className="hover:text-primary hover:underline">{t("privacyPolicy")}</Link>
-              <Link to="/terms-of-service" className="hover:text-primary hover:underline">{t("termsOfService")}</Link>
+            <div className="flex flex-wrap gap-2 text-sm text-muted-foreground pt-2">
+              <Link to="/privacy-policy" className="inline-flex min-h-11 items-center rounded-lg px-2 hover:bg-foreground/[0.06] hover:text-foreground">{t("privacyPolicy")}</Link>
+              <Link to="/terms-of-service" className="inline-flex min-h-11 items-center rounded-lg px-2 hover:bg-foreground/[0.06] hover:text-foreground">{t("termsOfService")}</Link>
             </div>
           </div>
         </div>

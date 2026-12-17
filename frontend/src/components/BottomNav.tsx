@@ -44,13 +44,13 @@ export default function BottomNav({ onCreate }: { onCreate: () => void }) {
       }}
     >
       <Icon className="w-[22px] h-[22px] shrink-0" aria-hidden />
-      <span className="text-[11px] font-semibold leading-none">{t(labelKey)}</span>
+      <span className="text-xs font-semibold leading-none">{t(labelKey)}</span>
     </NavLink>
   );
 
   return (
     <nav
-      className="md:hidden fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 h-16 rounded-[22px] glass-card"
+      className="md:hidden fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 h-16 rounded-2xl glass-card"
       aria-label={t("mainNav")}
     >
       <div className="mx-auto flex h-full max-w-lg items-center gap-1 px-2">

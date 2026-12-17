@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import PostCard from "@/components/PostCard";
 import { PostSkeleton } from "@/components/Skeleton";
 import { ApiError, api } from "@/lib/api";
+import { displayName } from "@/lib/utils";
 
 export default function PostPage() {
   const { t } = useTranslation();
@@ -33,11 +34,12 @@ export default function PostPage() {
 
   return (
     <div className="pb-20 md:pb-8 w-full md:max-w-2xl md:mx-auto">
+      <h1 className="sr-only">{t("postPage.title", { name: displayName(post.author) })}</h1>
       <div className="sticky top-16 z-40 flex items-center gap-2 px-4 py-2.5 md:px-0 bg-background/85 backdrop-blur-md border-b border-border/40 md:static md:bg-transparent md:backdrop-blur-none md:border-0 md:mb-3">
         <button
           type="button"
           onClick={() => navigate(-1)}
-          className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground rounded-lg px-1 py-0.5"
+          className="flex min-h-10 items-center gap-2 text-sm text-muted-foreground hover:text-foreground rounded-lg px-1"
         >
           <ArrowRight className="w-4 h-4 ltr:rotate-180" aria-hidden />
           {t("back")}

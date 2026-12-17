@@ -1,11 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Calendar, MapPin, Plus, Trash2, Users } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { dateLocale } from "@/i18n";
 import { toast } from "sonner";
 import CreateEventModal from "@/components/CreateEventModal";
+import GeneratedCover from "@/components/GeneratedCover";
+import OverflowMenu from "@/components/OverflowMenu";
 import PageHeading from "@/components/PageHeading";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -39,6 +42,16 @@ export default function EventsPage() {
   const queryClient = useQueryClient();
   const [showCreate, setShowCreate] = useState(false);
   const isBusiness = user?.account_type === "business";
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // The "+" menu opens the event form here: /events?create=1.
+  useEffect(() => {
+    if (searchParams.get("create") !== "1") return;
+    if (isBusiness) setShowCreate(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete("create");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, isBusiness]);
 
   const { data: events = [], isLoading } = useQuery({
     queryKey: ["events"],
@@ -91,25 +104,28 @@ export default function EventsPage() {
     const isCreator = user?.id === event.creator_id;
     const when = new Date(event.event_date);
     return (
-      <Card key={event.id} className={cn("rounded-[22px]", ended && "opacity-75")}>
+      <Card key={event.id} className={cn("overflow-hidden rounded-2xl", ended && "opacity-75")}>
+        {/* Events have no photo; the featured one gets a cover drawn from its name. */}
+        <GeneratedCover seed={event.id} icon={Calendar} className="h-24" />
         <CardContent className="pt-5 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs px-2 py-1 rounded-lg bg-primary/10 text-primary font-medium">
+            <span className="text-xs px-2 py-1 rounded-lg bg-foreground/[0.07] font-semibold">
               {t(`eventTypes.${event.event_type as "meetup"}`)}
             </span>
             <div className="flex items-center gap-2">
               {isCreator && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (window.confirm(t("confirmDeleteEvent"))) deleteEvent.mutate(event.id);
-                  }}
-                  disabled={deleteEvent.isPending}
-                  className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                  aria-label={t("deleteEvent")}
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <OverflowMenu
+                  className="-my-2"
+                  items={[{
+                    label: t("deleteEvent"),
+                    icon: Trash2,
+                    destructive: true,
+                    disabled: deleteEvent.isPending,
+                    onSelect: () => {
+                      if (window.confirm(t("confirmDeleteEvent"))) deleteEvent.mutate(event.id);
+                    },
+                  }]}
+                />
               )}
               <span className="text-xs text-muted-foreground flex items-center gap-1">
                 <Users className="w-3 h-3" />
@@ -121,7 +137,7 @@ export default function EventsPage() {
           <div className="flex items-center gap-3">
             <span className="flex h-[52px] w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-primary/50 bg-primary/15 leading-tight" aria-hidden>
               <b className="text-lg font-black">{when.toLocaleDateString(dateLocale(i18n.language), { day: "numeric" })}</b>
-              <span className="text-[11px] font-semibold text-primary">{when.toLocaleDateString(dateLocale(i18n.language), { month: "short" })}</span>
+              <span className="text-xs font-semibold text-primary">{when.toLocaleDateString(dateLocale(i18n.language), { month: "short" })}</span>
             </span>
             <h3 className="font-bold text-lg leading-snug">{event.title}</h3>
           </div>
@@ -166,13 +182,13 @@ export default function EventsPage() {
     const when = new Date(event.event_date);
     const locale = dateLocale(i18n.language);
     return (
-      <li key={event.id} className={cn("glass-card flex min-w-0 items-center gap-3 rounded-[18px] px-3 py-3", ended && "opacity-70")}>
+      <li key={event.id} className={cn("glass-card flex min-w-0 items-center gap-3 rounded-2xl px-3 py-3", ended && "opacity-70")}>
         <span className="flex h-[52px] w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-primary/50 bg-primary/15 leading-tight" aria-hidden>
           <b className="text-lg font-black">{when.toLocaleDateString(locale, { day: "numeric" })}</b>
-          <span className="text-[11px] font-semibold text-primary">{when.toLocaleDateString(locale, { month: "short" })}</span>
+          <span className="text-xs font-semibold text-primary">{when.toLocaleDateString(locale, { month: "short" })}</span>
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[15px] font-extrabold">{event.title}</h3>
+          <h3 className="truncate text-base font-extrabold">{event.title}</h3>
           <p className="truncate text-xs text-muted-foreground">
             {formatEventWhen(event.event_date, event.event_end_date, t("eventForm.nextDayShort"))}
             {event.location ? ` · ${event.location}` : ""}
@@ -181,17 +197,18 @@ export default function EventsPage() {
           </p>
         </div>
         {isCreator && (
-          <button
-            type="button"
-            onClick={() => {
-              if (window.confirm(t("confirmDeleteEvent"))) deleteEvent.mutate(event.id);
-            }}
-            disabled={deleteEvent.isPending}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-            aria-label={t("deleteEvent")}
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
+          <OverflowMenu
+            className="shrink-0"
+            items={[{
+              label: t("deleteEvent"),
+              icon: Trash2,
+              destructive: true,
+              disabled: deleteEvent.isPending,
+              onSelect: () => {
+                if (window.confirm(t("confirmDeleteEvent"))) deleteEvent.mutate(event.id);
+              },
+            }]}
+          />
         )}
         {!ended &&
           (event.is_joined ? (

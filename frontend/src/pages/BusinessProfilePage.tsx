@@ -1,9 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
-  Bookmark,
-  Car,
-  Check,
   Clock,
   MapPin,
   MessageCircle,
@@ -13,6 +10,8 @@ import {
   Star,
   Wrench,
   Flag,
+  Map as MapIcon,
+  Navigation,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -24,7 +23,9 @@ import CreateProductModal from "@/components/CreateProductModal";
 import CreateServiceDialog from "@/components/CreateServiceDialog";
 import FollowButton from "@/components/FollowButton";
 import PostCard from "@/components/PostCard";
-import ProductCard from "@/components/ProductCard";
+import MyProducts from "@/components/MyProducts";
+import OverflowMenu from "@/components/OverflowMenu";
+import ProductCard, { formatIls } from "@/components/ProductCard";
 import ProductDetailModal from "@/components/ProductDetailModal";
 import VehicleCard from "@/components/VehicleCard";
 import VehiclePlaceholder from "@/components/VehiclePlaceholder";
@@ -42,6 +43,7 @@ import {
   getBusinessListPath,
   mapsEmbedUrl,
   mapsUrl,
+  wazeUrl,
   whatsappUrl,
 } from "@/lib/businessProfile";
 import { businessTypesOf } from "@/lib/businessTypes";
@@ -120,6 +122,9 @@ export default function BusinessProfilePage() {
   const [reporting, setReporting] = useState(false);
   const [reviewText, setReviewText] = useState("");
   const [reviewFormReady, setReviewFormReady] = useState(false);
+  // The map loads only when asked for: an embedded map is heavy and pushed the content below the first screen.
+  const [showMap, setShowMap] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
 
   const { data: business, isLoading, error } = useQuery({
     queryKey: ["business", userId],
@@ -155,7 +160,9 @@ export default function BusinessProfilePage() {
 
   useEffect(() => {
     const requested = searchParams.get("tab");
-    if (requested === "garage" || requested === "posts" || requested === "products" || requested === "services" || requested === "works" || requested === "reviews") {
+    // The business's vehicles and its tagged works share one tab.
+    if (requested === "garage") setTab("works");
+    else if (requested === "posts" || requested === "products" || requested === "services" || requested === "works" || requested === "reviews") {
       setTab(requested);
     }
     if (requested === "saved" && isOwn) setTab("saved");
@@ -164,14 +171,14 @@ export default function BusinessProfilePage() {
   const { data: garage = [], isLoading: garageLoading } = useQuery({
     queryKey: ["garage", userId],
     queryFn: () => (isOwn ? api.getMyGarage() : api.getUserGarage(userId!)),
-    enabled: Boolean(userId) && tab === "garage",
+    enabled: Boolean(userId) && tab === "works",
   });
 
   // The same published products the shop shows for this business.
   const { data: productPage, isLoading: productsLoading } = useQuery({
     queryKey: ["business-products", userId],
     queryFn: () => api.getProducts({ businessId: userId!, limit: 50 }),
-    enabled: Boolean(userId) && tab === "products",
+    enabled: Boolean(userId) && tab === "products" && !isOwn,
   });
   const businessProducts = productPage?.items ?? [];
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -326,9 +333,9 @@ export default function BusinessProfilePage() {
     setJumpToReview(true);
   };
 
+  // Five tabs that fit a phone: the business's vehicles join its tagged works.
   const tabs: { id: Tab; label: string }[] = [
     { id: "posts", label: t("workshops.posts") },
-    { id: "garage", label: isOwn ? t("garage.myGarage") : t("garage.tools") },
     { id: "products", label: t("businessProfile.products") },
     { id: "services", label: t("businessProfile.services") },
     { id: "works", label: t("businessProfile.works") },
@@ -338,16 +345,19 @@ export default function BusinessProfilePage() {
 
   const loading =
     tab === "posts" ? postsLoading
-    : tab === "products" ? productsLoading
+    : tab === "products" ? productsLoading && !isOwn
     : tab === "services" ? servicesLoading
-    : tab === "works" ? worksLoading
-    : tab === "garage" ? garageLoading
+    : tab === "works" ? worksLoading || garageLoading
     : tab === "saved" ? savedLoading
     : reviewsLoading;
 
+  // Today's hours for the one-line summary; the full week opens below it.
+  const todayHours = business.business_hours?.[String(new Date().getDay())];
+
   return (
-    <div className="max-w-3xl mx-auto space-y-5 pb-20 md:pb-8">
-      {(backPath || !isOwn) && (
+    <div className="mx-auto max-w-3xl space-y-5 pb-20 md:pb-8 lg:grid lg:max-w-6xl lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
+      <div className="space-y-5 lg:sticky lg:top-24">
+      {backPath && (
         // One row: back at the start, report at the end, so the two never run into each other.
         <div className="flex items-center justify-between gap-3">
           {backPath ? (
@@ -360,16 +370,6 @@ export default function BusinessProfilePage() {
             </Link>
           ) : (
             <span />
-          )}
-          {!isOwn && (
-            <button
-              type="button"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors"
-              onClick={() => requireAccount("report") && setReporting(true)}
-            >
-              <Flag className="w-3.5 h-3.5" aria-hidden />
-              {t("reports.title")}
-            </button>
           )}
         </div>
       )}
@@ -395,7 +395,7 @@ export default function BusinessProfilePage() {
       {isOwn && creatingService && <CreateServiceDialog showProfileLink={false} onClose={() => setCreatingService(false)} />}
       {reporting && userId && <ReportDialog targetType="profile" targetId={userId} onClose={() => setReporting(false)} />}
 
-      <Card className="overflow-hidden rounded-[22px]">
+      <Card className="overflow-hidden rounded-2xl">
         {business.cover_image_url && (
           <div className="relative h-28 sm:h-36">
             <img src={mediaUrl(business.cover_image_url)} alt="" className="absolute inset-0 h-full w-full object-cover" />
@@ -417,11 +417,11 @@ export default function BusinessProfilePage() {
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <h1 className="truncate text-xl font-black leading-tight sm:text-2xl">{business.full_name}</h1>
-                {business.is_verified && <VerifiedBadge className="h-5 w-5 shrink-0 text-primary" />}
+                {business.is_verified && <VerifiedBadge className="h-5 w-5 shrink-0" />}
                 {business.is_open_now != null && (
                   <span
                     className={cn(
-                      "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold",
+                      "shrink-0 rounded-full px-2 py-0.5 text-xs font-bold",
                       business.is_open_now ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-foreground/10 text-muted-foreground",
                     )}
                   >
@@ -440,6 +440,12 @@ export default function BusinessProfilePage() {
                 {reviewCount > 0 && <span className="text-xs font-normal text-muted-foreground">({reviewCount})</span>}
               </button>
             </div>
+            {!isOwn && (
+              <OverflowMenu
+                className="-me-2 self-start"
+                items={[{ label: t("reports.title"), icon: Flag, onSelect: () => requireAccount("report") && setReporting(true) }]}
+              />
+            )}
           </div>
 
           {specializations.length > 0 && (
@@ -452,34 +458,34 @@ export default function BusinessProfilePage() {
             </ul>
           )}
 
-          {business.business_address && (
-            <a
-              href={mapsUrl(business.business_address)}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => trackEvent("navigate_click")}
-              className="flex min-h-9 items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
-            >
-              <MapPin className="h-4 w-4 shrink-0" aria-hidden />
-              <span className="truncate">{business.business_address}</span>
-            </a>
-          )}
-
+          {/* Calling matters as much as messaging for a local business, so both are full buttons. */}
           {!isOwn && (
             <div className="flex gap-2">
               <Button className="flex-1" disabled={messageMutation.isPending} onClick={() => requireAccount("message") && messageMutation.mutate()}>
+                <MessageCircle className="h-4 w-4" aria-hidden />
                 {t("workshops.message")}
               </Button>
-              <div className="flex flex-1 [&>*]:w-full [&>*]:whitespace-nowrap">
-                <FollowButton userId={userId!} size="default" />
-              </div>
+              {business.business_phone ? (
+                <a
+                  href={`tel:${business.business_phone}`}
+                  onClick={() => trackEvent("call_click")}
+                  className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-foreground/[0.14] bg-foreground/[0.05] px-4 font-bold hover:bg-foreground/[0.1]"
+                >
+                  <Phone className="h-4 w-4" aria-hidden />
+                  {t("workshops.call")}
+                </a>
+              ) : (
+                <div className="flex flex-1 [&>*]:w-full [&>*]:whitespace-nowrap">
+                  <FollowButton userId={userId!} size="default" />
+                </div>
+              )}
             </div>
           )}
           <div className="flex gap-2">
-            {business.business_phone && (
-              <ActionIcon href={`tel:${business.business_phone}`} onClick={() => trackEvent("call_click")} label={t("workshops.call")}>
-                <Phone className="h-4 w-4" />
-              </ActionIcon>
+            {!isOwn && business.business_phone && (
+              <div className="flex flex-1 [&>*]:w-full [&>*]:whitespace-nowrap">
+                <FollowButton userId={userId!} size="default" />
+              </div>
             )}
             {business.business_phone && (
               <ActionIcon href={whatsappUrl(business.business_phone)} onClick={() => trackEvent("whatsapp_click")} label="WhatsApp">
@@ -490,28 +496,40 @@ export default function BusinessProfilePage() {
               <Share2 className="h-4 w-4" />
             </ActionIcon>
             {canReview && (
-              <Button variant="outline" className="h-11 flex-1" onClick={openReviewsTab}>
-                {myReview ? t("businessProfile.editReview") : t("businessProfile.rateBusiness")}
-              </Button>
+              <ActionIcon onClick={openReviewsTab} label={myReview ? t("businessProfile.editReview") : t("businessProfile.rateBusiness")}>
+                <Star className={cn("h-4 w-4", myReview && "fill-amber-400 text-amber-400")} />
+              </ActionIcon>
             )}
           </div>
 
-
           {business.business_description && (
-            <p className="user-text text-sm sm:text-[15px] text-muted-foreground leading-relaxed whitespace-pre-wrap">
-              {business.business_description}
-            </p>
+            <div>
+              <p className={cn("user-text whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground", !aboutOpen && "line-clamp-3")}>
+                {business.business_description}
+              </p>
+              {business.business_description.length > 140 && (
+                <button type="button" onClick={() => setAboutOpen((open) => !open)} className="mt-1 min-h-8 text-sm font-bold">
+                  {aboutOpen ? t("businessPage.less") : t("businessPage.more")}
+                </button>
+              )}
+            </div>
           )}
 
-          {(business.business_hours && Object.keys(business.business_hours).length > 0) || business.business_address ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* One quiet block for where and when: today's hours (the week opens below), the address with navigation,
+              and the map only on request. */}
+          {(business.business_address || (business.business_hours && Object.keys(business.business_hours).length > 0)) && (
+            <div className="divide-y divide-foreground/[0.08] rounded-2xl border border-foreground/[0.1] bg-foreground/[0.03]">
               {business.business_hours && Object.keys(business.business_hours).length > 0 && (
-                <div className="rounded-2xl border border-foreground/[0.1] bg-foreground/[0.04] p-4 space-y-2.5">
-                  <h2 className="text-sm font-semibold flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-primary" />
-                    {t("businessProfile.hours")}
-                  </h2>
-                  <div className="space-y-1.5 text-sm">
+                <details className="group px-3.5 py-2.5">
+                  <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 text-sm [&::-webkit-details-marker]:hidden">
+                    <Clock className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                    <span className="font-semibold">{t("businessPage.today")}</span>
+                    <span dir="ltr" className="text-muted-foreground">
+                      {!todayHours ? "—" : todayHours.closed ? t("businessProfile.closed") : `${todayHours.open ?? "—"} – ${todayHours.close ?? "—"}`}
+                    </span>
+                    <span className="ms-auto text-xs font-bold text-muted-foreground group-open:hidden">{t("businessPage.allHours")}</span>
+                  </summary>
+                  <div className="space-y-1.5 pb-1 pt-2 text-sm">
                     {DAY_KEYS.map((key) => {
                       const day = business.business_hours?.[key];
                       if (!day) return null;
@@ -525,36 +543,63 @@ export default function BusinessProfilePage() {
                       );
                     })}
                   </div>
+                </details>
+              )}
+              {business.business_address && (
+                <div className="space-y-2.5 px-3.5 py-2.5">
+                  <p className="flex min-h-9 items-center gap-2 text-sm">
+                    <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                    <span className="min-w-0 flex-1">{business.business_address}</span>
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <a
+                      href={wazeUrl(business.business_address)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => trackEvent("navigate_click")}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-foreground/[0.14] bg-foreground/[0.05] px-3 text-sm font-bold hover:bg-foreground/[0.1]"
+                    >
+                      <Navigation className="h-4 w-4" aria-hidden />
+                      Waze
+                    </a>
+                    <a
+                      href={mapsUrl(business.business_address)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => trackEvent("navigate_click")}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-foreground/[0.14] bg-foreground/[0.05] px-3 text-sm font-bold hover:bg-foreground/[0.1]"
+                    >
+                      <Navigation className="h-4 w-4" aria-hidden />
+                      Google Maps
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setShowMap((open) => !open)}
+                      aria-expanded={showMap}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground"
+                    >
+                      <MapIcon className="h-4 w-4" aria-hidden />
+                      {showMap ? t("businessPage.hideMap") : t("businessPage.showMap")}
+                    </button>
+                  </div>
+                  {showMap && (
+                    <iframe
+                      title={t("businessProfile.map")}
+                      src={mapsEmbedUrl(business.business_address)}
+                      className="h-48 w-full rounded-xl border-0"
+                      loading="lazy"
+                      referrerPolicy="no-referrer-when-downgrade"
+                    />
+                  )}
                 </div>
               )}
-
-              {business.business_address && (
-                <a
-                  href={mapsUrl(business.business_address)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => trackEvent("navigate_click")}
-                  className="group relative block min-h-[9rem] rounded-2xl overflow-hidden border border-foreground/[0.1]"
-                  aria-label={t("businessProfile.navigate")}
-                >
-                  <iframe
-                    title={t("businessProfile.map")}
-                    src={mapsEmbedUrl(business.business_address)}
-                    className="absolute inset-0 w-full h-full border-0 pointer-events-none scale-[1.02]"
-                    loading="lazy"
-                    referrerPolicy="no-referrer-when-downgrade"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/25 to-black/10 transition-colors group-hover:from-black/65" />
-                  <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm sm:text-base font-semibold text-white/90 leading-snug pointer-events-none select-none drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]">
-                    {business.business_address}
-                  </p>
-                </a>
-              )}
             </div>
-          ) : null}
+          )}
         </CardContent>
       </Card>
+      </div>
 
+      <div className="min-w-0 space-y-5">
       {/* Tabs */}
       <div className="glass-card sticky top-[76px] z-20 rounded-2xl p-1">
         <div ref={tabBarRef} className="flex gap-1 overflow-x-auto scrollbar-hide">
@@ -565,7 +610,7 @@ export default function BusinessProfilePage() {
               aria-current={tab === id ? "page" : undefined}
               onClick={() => setTab(id)}
               className={cn(
-                "min-h-10 flex-1 shrink-0 whitespace-nowrap rounded-xl px-4 text-sm font-bold transition-colors",
+                "min-h-11 flex-1 shrink-0 whitespace-nowrap rounded-xl px-2 text-sm font-bold transition-colors sm:px-3",
                 tab === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -589,31 +634,6 @@ export default function BusinessProfilePage() {
         ) : (
           <div className="space-y-4">{posts.map((post) => <PostCard key={post.id} post={post} />)}</div>
         )
-      ) : tab === "garage" ? (
-        <div className="space-y-4">
-          {isOwn && (
-            <div className="flex justify-end">
-              <Button size="sm" onClick={() => setShowAddVehicle((open) => !open)}>
-                <Plus className="w-4 h-4 me-1" />
-                {t("garage.add")}
-              </Button>
-            </div>
-          )}
-          {isOwn && showAddVehicle && (
-            <AddVehicleForm existingCount={garage.length} onCreated={() => setShowAddVehicle(false)} onClose={() => setShowAddVehicle(false)} />
-          )}
-          {garage.length === 0 && !showAddVehicle ? (
-            <div className="text-center py-12 text-muted-foreground rounded-2xl border border-dashed border-border/60">
-              {isOwn ? t("garage.emptyDesc") : t("garage.empty")}
-            </div>
-          ) : garage.length > 0 ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {garage.map((vehicle: Vehicle) => (
-                <VehicleCard key={vehicle.id} vehicle={vehicle} showPrimary={isOwn} />
-              ))}
-            </div>
-          ) : null}
-        </div>
       ) : tab === "saved" && isOwn ? (
         savedPosts.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground rounded-2xl border border-dashed border-border/60">
@@ -632,14 +652,12 @@ export default function BusinessProfilePage() {
             </Button>
           </div>
         )}
-        {businessProducts.length === 0 ? (
+        {/* The owner sees every product with its review status; visitors see what is in the shop. */}
+        {isOwn ? (
+          <MyProducts />
+        ) : businessProducts.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground rounded-2xl border border-dashed border-border/60 px-4 space-y-3">
-            <p>{isOwn ? t("businessProfile.noProductsOwn") : t("businessProfile.noProducts")}</p>
-            {isOwn && (
-              <Link to="/marketplace?mine=1" className="inline-flex text-sm font-medium text-primary hover:underline">
-                {t("productEditor.tabMine")}
-              </Link>
-            )}
+            <p>{t("businessProfile.noProducts")}</p>
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -659,18 +677,46 @@ export default function BusinessProfilePage() {
         )}
         </div>
       ) : tab === "works" ? (
-        works.length === 0 ? (
-          <div className="text-center py-12 text-muted-foreground rounded-2xl border border-dashed border-border/60 px-4">
-            <p>{t("businessProfile.noWorks")}</p>
-            <p className="text-xs mt-2">{t("businessProfile.worksHint")}</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            {works.map((work) => (
-              <WorkCard key={work.vehicle_id} work={work} />
-            ))}
-          </div>
-        )
+        <div className="space-y-5">
+          {works.length === 0 && garage.length === 0 && !showAddVehicle ? (
+            <div className="text-center py-12 text-muted-foreground rounded-2xl border border-dashed border-border/60 px-4">
+              <p>{t("businessProfile.noWorks")}</p>
+              <p className="text-xs mt-2">{t("businessProfile.worksHint")}</p>
+            </div>
+          ) : null}
+          {works.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              {works.map((work) => (
+                <WorkCard key={work.vehicle_id} work={work} />
+              ))}
+            </div>
+          )}
+          {(garage.length > 0 || isOwn) && (
+            <section aria-labelledby="business-vehicles" className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 id="business-vehicles" className="text-base font-black">{t("businessPage.vehicles")}</h2>
+                {isOwn && (
+                  <Button size="sm" variant="outline" onClick={() => setShowAddVehicle((open) => !open)}>
+                    <Plus className="w-4 h-4" aria-hidden />
+                    {t("garage.add")}
+                  </Button>
+                )}
+              </div>
+              {isOwn && showAddVehicle && (
+                <AddVehicleForm existingCount={garage.length} onCreated={() => setShowAddVehicle(false)} onClose={() => setShowAddVehicle(false)} />
+              )}
+              {garage.length > 0 ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {garage.map((vehicle: Vehicle) => (
+                    <VehicleCard key={vehicle.id} vehicle={vehicle} showPrimary={isOwn} />
+                  ))}
+                </div>
+              ) : isOwn && !showAddVehicle ? (
+                <p className="text-sm text-muted-foreground">{t("garage.emptyDesc")}</p>
+              ) : null}
+            </section>
+          )}
+        </div>
       ) : tab === "services" ? (
         <div className="space-y-3">
         {isOwn && (
@@ -688,12 +734,12 @@ export default function BusinessProfilePage() {
         ) : (
           <div className="space-y-2">
             {services.map((service) => (
-              <div key={service.id} className="glass-card flex items-center gap-3 rounded-[18px] px-3.5 py-3">
+              <div key={service.id} className="glass-card flex items-center gap-3 rounded-2xl px-3.5 py-3">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
                   <Wrench className="h-5 w-5" aria-hidden />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <h3 className="text-[15px] font-extrabold">{service.name}</h3>
+                  <h3 className="text-base font-extrabold">{service.name}</h3>
                   {(service.duration_minutes != null || service.description) && (
                     <p className="user-text mt-0.5 line-clamp-2 text-xs text-muted-foreground">
                       {service.duration_minutes != null && t("businessProfile.durationMinutes", { count: service.duration_minutes })}
@@ -703,7 +749,7 @@ export default function BusinessProfilePage() {
                   )}
                 </div>
                 {service.price_from != null && (
-                  <span className="shrink-0 text-base font-black">₪{service.price_from.toLocaleString()}+</span>
+                  <span className="shrink-0 text-base font-black">{formatIls(service.price_from)}+</span>
                 )}
               </div>
             ))}
@@ -764,6 +810,7 @@ export default function BusinessProfilePage() {
           )}
         </div>
       )}
+      </div>
     </div>
   );
 }
@@ -782,8 +829,8 @@ function WorkCard({ work }: { work: BusinessTaggedWork }) {
       )}
       <div className="px-2 py-1.5 space-y-0.5">
         <p className="text-xs font-semibold truncate">{work.title}</p>
-        {subtitle ? <p className="text-[10px] text-muted-foreground truncate">{subtitle}</p> : null}
-        <p className="text-[10px] text-primary truncate">{work.mod_name}</p>
+        {subtitle ? <p className="text-xs text-muted-foreground truncate">{subtitle}</p> : null}
+        <p className="text-xs text-primary truncate">{work.mod_name}</p>
       </div>
     </Link>
   );

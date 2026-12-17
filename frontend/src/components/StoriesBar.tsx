@@ -10,15 +10,17 @@ import { cn, displayUsername } from "@/lib/utils";
 
 export default function StoriesBar() {
   const { t } = useTranslation();
-  const { data: stories = [], isLoading, isFetching } = useQuery({
+  const { data: stories = [], isLoading } = useQuery({
     queryKey: ["stories"],
     queryFn: () => api.getStories(),
     refetchInterval: 60000,
   });
 
-  if ((isLoading || isFetching) && stories.length === 0) {
+  if (isLoading && stories.length === 0) {
     return <StoriesBarSkeleton />;
   }
+  // No stories: no row. A lone "add" circle looked like a broken bar; adding a story lives in the "+" menu.
+  if (stories.length === 0) return null;
 
   return (
     <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
@@ -29,7 +31,7 @@ export default function StoriesBar() {
         <div className="w-16 h-16 rounded-full border-2 border-dashed border-primary/50 flex items-center justify-center bg-muted/30">
           <Plus className="w-6 h-6 text-primary" />
         </div>
-        <span className="text-[10px] text-muted-foreground max-w-[64px] truncate">{t("addStoryRing")}</span>
+        <span className="text-xs text-muted-foreground max-w-16 truncate">{t("addStoryRing")}</span>
       </Link>
 
       {stories.map((story) => (
@@ -47,7 +49,7 @@ export default function StoriesBar() {
               )}
             </div>
           </div>
-          <span className="text-[10px] max-w-[64px] truncate">{displayUsername(story.author)}</span>
+          <span className="text-xs max-w-16 truncate">{displayUsername(story.author)}</span>
         </Link>
       ))}
     </div>

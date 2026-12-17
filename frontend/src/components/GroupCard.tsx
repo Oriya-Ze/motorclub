@@ -46,7 +46,7 @@ export default function GroupCard({ group }: { group: Group }) {
             <div className="flex items-center gap-2 min-w-0">
               <h3 className="font-semibold truncate">{group.name}</h3>
               {isPrivate && (
-                <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground shrink-0">
+                <span className="text-xs px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground shrink-0">
                   {t("groupPrivacyPrivate")}
                 </span>
               )}

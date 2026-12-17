@@ -47,7 +47,10 @@ async def list_notifications(
     # The actor's name lets the app word the notification in the reader's language.
     return [
         NotificationResponse.model_validate(n).model_copy(
-            update={"actor_name": actors[n.actor_id].full_name if n.actor_id in actors else None}
+            update={
+                "actor_name": actors[n.actor_id].full_name if n.actor_id in actors else None,
+                "actor": user_to_public(actors[n.actor_id]) if n.actor_id in actors else None,
+            }
         )
         for n in rows
     ]

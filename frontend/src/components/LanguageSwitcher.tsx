@@ -1,16 +1,15 @@
 import { Globe } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { APP_LANGUAGES, applyAppLanguage, LANGUAGE_LABEL_KEYS, resolveAppLanguage, type AppLanguage } from "@/i18n";
+import { APP_LANGUAGES, LANGUAGE_LABEL_KEYS, resolveAppLanguage, switchAppLanguage, type AppLanguage } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 /** Language picker for visitors without an account; members choose theirs in Settings. */
 export default function LanguageSwitcher({ className }: { className?: string }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const current = resolveAppLanguage();
 
   const change = (language: AppLanguage) => {
-    applyAppLanguage(language);
-    void i18n.changeLanguage(language);
+    void switchAppLanguage(language);
   };
 
   return (

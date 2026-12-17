@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Bookmark, Heart, MapPin, MessageCircle, MoreHorizontal, Share2, Trash2, X } from "lucide-react";
+import { Bookmark, Flag, Heart, MapPin, MessageCircle, MoreHorizontal, Share2, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -300,7 +300,7 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
       {(c.user_id === user?.id || isAuthor) && (
         <button
           type="button"
-          className="self-start mt-1 inline-flex min-h-8 min-w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="self-start mt-1 inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={t("deleteComment")}
           onClick={async () => {
             if (!window.confirm(t("confirmDeleteComment"))) return;
@@ -380,7 +380,7 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
               {post.author.is_verified && <VerifiedBadge />}
             </Link>
             <p className="text-xs text-muted-foreground">{formatHandle(post.author)}</p>
-            <p className="text-[11px] text-muted-foreground/80">{formatRelativeTime(post.created_at, i18n.language)}</p>
+            <p className="text-xs text-muted-foreground">{formatRelativeTime(post.created_at, i18n.language)}</p>
             {post.location && (
               <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
                 <MapPin className="w-3 h-3 shrink-0" /> {post.location}
@@ -396,38 +396,50 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
               </span>
             )}
           </div>
-          {!isAuthor && (
-            <button type="button" className="p-2 text-xs text-muted-foreground" onClick={(event) => { stopClick(event); if (requireAccount("report")) setReporting(true); }}>
-              {t("reports.title")}
+          {/* Reporting and deleting live in one "⋯" menu, so the post header stays quiet. */}
+          <div className="relative -me-2" ref={menuRef} onClick={stopClick}>
+            <button
+              type="button"
+              onClick={() => setShowMenu((v) => !v)}
+              className="flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/50"
+              aria-label={t("postOptions")}
+              aria-haspopup="menu"
+              aria-expanded={showMenu}
+            >
+              <MoreHorizontal className="w-5 h-5" aria-hidden />
             </button>
-          )}
-          {isAuthor && (
-            <div className="relative" ref={menuRef} onClick={stopClick}>
-              <button
-                type="button"
-                onClick={() => setShowMenu((v) => !v)}
-                className="p-2 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted/50"
-                aria-label={t("postOptions")}
-              >
-                <MoreHorizontal className="w-5 h-5" />
-              </button>
-              {showMenu && (
-                <div className="absolute end-0 top-full mt-1 z-20 min-w-[160px] glass-card rounded-xl py-1">
+            {showMenu && (
+              <div role="menu" className="absolute end-0 top-full mt-1 z-20 min-w-[170px] glass-card !bg-card/95 rounded-xl py-1">
+                {isAuthor ? (
                   <button
                     type="button"
+                    role="menuitem"
                     className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-destructive hover:bg-muted/50"
                     onClick={() => {
                       setShowMenu(false);
                       if (window.confirm(t("confirmDeletePost"))) deletePost.mutate();
                     }}
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-4 h-4" aria-hidden />
                     {t("deletePost")}
                   </button>
-                </div>
-              )}
-            </div>
-          )}
+                ) : (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="w-full flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-muted/50"
+                    onClick={() => {
+                      setShowMenu(false);
+                      if (requireAccount("report")) setReporting(true);
+                    }}
+                  >
+                    <Flag className="w-4 h-4" aria-hidden />
+                    {t("reports.title")}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         {unpublished && (
@@ -467,32 +479,44 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
           </div>
         )}
 
-        <div className="flex items-center gap-4 px-4 py-3" onClick={stopClick}>
+        {/* Each action has a 44px target and a spoken name with its count; the icons stay small. */}
+        <div className="flex items-center gap-1 px-2 py-1" onClick={stopClick}>
           <button
             type="button"
             onClick={() => requireAccount("like") && likePost.mutate()}
-            className={cn("flex items-center gap-1.5 text-sm transition-colors", (liked || post.is_liked) ? "text-primary" : "text-muted-foreground hover:text-primary")}
+            aria-pressed={Boolean(liked || post.is_liked)}
+            aria-label={t("postActions.like", { count: post.likes_count + (liked && !post.is_liked ? 1 : 0) })}
+            className={cn("flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-2 text-sm transition-colors hover:bg-muted/40", (liked || post.is_liked) ? "text-primary" : "text-muted-foreground hover:text-foreground")}
           >
-            <Heart className={cn("w-5 h-5", (liked || post.is_liked) && "fill-current")} />
-            {post.likes_count + (liked && !post.is_liked ? 1 : 0)}
+            <Heart className={cn("w-5 h-5", (liked || post.is_liked) && "fill-current")} aria-hidden />
+            <span aria-hidden>{post.likes_count + (liked && !post.is_liked ? 1 : 0)}</span>
           </button>
           <button
             type="button"
             onClick={loadComments}
-            className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary transition-colors"
+            aria-expanded={showComments}
+            aria-label={t("postActions.comments", { count: post.comments_count })}
+            className="flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors"
           >
-            <MessageCircle className="w-5 h-5" />
-            {post.comments_count}
+            <MessageCircle className="w-5 h-5" aria-hidden />
+            <span aria-hidden>{post.comments_count}</span>
           </button>
           <button
             type="button"
             onClick={() => requireAccount("save") && savePost.mutate()}
-            className={cn("flex items-center gap-1.5 text-sm transition-colors ms-auto", post.is_saved ? "text-primary" : "text-muted-foreground hover:text-primary")}
+            aria-pressed={Boolean(post.is_saved)}
+            aria-label={t("postActions.save")}
+            className={cn("ms-auto flex h-11 w-11 items-center justify-center rounded-xl transition-colors hover:bg-muted/40", post.is_saved ? "text-primary" : "text-muted-foreground hover:text-foreground")}
           >
-            <Bookmark className={cn("w-5 h-5", post.is_saved && "fill-current")} />
+            <Bookmark className={cn("w-5 h-5", post.is_saved && "fill-current")} aria-hidden />
           </button>
-          <button type="button" onClick={() => setShowShare(true)} className="text-muted-foreground hover:text-primary" aria-label={t("sharePost")}>
-            <Share2 className="w-5 h-5" />
+          <button
+            type="button"
+            onClick={() => setShowShare(true)}
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/40"
+            aria-label={t("sharePost")}
+          >
+            <Share2 className="w-5 h-5" aria-hidden />
           </button>
         </div>
 
@@ -521,7 +545,7 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
               <button
                 type="button"
                 onClick={() => requireAccount("comment")}
-                className="flex h-9 w-full items-center rounded-xl border border-input bg-background/50 px-3 text-start text-sm text-muted-foreground"
+                className="flex h-11 w-full items-center rounded-xl border border-input bg-background/50 px-3 text-start text-sm text-muted-foreground"
               >
                 {t("writeComment")}
               </button>
@@ -541,9 +565,9 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
                 </div>
               )}
               <div className="flex gap-2">
-              <MentionInput ref={commentInputRef} value={comment} onChange={setComment} placeholder={replyTo ? t("comments.writeReply") : t("writeComment")} className="h-9 text-sm" />
+              <MentionInput ref={commentInputRef} value={comment} onChange={setComment} placeholder={replyTo ? t("comments.writeReply") : t("writeComment")} className="h-11 text-sm" />
               <EmojiPicker onPick={(emoji) => insertEmoji(commentInputRef.current, comment, emoji, setComment)} />
-              <Button type="submit" size="sm" disabled={!comment.trim()}>{t("publish")}</Button>
+              <Button type="submit" size="sm" className="h-11" disabled={!comment.trim()}>{t("publish")}</Button>
               </div>
             </form>
             )}

@@ -57,9 +57,12 @@ export default function FeedPage() {
     <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 justify-center">
       <div className="w-full lg:w-[min(100%,42rem)] space-y-0 pb-2">
         {user ? (
-          <div className="px-4 md:px-0 pb-3">
-            <StoriesBar />
-          </div>
+          <>
+            <h1 className="sr-only">{t("feed")}</h1>
+            <div className="px-4 md:px-0 empty:hidden [&:has(>*)]:pb-3">
+              <StoriesBar />
+            </div>
+          </>
         ) : (
           <h1 className="px-4 md:px-0 pb-3 text-xl font-bold">{t("guest.feedTitle")}</h1>
         )}

@@ -259,13 +259,13 @@ export default function VehiclePhotosField({
               {item.status === "ready" && (index === 0 || item.lowRes) ? (
                 <div className="absolute start-1.5 top-1.5 flex flex-col items-start gap-1">
                   {index === 0 ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
                       <Star className="h-3 w-3 fill-current" aria-hidden />
                       {t("garage.editor.cover")}
                     </span>
                   ) : null}
                   {item.lowRes ? (
-                    <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-semibold text-black">{t("garage.editor.lowRes")}</span>
+                    <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-semibold text-black">{t("garage.editor.lowRes")}</span>
                   ) : null}
                 </div>
               ) : null}
@@ -284,17 +284,17 @@ export default function VehiclePhotosField({
 
               {item.status === "rejected" || item.status === "held" || item.status === "failed" ? (
                 <div className="absolute inset-0 flex flex-col justify-between gap-1 bg-black/75 p-2 text-white" role="alert">
-                  <p className="flex items-start gap-1.5 text-[11px] leading-snug">
+                  <p className="flex items-start gap-1.5 text-xs leading-snug">
                     <AlertTriangle className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", item.status === "rejected" ? "text-red-400" : "text-amber-300")} aria-hidden />
                     {item.error}
                   </p>
                   <div className="flex gap-1.5">
                     {item.status !== "rejected" && item.file ? (
-                      <button type="button" className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium hover:bg-white/25" onClick={() => upload(item.id, item.file as File, "new")}>
+                      <button type="button" className="rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium hover:bg-white/25" onClick={() => upload(item.id, item.file as File, "new")}>
                         {t("garage.editor.retry")}
                       </button>
                     ) : null}
-                    <button type="button" className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium hover:bg-white/25" onClick={() => remove(item.id)}>
+                    <button type="button" className="rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium hover:bg-white/25" onClick={() => remove(item.id)}>
                       {t("garage.removePhoto")}
                     </button>
                   </div>
@@ -337,7 +337,7 @@ export default function VehiclePhotosField({
               >
                 <ImagePlus className="h-5 w-5 text-primary" aria-hidden />
                 {t("garage.editor.addMore")}
-                <span className="text-[11px]">{t("garage.editor.photoCount", { count: items.length, max: MAX_VEHICLE_PHOTOS })}</span>
+                <span className="text-xs">{t("garage.editor.photoCount", { count: items.length, max: MAX_VEHICLE_PHOTOS })}</span>
               </button>
             </li>
           ) : null}

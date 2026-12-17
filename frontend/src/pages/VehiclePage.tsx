@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Flag, Lock, PenLine, Share2, Star, Trash2, Upload, Volume2, Wrench } from "lucide-react";
+import { ArrowRight, Flag, ImagePlus, Lock, Pencil, PenLine, Share2, Star, Trash2, Upload, Volume2, Wrench } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import Avatar from "@/components/Avatar";
 import FollowButton from "@/components/FollowButton";
+import OverflowMenu from "@/components/OverflowMenu";
 import PostCard from "@/components/PostCard";
 import ReportDialog from "@/components/ReportDialog";
 import ShareSheet from "@/components/ShareSheet";
@@ -34,7 +35,7 @@ import { dateLocale } from "@/i18n";
 function SpecItem({ label, value, title }: { label: string; value: string; title?: string }) {
   return (
     <div title={title} className="glass-card flex min-h-[60px] flex-col-reverse items-center justify-center rounded-2xl px-1.5 py-2 text-center">
-      <dt className="text-[11px] text-muted-foreground">{label}</dt>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="max-w-full truncate text-lg font-black leading-tight">{value}</dd>
     </div>
   );
@@ -234,7 +235,7 @@ export default function VehiclePage() {
   if (editing) {
     return (
       <div className="max-w-2xl mx-auto space-y-4 pb-20 md:pb-6">
-        <Card className="rounded-[22px]">
+        <Card className="rounded-2xl">
           <CardContent className="pt-4 pb-5">
             <div className="space-y-3">
             <VehiclePhotosField
@@ -250,7 +251,7 @@ export default function VehiclePage() {
               placeholder={t("garage.nicknamePlaceholder")}
               maxLength={40}
             />
-            <p className="text-[11px] text-muted-foreground -mt-2">{t("garage.nicknameOptional")}</p>
+            <p className="text-xs text-muted-foreground -mt-2">{t("garage.nicknameOptional")}</p>
             {vehicle.registry_verified ? (
               <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
                 <Lock className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -312,26 +313,45 @@ export default function VehiclePage() {
     );
   }
 
+  const hasPhotos = (vehicle.image_urls ?? []).length > 0;
+  const postAbout = () =>
+    navigate(location.pathname, {
+      state: { openCreatePost: true, vehicleId: vehicle.id, returnTo: location.pathname },
+    });
+
+  /* Phones: one column in a set order (the `order` classes). Desktop: the photo, specs and story on one side, the
+     owner's tools (actions, passport, sale) in a column beside them. The two wrappers are `display: contents` on
+     phones so their children join one list. */
   return (
-    <div className="max-w-2xl mx-auto space-y-3 pb-20 md:pb-6">
-      <div className="relative">
+    <div className="mx-auto flex max-w-2xl flex-col gap-3 pb-20 md:pb-6 lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6">
+      <div className="contents lg:block lg:space-y-3">
+      <div className="relative order-1">
         <VehicleImageCarousel
           urls={vehicle.image_urls ?? []}
           imageMedia={vehicle.image_media}
-          className="overflow-hidden rounded-[22px]"
+          className="overflow-hidden rounded-2xl"
           imageClassName="rounded-none aspect-[4/3] h-auto sm:aspect-video sm:h-auto"
           alt={title}
         />
+        {isOwner && !hasPhotos && (
+          // The owner of a card without photos gets the one action that matters most here.
+          <div className="absolute inset-0 z-[5] flex items-center justify-center">
+            <Button onClick={() => startEdit()} className="gap-2">
+              <ImagePlus className="h-5 w-5" aria-hidden />
+              {t("vehicleSale.addPhotos")}
+            </Button>
+          </div>
+        )}
         <Link
           to={isOwner ? "/profile?tab=garage" : ownerPath}
           aria-label={t("back")}
-          className="glass-card absolute top-3 start-3 z-10 flex h-11 w-11 items-center justify-center rounded-[14px] text-foreground hover:text-primary"
+          className="glass-card absolute top-3 start-3 z-10 flex h-11 w-11 items-center justify-center rounded-xl text-foreground hover:text-primary"
         >
           <ArrowRight className="h-5 w-5 ltr:rotate-180" aria-hidden />
         </Link>
       </div>
 
-      <section className="glass-card relative z-10 mx-2 !-mt-12 rounded-[20px] px-4 py-3.5" aria-labelledby="vehicle-title">
+      <section className="glass-card relative z-10 order-2 mx-2 !-mt-12 rounded-2xl px-4 py-3.5" aria-labelledby="vehicle-title">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -347,7 +367,7 @@ export default function VehiclePage() {
             {vehicle.nickname?.trim() && catalog && (
               <p className="text-sm text-muted-foreground mt-0.5">{catalog}{vehicle.trim ? ` · ${vehicle.trim}` : ""}</p>
             )}
-            <p className="mt-0.5 text-[13px] text-muted-foreground">
+            <p className="mt-0.5 text-sm text-muted-foreground">
               {!vehicle.nickname?.trim() && vehicle.year ? `${vehicle.year} · ` : ""}
               {owner && (
                 <>
@@ -358,7 +378,7 @@ export default function VehiclePage() {
               )}
               {t("garage.followersCount", { count: vehicle.follower_count ?? 0 })}
             </p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">{t("garage.inClubSince", { date: clubSince })}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{t("garage.inClubSince", { date: clubSince })}</p>
           </div>
           <Button size="icon" variant="ghost" className="-me-1.5 -mt-1 shrink-0" onClick={() => setShowShare(true)} aria-label={t("shareVehicle")}>
             <Share2 className="h-5 w-5" aria-hidden />
@@ -367,43 +387,15 @@ export default function VehiclePage() {
       </section>
 
       {specs.length > 0 && (
-        <dl className={cn("grid gap-2", specs.length >= 4 ? "grid-cols-4" : specs.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+        <dl className={cn("order-3 grid gap-2", specs.length >= 4 ? "grid-cols-4" : specs.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
           {specs.map((spec) => (
             <SpecItem key={spec.label} label={spec.label} value={spec.value} title={spec.full} />
           ))}
         </dl>
       )}
 
-      {!isOwner && (
-        <div className="flex gap-2">
-          <Button className="flex-1" variant={vehicle.is_following ? "outline" : "default"} disabled={followMut.isPending} onClick={() => requireAccount("followVehicle") && followMut.mutate()}>
-            {vehicle.is_following ? t("garage.unfollowVehicle") : t("garage.followVehicle")}
-          </Button>
-          <Button size="icon" variant="outline" onClick={() => requireAccount("report") && setReporting(true)} aria-label={t("reports.title")}>
-            <Flag className="w-4 h-4" aria-hidden />
-          </Button>
-        </div>
-      )}
-
-      {!isOwner && owner && (
-        <div className="glass-card flex items-center gap-3 rounded-[18px] px-3.5 py-2.5">
-          <Link to={ownerPath} className="flex min-w-0 flex-1 items-center gap-3">
-            <Avatar user={owner} size="md" />
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-extrabold">{displayName(owner)}</span>
-              <span className="block truncate text-xs text-muted-foreground">{t("garage.ownerLabel")} · {formatHandle(owner)}</span>
-            </span>
-          </Link>
-          <FollowButton userId={owner.id} />
-        </div>
-      )}
-
-      {isOwner && <VehiclePassport vehicleId={vehicle.id} focus={searchParams.get("reminder")} />}
-
-      <VehicleSaleSection vehicle={vehicle} isOwner={isOwner} />
-
       {hasDetails && (
-        <Card className="rounded-[22px]">
+        <Card className="order-8 rounded-2xl">
           <CardContent className="space-y-4 pt-4 pb-4">
               {vehicle.description && (
                 <div>
@@ -418,7 +410,7 @@ export default function VehiclePage() {
                   <ul className="space-y-2">
                     {mods.map((item) => (
                       <li key={item.id || item.name} className="rounded-xl border border-border/50 px-3 py-2.5">
-                        <p className="text-[11px] text-primary font-medium">{t(`garage.modCategory.${item.category}`)}</p>
+                        <p className="text-xs text-primary font-medium">{t(`garage.modCategory.${item.category}`)}</p>
                         <p className="text-sm font-medium">
                           {item.brand ? `${item.brand} · ${item.name}` : item.name}
                         </p>
@@ -439,10 +431,10 @@ export default function VehiclePage() {
                   </ul>
                 </div>
               ) : isOwner ? (
-                <div className="space-y-2 rounded-2xl border border-dashed border-primary/40 bg-primary/5 p-4">
+                <div className="space-y-2">
                   <h2 className="text-base font-black">{t("garage.buildSheet")}</h2>
                   <p className="text-sm text-muted-foreground">{t("garage.addFirstModHint")}</p>
-                  <Button size="sm" type="button" onClick={() => startEdit({ addFirstMod: true })}>
+                  <Button size="sm" variant="outline" type="button" onClick={() => startEdit({ addFirstMod: true })}>
                     <Wrench className="w-4 h-4 me-1" />
                     {t("garage.addFirstMod")}
                   </Button>
@@ -472,45 +464,8 @@ export default function VehiclePage() {
         </Card>
       )}
 
-              {isOwner && (
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    onClick={() =>
-                      navigate(location.pathname, {
-                        state: { openCreatePost: true, vehicleId: vehicle.id, returnTo: location.pathname },
-                      })
-                    }
-                  >
-                    <PenLine className="w-4 h-4 me-1" />
-                    {t("garage.postAbout")}
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => startEdit()}>
-                    {t("garage.edit")}
-                  </Button>
-                  {!vehicle.is_primary && (
-                    <Button size="sm" variant="outline" onClick={() => setPrimary.mutate()} disabled={setPrimary.isPending}>
-                      <Star className="w-4 h-4 me-1" />
-                      {t("garage.setPrimary")}
-                    </Button>
-                  )}
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => {
-                      if (window.confirm(t("garage.confirmDelete"))) deleteVehicle.mutate();
-                    }}
-                    disabled={deleteVehicle.isPending}
-                  >
-                    <Trash2 className="w-4 h-4 me-1" />
-                    {t("garage.delete")}
-                  </Button>
-                </div>
-              )}
-
       {similar.length > 0 && (
-        <div>
+        <div className="order-10">
           <h2 className="text-sm font-semibold mb-3">{t("garage.similarVehicles")}</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {similar.map((item) => (
@@ -520,7 +475,7 @@ export default function VehiclePage() {
         </div>
       )}
 
-      <div>
+      <div className="order-11">
         <h2 className="text-sm font-semibold mb-3">{t("garage.linkedPosts")}</h2>
         {postsLoading ? (
           <>
@@ -537,6 +492,74 @@ export default function VehiclePage() {
           </div>
         )}
       </div>
+
+      </div>
+
+      <aside className="contents lg:sticky lg:top-24 lg:block lg:space-y-3">
+      {isOwner && (
+        // One main action; the rest (edit, primary, delete) in the "⋯" menu, delete last and in red.
+        <div className="order-4 flex gap-2">
+          <Button className="flex-1" onClick={postAbout}>
+            <PenLine className="h-4 w-4" aria-hidden />
+            {t("garage.postAbout")}
+          </Button>
+          <OverflowMenu
+            buttonClassName="border border-foreground/[0.14] bg-foreground/[0.05]"
+            items={[
+              { label: t("garage.edit"), icon: Pencil, onSelect: () => startEdit() },
+              ...(!vehicle.is_primary
+                ? [{ label: t("garage.setPrimary"), icon: Star, onSelect: () => setPrimary.mutate(), disabled: setPrimary.isPending }]
+                : []),
+              {
+                label: t("garage.delete"),
+                icon: Trash2,
+                destructive: true,
+                disabled: deleteVehicle.isPending,
+                onSelect: () => {
+                  if (window.confirm(t("garage.confirmDelete"))) deleteVehicle.mutate();
+                },
+              },
+            ]}
+          />
+        </div>
+      )}
+
+      {!isOwner && (
+        <div className="order-4 flex gap-2">
+          <Button className="flex-1" variant={vehicle.is_following ? "outline" : "default"} disabled={followMut.isPending} onClick={() => requireAccount("followVehicle") && followMut.mutate()}>
+            {vehicle.is_following ? t("garage.unfollowVehicle") : t("garage.followVehicle")}
+          </Button>
+          <OverflowMenu
+            buttonClassName="border border-foreground/[0.14] bg-foreground/[0.05]"
+            items={[{ label: t("reports.title"), icon: Flag, onSelect: () => requireAccount("report") && setReporting(true) }]}
+          />
+        </div>
+      )}
+
+      {!isOwner && owner && (
+        <div className="glass-card order-5 flex items-center gap-3 rounded-2xl px-3.5 py-2.5">
+          <Link to={ownerPath} className="flex min-w-0 flex-1 items-center gap-3">
+            <Avatar user={owner} size="md" />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-extrabold">{displayName(owner)}</span>
+              <span className="block truncate text-xs text-muted-foreground">{t("garage.ownerLabel")} · {formatHandle(owner)}</span>
+            </span>
+          </Link>
+          <FollowButton userId={owner.id} />
+        </div>
+      )}
+
+      {isOwner && (
+        <div className="order-6">
+          <VehiclePassport vehicleId={vehicle.id} focus={searchParams.get("reminder")} />
+        </div>
+      )}
+
+      <div className="order-7 empty:hidden">
+        <VehicleSaleSection vehicle={vehicle} isOwner={isOwner} />
+      </div>
+
+      </aside>
 
       <ShareSheet
         open={showShare}

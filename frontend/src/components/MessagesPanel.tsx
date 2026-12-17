@@ -315,7 +315,7 @@ function MessagesPanel({
                               <SharedProductPreview href={productHref} onOpen={onClose} />
                             </div>
                           ) : null}
-                          <p className={cn("text-[10px] mt-1 px-1", isMine ? "text-end text-muted-foreground" : "text-muted-foreground")}>
+                          <p className={cn("text-xs mt-1 px-1", isMine ? "text-end text-muted-foreground" : "text-muted-foreground")}>
                             {formatTime(msg.created_at, i18n.language)}
                           </p>
                         </div>

@@ -40,7 +40,7 @@ export default function LandingPage() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-12 sm:space-y-16 pb-8">
-      <section className="relative isolate overflow-hidden rounded-[2rem] border border-white/10 bg-black text-white md:flex md:min-h-[36rem] md:items-center">
+      <section className="relative isolate overflow-hidden rounded-3xl border border-white/10 bg-black text-white md:flex md:min-h-[36rem] md:items-center">
         <div className="relative h-72 sm:h-96 md:absolute md:inset-0 md:h-full">
           <img
             src={HERO_PHOTO}
@@ -130,12 +130,11 @@ export default function LandingPage() {
         </section>
       ) : null}
 
-      <section className="relative isolate overflow-hidden rounded-[2rem] border border-primary/25 bg-card/60 px-5 pb-10 pt-16 text-center sm:pb-14 sm:pt-20">
+      <section className="relative isolate overflow-hidden rounded-3xl border border-primary/25 bg-card/60 px-5 pb-10 pt-16 text-center sm:pb-14 sm:pt-20">
         <div aria-hidden className="landing-checker absolute inset-x-0 top-0 -z-10 h-24" />
         <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_bottom,hsl(var(--primary)/0.28),transparent_65%)]" />
         <div className="mx-auto max-w-xl space-y-3">
-          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{t("landing.closeTitle")}</h2>
-          <div aria-hidden className="landing-road mx-auto h-1 w-40 rounded-full" />
+          <h2 className="text-3xl font-black tracking-tight sm:text-4xl">{t("landing.closeTitle")}</h2>
           <p className="text-foreground/80 sm:text-lg">{t("landing.closeBody")}</p>
         </div>
         <div className="flex flex-col items-center gap-3 pt-6">
@@ -356,7 +355,8 @@ function Pillar({
         <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary/60 text-primary-foreground shadow-glow">
           <Icon className="h-5 w-5" aria-hidden />
         </span>
-        <span aria-hidden className="font-display text-4xl leading-none text-foreground/10">{String(index).padStart(2, "0")}</span>
+        {/* An outlined numeral: a deliberate ornament, visible but quiet, instead of grey text at 1.3:1. */}
+        <span aria-hidden className="landing-numeral font-display text-4xl leading-none">{String(index).padStart(2, "0")}</span>
       </div>
       <h3 className="font-semibold text-lg">{title}</h3>
       <p className="text-sm text-foreground/80 leading-relaxed">{body}</p>
@@ -368,8 +368,7 @@ function Pillar({
 function SectionHeading({ id, title, body }: { id: string; title: string; body?: string }) {
   return (
     <div className="space-y-3 text-center">
-      <h2 id={id} className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h2>
-      <div aria-hidden className="landing-road mx-auto h-1 w-32 rounded-full" />
+      <h2 id={id} className="text-2xl font-black tracking-tight sm:text-3xl">{title}</h2>
       {body ? <p className="mx-auto max-w-xl text-foreground/75">{body}</p> : null}
     </div>
   );

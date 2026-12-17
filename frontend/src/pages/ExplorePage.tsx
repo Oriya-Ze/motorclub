@@ -183,6 +183,7 @@ export default function ExplorePage() {
             value={vehicleQuery}
             onChange={(e) => setVehicleQuery(e.target.value)}
             placeholder={t("garage.searchVehicles")}
+            aria-label={t("garage.searchVehicles")}
             className="h-11"
           />
           <ExploreVehicleGrid

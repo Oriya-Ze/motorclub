@@ -75,7 +75,7 @@ export default function VehiclePassport({ vehicleId, focus }: { vehicleId: strin
   return (
     <section
       ref={ref}
-      className="glass-card scroll-mt-20 rounded-[22px] px-4 py-3.5"
+      className="glass-card scroll-mt-20 rounded-2xl px-4 py-3.5"
       aria-labelledby={`passport-${vehicleId}`}
     >
       <div className="flex items-center gap-2">
@@ -195,7 +195,7 @@ function Overview({ vehicleId, passport }: { vehicleId: string; passport: Passpo
 
       {showDocuments && <VehicleDocuments vehicleId={vehicleId} />}
 
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         {passport.has_plate && passport.registry_checked_at && <>{t("passport.checkedOn", { date: formatDate(passport.registry_checked_at) })} · </>}
         {passport.reminder_emails ? t("passport.remindersOn") : t("passport.remindersAppOnly")}{" "}
         <Link to="/settings?tab=preferences" className="underline hover:text-foreground">{t("passport.reminderSettings")}</Link>
@@ -257,7 +257,7 @@ function UrgentRow({ item, onUpdate, children }: { item: DueItem; onUpdate?: () 
           {showDays ? (
             <>
               <span className="text-lg font-black">{days}</span>
-              <span className="text-[9px] font-extrabold">{t("passport.daysShort")}</span>
+              <span className="text-xs font-extrabold">{t("passport.daysShort")}</span>
             </>
           ) : (
             <Icon className="h-5 w-5" />
@@ -266,7 +266,7 @@ function UrgentRow({ item, onUpdate, children }: { item: DueItem; onUpdate?: () 
         <div className="min-w-0 flex-1">
           <p className="text-sm font-extrabold">{title}</p>
           <p className="text-xs text-muted-foreground">
-            <span className={cn("font-bold", urgent ? "text-red-600 dark:text-red-400" : "text-amber-700 dark:text-amber-300")}>{status}</span>
+            <span className={cn("font-bold", urgent ? "text-red-700 dark:text-red-400" : "text-amber-800 dark:text-amber-300")}>{status}</span>
             {" · "}
             {detail}
           </p>
@@ -275,7 +275,7 @@ function UrgentRow({ item, onUpdate, children }: { item: DueItem; onUpdate?: () 
           <button
             type="button"
             onClick={onUpdate}
-            className="min-h-11 shrink-0 rounded-lg px-1.5 text-[13px] font-extrabold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-11 shrink-0 rounded-lg px-1.5 text-sm font-extrabold text-foreground underline decoration-primary decoration-2 underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {t("passport.update")}
           </button>
@@ -295,7 +295,7 @@ function CalmRow({ item }: { item: DueItem }) {
         <Check className="h-3 w-3" strokeWidth={3.5} aria-hidden />
       </span>
       <span className="min-w-0 flex-1 text-sm">{title}</span>
-      <span className="shrink-0 text-[13px] text-muted-foreground">{status}</span>
+      <span className="shrink-0 text-sm text-muted-foreground">{status}</span>
       <span className="sr-only">{detail}</span>
     </li>
   );

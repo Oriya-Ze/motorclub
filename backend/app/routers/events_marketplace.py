@@ -3,12 +3,13 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import case, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.business_types import WORKSHOP_BUSINESS_TYPES
 from app.database import get_db
 from app.deps import get_current_user, get_optional_user, get_optional_user_model, get_user_model, user_to_public
-from app.models import Event, EventParticipant, Product, User, Vehicle
+from app.models import Event, EventParticipant, Product, SavedProduct, User, Vehicle
 from app.schemas import (
     EventCreate,
     EventResponse,
@@ -428,6 +429,62 @@ async def list_my_products(
     products = result.scalars().all()
     vehicles = await _listing_vehicles(db, products)
     return [await _product_response(db, p, vehicles) for p in products]
+
+
+@marketplace_router.get("/saved", response_model=list[ProductResponse])
+async def list_saved_products(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_user_model),
+):
+    """The viewer's saved products, newest first. Only those still in the shop (published, seller active)."""
+    result = await db.execute(
+        select(Product)
+        .join(SavedProduct, SavedProduct.product_id == Product.id)
+        .join(User, Product.business_id == User.id)
+        .where(SavedProduct.user_id == user.id, Product.listing_status == "published", User.is_active.is_(True))
+        .order_by(SavedProduct.created_at.desc())
+        .limit(200)
+    )
+    products = result.scalars().all()
+    vehicles = await _listing_vehicles(db, products)
+    return [await _product_response(db, p, vehicles) for p in products]
+
+
+@marketplace_router.put("/{product_id}/save")
+async def save_product(
+    product_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_user_model),
+):
+    product = await db.get(Product, product_id)
+    if not product or product.listing_status != "published":
+        raise HTTPException(status_code=404, detail="Product not found")
+    existing = await db.scalar(
+        select(SavedProduct.id).where(SavedProduct.user_id == user.id, SavedProduct.product_id == product_id)
+    )
+    if not existing:
+        db.add(SavedProduct(user_id=user.id, product_id=product_id))
+        try:
+            await db.commit()
+        except IntegrityError:
+            # Saved twice at once (two taps): the other request already saved it.
+            await db.rollback()
+    return {"saved": True}
+
+
+@marketplace_router.delete("/{product_id}/save")
+async def unsave_product(
+    product_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_user_model),
+):
+    saved = await db.scalar(
+        select(SavedProduct).where(SavedProduct.user_id == user.id, SavedProduct.product_id == product_id)
+    )
+    if saved:
+        await db.delete(saved)
+        await db.commit()
+    return {"saved": False}
 
 
 @marketplace_router.get("/{product_id}", response_model=ProductResponse)

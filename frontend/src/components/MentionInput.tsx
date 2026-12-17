@@ -86,6 +86,7 @@ const MentionInput = forwardRef<HTMLInputElement, Props>(function MentionInput({
         ref={inputRef}
         value={value}
         placeholder={placeholder}
+        aria-label={placeholder}
         className={className}
         dir="auto"
         role="combobox"

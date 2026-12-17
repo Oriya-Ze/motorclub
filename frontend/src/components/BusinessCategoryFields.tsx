@@ -120,7 +120,7 @@ export default function BusinessCategoryFields({
                         <span className="min-w-0">
                           {t(`businessCategories.${type}`)}
                           {checked && types[0] === type && types.length > 1 ? (
-                            <span className="ms-1.5 inline-block rounded-full bg-primary/15 px-1.5 text-[11px] font-semibold text-primary">
+                            <span className="ms-1.5 inline-block rounded-full bg-primary/15 px-1.5 text-xs font-semibold text-primary">
                               {t("businessUpgradeForm.primary")}
                             </span>
                           ) : null}

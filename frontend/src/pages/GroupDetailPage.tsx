@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { toast } from "sonner";
 import Avatar from "@/components/Avatar";
 import EmojiPicker, { insertEmoji } from "@/components/EmojiPicker";
+import GeneratedCover from "@/components/GeneratedCover";
 import { GroupMark } from "@/components/GroupCard";
 import ShareSheet from "@/components/ShareSheet";
 import { Button } from "@/components/ui/Button";
@@ -248,15 +249,15 @@ export default function GroupDetailPage() {
       {/* Raised above the cards after it, and not clipping its contents, so the options menu opens on top. Only the
           cover band is clipped to the card's rounded corners. */}
       <Card className="relative z-10 shrink-0">
-        <div className="h-20 sm:h-24 rounded-t-2xl bg-muted/70" />
+        <GeneratedCover seed={group.id} icon={Users} className="h-24 sm:h-28 rounded-t-2xl" />
         <CardContent className="relative pt-0 pb-4 px-4 sm:px-6 space-y-3">
           <div className="flex items-end gap-3 sm:gap-4 -mt-8">
             <GroupMark id={group.id} name={group.name} size="lg" className="border-4 border-card" />
             <div className="flex-1 min-w-0 pb-1 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-display tracking-wide leading-tight truncate">{group.name}</h1>
+                <h1 className="text-xl sm:text-2xl font-black leading-tight truncate">{group.name}</h1>
                 {isPrivate && (
-                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-medium">
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-medium">
                     {t("groupPrivacyPrivate")}
                   </span>
                 )}
@@ -349,7 +350,7 @@ export default function GroupDetailPage() {
           >
             {item.label}
             {item.badge ? (
-              <span className="min-w-[1.25rem] h-5 px-1 rounded-full bg-primary text-primary-foreground text-[11px] flex items-center justify-center">
+              <span className="min-w-[1.25rem] h-5 px-1 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">
                 {item.badge > 9 ? "9+" : item.badge}
               </span>
             ) : null}
@@ -379,7 +380,7 @@ export default function GroupDetailPage() {
                       <div className={cn("rounded-2xl px-4 py-2 text-sm inline-block", isMine ? "bg-primary text-primary-foreground" : "bg-muted")}>
                         <p className="user-text whitespace-pre-wrap">{msg.content}</p>
                       </div>
-                      <p className="text-[10px] text-muted-foreground mt-0.5">{formatTime(msg.created_at, i18n.language)}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{formatTime(msg.created_at, i18n.language)}</p>
                     </div>
                   </div>
                 );
@@ -399,15 +400,16 @@ export default function GroupDetailPage() {
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder={group.is_member ? t("typeMessage") : isPending ? t("groupJoinPending") : t("joinGroup")}
-              className="h-10"
+              aria-label={t("typeMessage")}
+              className="h-11"
               disabled={!group.is_member}
             />
             <EmojiPicker
               disabled={!group.is_member}
               onPick={(emoji) => insertEmoji(messageInputRef.current, message, emoji, setMessage)}
             />
-            <Button type="submit" size="icon" disabled={!group.is_member || !message.trim() || sendMessage.isPending}>
-              <Send className="w-4 h-4" />
+            <Button type="submit" size="icon" aria-label={t("send")} disabled={!group.is_member || !message.trim() || sendMessage.isPending}>
+              <Send className="w-4 h-4" aria-hidden />
             </Button>
           </form>
         </Card>

@@ -1,5 +1,6 @@
-import { useMutation } from "@tanstack/react-query";
-import { Mail, Pencil, Trash2, X } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Bookmark, ChevronLeft, Flag, Mail, Pencil, Share2, Trash2, X } from "lucide-react";
+import OverflowMenu from "@/components/OverflowMenu";
 import { useState } from "react";
 import ReportDialog from "@/components/ReportDialog";
 import { useTranslation } from "react-i18next";
@@ -9,7 +10,7 @@ import { toast } from "sonner";
 import Avatar from "@/components/Avatar";
 import BusinessListingBadge from "@/components/BusinessListingBadge";
 import EditProductModal from "@/components/EditProductModal";
-import { productPriceLabel } from "@/components/ProductCard";
+import { formatIls, productPriceLabel } from "@/components/ProductCard";
 import MediaLightbox from "@/components/MediaLightbox";
 import VehiclePlaceholder from "@/components/VehiclePlaceholder";
 import { Button } from "@/components/ui/Button";
@@ -21,7 +22,7 @@ import { withReturnTo } from "@/lib/returnTo";
 import StoredImage from "@/components/StoredImage";
 import { mediaUrl } from "@/lib/media";
 import { pickStoredImageUrl } from "@/lib/postMedia";
-import { formatHandle } from "@/lib/utils";
+import { cn, formatHandle } from "@/lib/utils";
 import { categoryFields } from "@/lib/productFields";
 import type { TFunction } from "i18next";
 
@@ -66,6 +67,42 @@ export default function ProductDetailModal({ product, onClose, onChanged }: Prod
   const [reporting, setReporting] = useState(false);
   const photos = product.image_urls ?? [];
   const isOwner = user?.id === product.business_id;
+  const queryClient = useQueryClient();
+
+  // Saved products: one list per member, also shown under "saved" in the profile.
+  const { data: savedProducts = [] } = useQuery({
+    queryKey: ["saved-products"],
+    queryFn: () => api.getSavedProducts(),
+    enabled: Boolean(user) && !isOwner,
+    staleTime: 60_000,
+  });
+  const isSaved = savedProducts.some((item) => item.id === product.id);
+  const toggleSave = useMutation({
+    mutationFn: () => (isSaved ? api.unsaveProduct(product.id) : api.saveProduct(product.id)),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["saved-products"] });
+      toast.success(isSaved ? t("productPage.unsaved") : t("productPage.saved"));
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const share = async () => {
+    const url = `${window.location.origin}/shop?product=${product.id}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: product.name, url });
+        return;
+      } catch {
+        /* cancelled */
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success(t("productPage.linkCopied"));
+    } catch {
+      toast.error(t("error"));
+    }
+  };
 
   const contactSeller = useMutation({
     mutationFn: () => api.startConversation(product.business_id),
@@ -92,31 +129,65 @@ export default function ProductDetailModal({ product, onClose, onChanged }: Prod
     <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <div className="relative w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-card border border-border rounded-t-3xl sm:rounded-2xl shadow-glow">
-        <div className="sticky top-0 z-10 flex items-center justify-between p-4 border-b border-border/50 bg-card/95 backdrop-blur">
-          <h2 className="text-lg font-bold truncate pe-4">{product.name}</h2>
-          <button type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground shrink-0" aria-label={t("close")}>
-            <X className="w-5 h-5" />
-          </button>
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-1 border-b border-border/50 bg-card/95 py-1.5 pe-1.5 ps-4 backdrop-blur">
+          <h2 className="min-w-0 flex-1 truncate pe-2 text-lg font-bold">{product.name}</h2>
+          <div className="flex shrink-0 items-center">
+            {!isOwner && (
+              <button
+                type="button"
+                onClick={() => requireAccount("save") && toggleSave.mutate()}
+                disabled={toggleSave.isPending}
+                aria-pressed={isSaved}
+                aria-label={t("postActions.save")}
+                className={cn("flex h-11 w-11 items-center justify-center rounded-xl hover:bg-foreground/[0.07]", isSaved ? "text-primary" : "text-muted-foreground hover:text-foreground")}
+              >
+                <Bookmark className={cn("h-5 w-5", isSaved && "fill-current")} aria-hidden />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void share()}
+              aria-label={t("productPage.share")}
+              className="flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground"
+            >
+              <Share2 className="h-5 w-5" aria-hidden />
+            </button>
+            <OverflowMenu
+              items={
+                isOwner
+                  ? [
+                      { label: t("businessSettings.editProduct"), icon: Pencil, onSelect: () => setEditing(true) },
+                      {
+                        label: t("marketplaceDelete"),
+                        icon: Trash2,
+                        destructive: true,
+                        disabled: deleteProduct.isPending,
+                        onSelect: () => {
+                          if (window.confirm(t("businessSettings.confirmDelete"))) deleteProduct.mutate();
+                        },
+                      },
+                    ]
+                  : [{ label: t("reports.title"), icon: Flag, onSelect: () => requireAccount("report") && setReporting(true) }]
+              }
+            />
+            <button type="button" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground" aria-label={t("close")}>
+              <X className="w-5 h-5" aria-hidden />
+            </button>
+          </div>
         </div>
 
         <div className="p-4 space-y-4">
           {photos[0] ? (
             <button type="button" className="relative block w-full" onClick={() => { setPhotoIdx(0); setPhotoOpen(true); }} aria-label={t("viewFullMedia")}>
-              <StoredImage fit={product.vehicle_id ? "smart" : "cover"} sourceKey={photos[0]} preferredKey={pickStoredImageUrl(photos[0], null, "detail")} alt={product.name} className="aspect-square max-h-[60vh] w-full rounded-xl bg-black" />
-              {product.seller?.account_type === "business" && (
-                <BusinessListingBadge className="absolute top-2 start-2" />
-              )}
+              <StoredImage fit={product.vehicle_id ? "smart" : "cover"} sourceKey={photos[0]} preferredKey={pickStoredImageUrl(photos[0], null, "detail")} alt={product.name} className="aspect-square max-h-[60vh] w-full rounded-xl bg-white" />
             </button>
           ) : (
             <div className="relative">
               <VehiclePlaceholder className="h-56 rounded-xl" />
-              {product.seller?.account_type === "business" && (
-                <BusinessListingBadge className="absolute top-2 start-2" />
-              )}
             </div>
           )}
 
-          <p className="text-3xl font-display tracking-wide text-primary">{productPriceLabel(product, `₪${product.price.toLocaleString()}`, t)}</p>
+          <p className="text-3xl font-black">{productPriceLabel(product, formatIls(product.price), t)}</p>
 
           {details.length > 0 && (
             <dl className="grid grid-cols-2 gap-2 text-sm">
@@ -133,39 +204,33 @@ export default function ProductDetailModal({ product, onClose, onChanged }: Prod
           )}
 
           {product.seller && (
+            // The seller, linking to their business page (or profile): who sells this, and where to see more.
             <Link
-              to={withReturnTo(getUserProfilePath(product.seller), `/marketplace?product=${product.id}`)}
-              className="flex items-center gap-3 p-3 rounded-xl bg-muted/30 hover:bg-muted/50 transition-colors"
+              to={withReturnTo(getUserProfilePath(product.seller), `/shop?product=${product.id}`)}
+              className="flex items-center gap-3 rounded-2xl border border-foreground/[0.1] bg-foreground/[0.04] p-3 transition-colors hover:bg-foreground/[0.08]"
               onClick={onClose}
             >
               <Avatar user={product.seller} size="md" />
-              <div>
-                <p className="font-medium text-sm">{product.seller.full_name}</p>
-                <p className="text-xs text-muted-foreground">{formatHandle(product.seller)}</p>
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-1.5 text-sm font-bold">
+                  <span className="truncate">{product.seller.full_name}</span>
+                  {product.seller.account_type === "business" && <BusinessListingBadge />}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {product.seller.account_type === "business" ? t("productPage.toBusiness") : formatHandle(product.seller)}
+                </p>
               </div>
+              <ChevronLeft className="h-5 w-5 shrink-0 text-muted-foreground ltr:rotate-180" aria-hidden />
             </Link>
           )}
 
           {/* The main action stays on screen while the details scroll, so it is never below the fold on a phone. */}
           <div className="sticky bottom-0 -mx-4 -mb-4 space-y-2 border-t border-border/50 bg-card/95 p-4 backdrop-blur">
           {isOwner ? (
-            <div className="flex gap-2">
-              <Button variant="outline" className="flex-1 gap-2" onClick={() => setEditing(true)}>
-                <Pencil className="w-4 h-4" />
-                {t("businessSettings.editProduct")}
-              </Button>
-              <Button
-                variant="destructive"
-                className="gap-2"
-                disabled={deleteProduct.isPending}
-                onClick={() => {
-                  if (window.confirm(t("businessSettings.confirmDelete"))) deleteProduct.mutate();
-                }}
-              >
-                <Trash2 className="w-4 h-4" />
-                {t("marketplaceDelete")}
-              </Button>
-            </div>
+            <Button variant="outline" className="w-full gap-2" onClick={() => setEditing(true)}>
+              <Pencil className="w-4 h-4" aria-hidden />
+              {t("businessSettings.editProduct")}
+            </Button>
           ) : (
             <>
             <Button
@@ -176,7 +241,6 @@ export default function ProductDetailModal({ product, onClose, onChanged }: Prod
               <Mail className="w-4 h-4" />
               {t("contactSeller")}
             </Button>
-            <Button type="button" variant="ghost" className="w-full" onClick={() => requireAccount("report") && setReporting(true)}>{t("reports.title")}</Button>
             </>
           )}
           </div>

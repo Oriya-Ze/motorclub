@@ -1,11 +1,15 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Bookmark, Car, Mail, Plus, User as UserIcon } from "lucide-react";
+import { Bookmark, Car, ChevronLeft, Flag, Mail, Package, Plus, User as UserIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useMessagesPanelOptional } from "@/components/MessagesPanel";
 import { toast } from "sonner";
 import AddVehicleForm from "@/components/AddVehicleForm";
+import MyProducts from "@/components/MyProducts";
+import OverflowMenu from "@/components/OverflowMenu";
+import ProductCard from "@/components/ProductCard";
+import ProductDetailModal from "@/components/ProductDetailModal";
 import ProfilePostGrid from "@/components/ProfilePostGrid";
 import StoredImage from "@/components/StoredImage";
 import VehiclePlaceholder from "@/components/VehiclePlaceholder";
@@ -21,11 +25,14 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRequireAccount } from "@/components/GuestPrompt";
-import { api, Post, Vehicle } from "@/lib/api";
+import { api, Post, Product, Vehicle } from "@/lib/api";
 import { getBusinessProfilePath } from "@/lib/businessProfile";
 import { cn, displayName, formatHandle } from "@/lib/utils";
 
-type Tab = "posts" | "saved" | "garage";
+type Tab = "posts" | "saved" | "garage" | "products";
+
+const TABS: Tab[] = ["posts", "saved", "garage", "products"];
+const isTab = (value: string | null): value is Tab => TABS.includes(value as Tab);
 
 export default function ProfilePage() {
   const { t } = useTranslation();
@@ -35,15 +42,14 @@ export default function ProfilePage() {
   const { user: authUser } = useAuth();
   const requireAccount = useRequireAccount();
   const initialTab = searchParams.get("tab");
-  const [tab, setTab] = useState<Tab>(
-    initialTab === "garage" || initialTab === "saved" ? initialTab : "posts"
-  );
+  const [tab, setTab] = useState<Tab>(isTab(initialTab) ? initialTab : "posts");
+  const [openProduct, setOpenProduct] = useState<Product | null>(null);
   const [followList, setFollowList] = useState<"followers" | "following" | null>(null);
   const [showAddVehicle, setShowAddVehicle] = useState(false);
 
   useEffect(() => {
     const urlTab = searchParams.get("tab");
-    if (urlTab === "garage" || urlTab === "saved") setTab(urlTab);
+    if (isTab(urlTab)) setTab(urlTab);
   }, [searchParams]);
 
   const profileUserId = userId ?? authUser?.id;
@@ -67,6 +73,12 @@ export default function ProfilePage() {
   const { data: savedPosts = [], isLoading: savedLoading } = useQuery({
     queryKey: ["saved-posts"],
     queryFn: () => api.getSavedPosts(),
+    enabled: isOwnProfile && tab === "saved",
+  });
+
+  const { data: savedProducts = [] } = useQuery({
+    queryKey: ["saved-products"],
+    queryFn: () => api.getSavedProducts(),
     enabled: isOwnProfile && tab === "saved",
   });
 
@@ -101,7 +113,7 @@ export default function ProfilePage() {
 
   if (profile.account_type === "business") {
     const requested = searchParams.get("tab");
-    const qs = requested === "garage" || requested === "saved" ? `?tab=${requested}` : "";
+    const qs = requested === "garage" || requested === "saved" || requested === "products" ? `?tab=${requested}` : "";
     return <Navigate to={`${getBusinessProfilePath(profile.business_type, profile.id)}${qs}`} replace />;
   }
 
@@ -111,13 +123,17 @@ export default function ProfilePage() {
     { id: "posts", label: t("profile.posts") },
     ...(isOwnProfile ? [{ id: "saved" as Tab, label: t("savedPosts") }] : []),
     { id: "garage", label: isOwnProfile ? t("garage.myGarage") : t("garage.tools") },
+    // "My products" lives here, with the member's other things, instead of above the shop.
+    ...(isOwnProfile ? [{ id: "products" as Tab, label: t("profilePage.products") }] : []),
   ];
 
-  const loading = tab === "posts" ? postsLoading : tab === "saved" ? savedLoading : garageLoading;
+  const loading = tab === "posts" ? postsLoading : tab === "saved" ? savedLoading : tab === "garage" ? garageLoading : false;
 
   return (
-    <div className="max-w-lg mx-auto space-y-4">
-      <Card className="rounded-[22px]">
+    <div className="mx-auto max-w-lg space-y-4 lg:grid lg:max-w-5xl lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
+      {/* Desktop: the profile card stays beside the content. */}
+      <aside className="lg:sticky lg:top-24">
+      <Card className="rounded-2xl">
         <CardContent className="p-4 sm:p-5 space-y-3">
           <div className="flex items-center gap-4">
             <Avatar user={profile} size="xl" preview className="ring-2 ring-primary ring-offset-2 ring-offset-background" />
@@ -125,20 +141,23 @@ export default function ProfilePage() {
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <h1 className="text-xl sm:text-2xl font-display leading-tight">{displayName(profile)}</h1>
                 {profile.is_verified && (
-                  <span className="inline-flex items-center gap-1 text-primary text-xs font-bold">
+                  <span className="inline-flex items-center gap-1 text-verified text-xs font-bold">
                     <VerifiedBadge className="w-4 h-4" />
                     {t("profile.verified")}
                   </span>
                 )}
               </div>
               <p className="text-sm text-muted-foreground">{formatHandle(profile)}</p>
-              <span className="mt-1 inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-primary/12 text-primary font-semibold">
+              <span className="mt-1 inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-md bg-foreground/[0.06] text-muted-foreground font-semibold">
                 <UserIcon className="w-3 h-3" />
                 {accountTypeLabel}
               </span>
             </div>
             {!isOwnProfile && profileUserId && (
-              <button type="button" className="self-start text-xs text-muted-foreground underline min-h-[44px] px-1" onClick={() => requireAccount("report") && setReporting(true)}>{t("reports.title")}</button>
+              <OverflowMenu
+                className="-me-2 self-start"
+                items={[{ label: t("reports.title"), icon: Flag, onSelect: () => requireAccount("report") && setReporting(true) }]}
+              />
             )}
           </div>
 
@@ -172,19 +191,47 @@ export default function ProfilePage() {
           </div>
         </CardContent>
       </Card>
+      </aside>
 
+      <div className="min-w-0 space-y-4">
       {tab !== "garage" && garage.length > 0 && (
         <section aria-labelledby="profile-garage-strip" className="space-y-2">
           <div className="flex items-center justify-between">
             <h2 id="profile-garage-strip" className="text-base font-black">{t("garage.stripTitle")}</h2>
-            <button type="button" onClick={() => setTab("garage")} className="min-h-9 px-1 text-[13px] font-bold text-primary hover:underline">
+            <button type="button" onClick={() => setTab("garage")} className="min-h-9 px-1 text-sm font-bold text-primary hover:underline">
               {t("garage.seeAll")}
             </button>
           </div>
+          {garage.length === 1 ? (
+            // One vehicle: a compact row across the width, not a half-empty strip or a tall empty frame.
+            <Link
+              to={`/vehicles/${garage[0].id}`}
+              className="glass-card flex items-center gap-3 overflow-hidden rounded-2xl p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {garage[0].image_urls?.[0] ? (
+                <StoredImage
+                  sourceKey={garage[0].image_urls[0]}
+                  preferredKey={pickStoredImageUrl(garage[0].image_urls[0], garage[0].image_media, "feed")}
+                  fit="cover"
+                  loading="lazy"
+                  className="aspect-video w-32 shrink-0 rounded-xl bg-black object-cover"
+                />
+              ) : (
+                <VehiclePlaceholder className="aspect-video h-auto w-32 shrink-0 rounded-xl" iconClassName="w-6 h-6" />
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-base font-extrabold">{garage[0].nickname?.trim() || `${garage[0].make} ${garage[0].model}`}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {[garage[0].nickname?.trim() ? `${garage[0].make} ${garage[0].model}` : "", garage[0].year].filter(Boolean).join(" · ")}
+                </span>
+              </span>
+              <ChevronLeft className="h-5 w-5 shrink-0 text-muted-foreground ltr:rotate-180" aria-hidden />
+            </Link>
+          ) : (
           <ul className="-mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1 scrollbar-hide">
             {garage.map((v: Vehicle) => (
               <li key={v.id} className="w-[46%] shrink-0 snap-start sm:w-[calc(50%-5px)]">
-                <Link to={`/vehicles/${v.id}`} className="glass-card block overflow-hidden rounded-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <Link to={`/vehicles/${v.id}`} className="glass-card block overflow-hidden rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   {v.image_urls?.[0] ? (
                     <StoredImage
                       sourceKey={v.image_urls[0]}
@@ -196,11 +243,12 @@ export default function ProfilePage() {
                   ) : (
                     <VehiclePlaceholder className="aspect-video h-auto w-full rounded-none" />
                   )}
-                  <p className="truncate px-2.5 py-2 text-[13px] font-extrabold">{v.nickname?.trim() || `${v.make} ${v.model}`}</p>
+                  <p className="truncate px-2.5 py-2 text-sm font-extrabold">{v.nickname?.trim() || `${v.make} ${v.model}`}</p>
                 </Link>
               </li>
             ))}
           </ul>
+          )}
         </section>
       )}
 
@@ -213,12 +261,14 @@ export default function ProfilePage() {
             aria-selected={tab === id}
             onClick={() => setTab(id)}
             className={cn(
-              "flex-1 min-h-10 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-1.5",
+              "flex-1 min-h-11 whitespace-nowrap rounded-xl px-1.5 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5",
               tab === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
             )}
           >
-            {id === "saved" && <Bookmark className="w-4 h-4" />}
-            {id === "garage" && <Car className="w-4 h-4" />}
+            {/* Icons only where the four labels have room beside them. */}
+            {id === "saved" && <Bookmark className="hidden w-4 h-4 sm:block" aria-hidden />}
+            {id === "garage" && <Car className="hidden w-4 h-4 sm:block" aria-hidden />}
+            {id === "products" && <Package className="hidden w-4 h-4 sm:block" aria-hidden />}
             {label}
           </button>
         ))}
@@ -253,25 +303,44 @@ export default function ProfilePage() {
             <button
               type="button"
               onClick={() => setShowAddVehicle(true)}
-              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-[18px] border border-dashed border-foreground/25 text-sm font-extrabold hover:border-primary/60 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-foreground/25 text-sm font-extrabold hover:border-primary/60 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Plus className="h-4 w-4" aria-hidden />
               {t("garage.addByPlate")}
             </button>
           )}
         </div>
+      ) : tab === "products" ? (
+        <MyProducts />
       ) : tab === "saved" ? (
-        savedPosts.length === 0 ? (
-          <div className="text-center py-12 text-muted-foreground">{t("profile.noPosts")}</div>
-        ) : (
-          <ProfilePostGrid posts={savedPosts} />
-        )
+        <div className="space-y-5">
+          {savedPosts.length === 0 && savedProducts.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground">{t("profilePage.nothingSaved")}</div>
+          ) : null}
+          {savedPosts.length > 0 && <ProfilePostGrid posts={savedPosts} />}
+          {savedProducts.length > 0 && (
+            <section aria-labelledby="saved-products-title" className="space-y-2">
+              <h2 id="saved-products-title" className="text-base font-black">{t("profilePage.savedProducts")}</h2>
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {savedProducts.map((product) => (
+                  <li key={product.id}>
+                    <button type="button" onClick={() => setOpenProduct(product)} className="h-full w-full rounded-2xl text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      <ProductCard product={product} className="h-full" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
       ) : posts.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">{t("profile.noPosts")}</div>
       ) : (
         <ProfilePostGrid posts={posts} />
       )}
+      </div>
 
+      {openProduct && <ProductDetailModal product={openProduct} onClose={() => setOpenProduct(null)} />}
       {reporting && profileUserId && <ReportDialog targetType="profile" targetId={profileUserId} onClose={() => setReporting(false)} />}
       {followList && (
         <FollowersSheet

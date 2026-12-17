@@ -13,7 +13,7 @@ export default function VehicleBadge({ label, vehicleId, className }: VehicleBad
   const badge = (
     <span
       className={cn(
-        "inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold tracking-wide",
+        "inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold tracking-wide",
         "bg-[#F5D033] text-[#141414] border border-[#c4a020]/80 shadow-sm",
         "hover:brightness-105 transition-all",
         className

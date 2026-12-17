@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AtSign, Bell, CalendarClock, Car, Check, Eye, Heart, MessageCircle, ShoppingBag, UserPlus, Users, X } from "lucide-react";
+import { AtSign, Bell, CalendarClock, Car, Check, CheckCheck, Eye, Heart, MessageCircle, ShoppingBag, UserPlus, Users, X } from "lucide-react";
+import Avatar from "@/components/Avatar";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -18,10 +19,17 @@ function toneFor(type: string): string {
   return "bg-foreground/[0.08] text-foreground";
 }
 
+/** Notifications about a person show that person's photo (with a small type icon); system ones show an icon tile. */
+const SOCIAL_TYPES = new Set([
+  "like", "comment", "comment_reply", "mention", "follow", "follow_request", "follow_accepted", "follow_rejected",
+  "vehicle_follow", "vehicle_post", "group_join_request", "message",
+]);
+
 const iconMap: Record<string, typeof Bell> = {
   like: Heart,
   comment: MessageCircle,
   comment_reply: MessageCircle,
+  message: MessageCircle,
   mention: AtSign,
   follow: UserPlus,
   follow_request: UserPlus,
@@ -128,8 +136,15 @@ export default function NotificationsPage() {
         kind === "recall" ? "recall" : kind === "insurance_mandatory" ? "insuranceMandatory" : kind === "insurance_comprehensive" ? "insuranceComprehensive" : "test";
       return t(`notifications.vehicleReminder.${key}`, { name, date });
     }
-    if (n.type === "mention" && n.actor_name) return t("notifications.mention", { name: n.actor_name });
-    if (n.type === "comment_reply" && n.actor_name) return t("notifications.commentReply", { name: n.actor_name });
+    // Titles are worded here, in the reader's language, from the actor's name; the stored title is only a fallback.
+    const actor = n.actor_name || (n.actor ? displayName(n.actor) : "");
+    if (n.type === "mention" && actor) return t("notifications.mention", { name: actor });
+    if (n.type === "comment_reply" && actor) return t("notifications.commentReply", { name: actor });
+    if (n.type === "comment" && actor) return t("notifications.comment", { name: actor });
+    if (n.type === "like" && actor) return t("notifications.like", { name: actor });
+    if (n.type === "group_join_request" && actor) return t("notifications.groupJoinRequest", { name: actor, group: name });
+    if (n.type === "group_join_accepted" && name) return t("notifications.groupJoinAccepted", { group: name });
+    if (n.type === "group_join_rejected" && name) return t("notifications.groupJoinRejected", { group: name });
     return n.title;
   };
 
@@ -138,7 +153,8 @@ export default function NotificationsPage() {
       <div className="flex items-start justify-between gap-3">
         <PageHeading className="mb-0">{t("notifications.title")}</PageHeading>
         {notifications.some((n) => !n.is_read) && (
-          <Button variant="ghost" size="sm" onClick={() => markAllRead.mutate()}>
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => markAllRead.mutate()} disabled={markAllRead.isPending}>
+            <CheckCheck className="h-4 w-4" aria-hidden />
             {t("notifications.markAllRead")}
           </Button>
         )}
@@ -198,9 +214,18 @@ export default function NotificationsPage() {
             const Icon = iconMap[n.type] || Bell;
             const inner = (
               <>
-                <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center shrink-0", toneFor(n.type))}>
-                  <Icon className="w-5 h-5" aria-hidden />
-                </div>
+                {n.actor && SOCIAL_TYPES.has(n.type) ? (
+                  <div className="relative shrink-0">
+                    <Avatar user={n.actor} size="md" />
+                    <span className={cn("absolute -bottom-1 -end-1 flex h-5 w-5 items-center justify-center rounded-full ring-2 ring-card", n.type === "like" ? "bg-primary text-primary-foreground" : "bg-card text-foreground")}>
+                      <Icon className="h-3 w-3" aria-hidden />
+                    </span>
+                  </div>
+                ) : (
+                  <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center shrink-0", toneFor(n.type))}>
+                    <Icon className="w-5 h-5" aria-hidden />
+                  </div>
+                )}
                 <div className="flex-1 min-w-0">
                   <p className={cn("text-sm leading-snug", n.is_read ? "font-medium" : "font-bold")}>{titleFor(n)}</p>
                   {n.type !== "follow" && n.type !== "follow_request" && n.type !== "follow_accepted" && n.type !== "follow_rejected" && n.type !== "vehicle_follow" && n.type !== "vehicle_spot" && n.type !== "vehicle_post" && n.type !== "vehicle_reminder" && n.body && (

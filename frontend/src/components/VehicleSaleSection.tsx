@@ -89,7 +89,7 @@ export default function VehicleSaleSection({ vehicle, isOwner }: { vehicle: Vehi
 
   if (editing) {
     return (
-      <form onSubmit={submit} className="space-y-3 rounded-2xl border border-primary/30 bg-primary/5 p-4" noValidate>
+      <form onSubmit={submit} className="glass-card space-y-3 rounded-2xl p-4" noValidate>
         <p className="flex items-center gap-2 text-sm font-semibold">
           <Tag className="h-4 w-4 text-primary" aria-hidden />
           {listing ? t("garage.sale.editPrice") : t("garage.sale.sell")}
@@ -138,17 +138,26 @@ export default function VehicleSaleSection({ vehicle, isOwner }: { vehicle: Vehi
   }
 
   if (!listing) {
+    // Not for sale: a quiet row that explains the option, instead of a lone button.
     return (
-      <Button size="sm" variant="outline" onClick={openForm} className="border-primary/40 text-primary">
-        <Tag className="w-4 h-4 me-1" />
-        {t("garage.sale.sell")}
-      </Button>
+      <div className="glass-card flex items-center gap-3 rounded-2xl px-3.5 py-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-foreground/[0.06]">
+          <Tag className="h-5 w-5" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold">{t("vehicleSale.title")}</p>
+          <p className="text-xs text-muted-foreground">{t("vehicleSale.hint")}</p>
+        </div>
+        <Button size="sm" variant="outline" onClick={openForm} className="shrink-0">
+          {t("garage.sale.sell")}
+        </Button>
+      </div>
     );
   }
 
   const live = listing.listing_status === "published";
   return (
-    <div className="space-y-3 rounded-2xl border border-primary/30 bg-primary/5 p-4">
+    <div className="glass-card space-y-3 rounded-2xl p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="flex items-center gap-2 text-sm font-semibold text-primary">
           <Tag className="h-4 w-4" aria-hidden />

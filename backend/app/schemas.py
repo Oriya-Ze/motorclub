@@ -648,6 +648,8 @@ class NotificationResponse(BaseModel):
     user_id: UUID
     actor_id: UUID | None
     actor_name: str | None = None
+    # Who did it, for the avatar beside a like, comment, mention or follow.
+    actor: UserPublic | None = None
     type: str
     title: str
     body: str | None

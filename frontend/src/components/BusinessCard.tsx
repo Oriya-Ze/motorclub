@@ -38,7 +38,7 @@ export default function BusinessCard({ service }: { service: BusinessPublic }) {
                 {service.is_open_now != null && (
                   <span
                     className={cn(
-                      "text-[10px] px-1.5 py-0.5 rounded-full",
+                      "text-xs px-1.5 py-0.5 rounded-full",
                       service.is_open_now ? "bg-emerald-500/15 text-emerald-600" : "bg-muted text-muted-foreground"
                     )}
                   >

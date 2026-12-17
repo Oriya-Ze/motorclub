@@ -163,7 +163,7 @@ export default function ComposerMediaFrame({
       )}
       {phase === "error" && (
         <p className={cn(
-          "px-2 text-center text-[11px] text-white",
+          "px-2 text-center text-xs text-white",
           shown ? "absolute bottom-1 inset-x-1 rounded bg-black/70" : "absolute inset-0 flex items-center justify-center",
         )} role="alert">
           {t("composer.mediaFailed")}

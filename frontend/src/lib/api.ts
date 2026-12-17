@@ -439,6 +439,8 @@ export interface Notification {
   user_id: string;
   actor_id?: string | null;
   actor_name?: string | null;
+  /** Who did it, for the avatar beside social notifications. */
+  actor?: User | null;
   type: string;
   title: string;
   body?: string | null;
@@ -1276,6 +1278,18 @@ class ApiClient {
 
   getMyProducts() {
     return this.request<Product[]>("/marketplace/mine");
+  }
+
+  getSavedProducts() {
+    return this.request<Product[]>("/marketplace/saved");
+  }
+
+  saveProduct(productId: string) {
+    return this.request<{ saved: boolean }>(`/marketplace/${productId}/save`, { method: "PUT" });
+  }
+
+  unsaveProduct(productId: string) {
+    return this.request<{ saved: boolean }>(`/marketplace/${productId}/save`, { method: "DELETE" });
   }
 
   listVehicleForSale(data: { vehicle_id: string; price: number; description?: string | null }) {

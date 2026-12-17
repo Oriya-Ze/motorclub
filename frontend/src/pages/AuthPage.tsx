@@ -278,14 +278,26 @@ export default function AuthPage() {
   })();
 
   return (
-    <div className="min-h-screen auth-screen flex items-center justify-center p-4">
+    // Desktop: the community's photo on one side and the form on the other, instead of a small card in an empty
+    // screen. Phones keep the centred card.
+    <div className="min-h-screen auth-screen lg:grid lg:grid-cols-2">
+      <aside className="relative hidden overflow-hidden lg:block" aria-hidden>
+        <img src="/landing/landing-911-hero.webp" alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/10" />
+        <div className="absolute inset-x-10 bottom-12 space-y-3 text-white">
+          <img src="/logo-192.png" alt="" className="h-12 w-12 rounded-2xl" />
+          <p className="max-w-md text-3xl font-black leading-tight">{t("landing.heroTitle")}</p>
+          <p className="max-w-md text-base text-white/80">{t("landing.heroBody")}</p>
+        </div>
+      </aside>
+      <div className="flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-md shadow-glow">
         <CardHeader className="text-center space-y-4 pb-2">
           <div className="mx-auto w-16 h-16 rounded-2xl overflow-hidden shadow-glow">
             <img src="/logo-192.png" alt={t("appName")} className="w-full h-full object-cover" />
           </div>
           <div>
-            <h1 className="text-4xl font-display tracking-wide text-primary">
+            <h1 className="text-3xl font-black text-primary">
               {mode === "confirm" ? t("confirmAccount") : t("welcome")}
             </h1>
             <p className="text-muted-foreground mt-2 text-sm">
@@ -583,6 +595,7 @@ export default function AuthPage() {
           </form>
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

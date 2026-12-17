@@ -14,7 +14,13 @@
     --secondary: 357 40% 95%;
     --secondary-foreground: 357 75% 40%;
     --muted: 270 14% 93%;
-    --muted-foreground: 265 7% 38%;
+    --muted-foreground: 265 8% 34%;
+    /* Red for text and icons. On the dark ground it is lighter than the button red so small text reads (5.8:1). */
+    --primary-text: 357 80% 42%;
+    --destructive-text: 0 74% 42%;
+    /* One colour for every "verified" mark (account, business, vehicle). Green, because red already means action. */
+    --verified: 152 65% 30%;
+    --success: 152 65% 32%;
     --accent: 357 82% 50%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 84.2% 60.2%;
@@ -43,6 +49,10 @@
     --secondary-foreground: 0 0% 98%;
     --muted: 270 7% 17%;
     --muted-foreground: 270 6% 74%;
+    --primary-text: 357 88% 64%;
+    --destructive-text: 0 84% 68%;
+    --verified: 152 55% 52%;
+    --success: 152 55% 45%;
     --accent: 357 82% 56%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 62.8% 50%;
@@ -159,7 +169,7 @@
 
   .feed-post-card {
     overflow: hidden;
-    border-radius: 1rem;
+    border-radius: 18px;
     border: 1px solid hsl(0 0% 100% / 0.68);
     background: linear-gradient(
       155deg,
@@ -297,39 +307,29 @@
     }
   }
 
+  /* On phones each post is its own glass card with a gap between, so posts do not run together (in light mode
+     especially). Inset by 8px so the card edge shows. */
   @media (max-width: 767px) {
     .feed-post--feed {
-      border-radius: 0;
-      border-left: none;
-      border-right: none;
-      border-top: none;
-      background: hsl(var(--card) / 0.28);
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
-      box-shadow: none;
-    }
-
-    .feed-post--feed:hover {
-      transform: none;
-      box-shadow: none;
-      border-color: hsl(var(--border) / 0.45);
+      margin: 0 0.5rem 0.75rem;
+      border-radius: 18px;
+      border: 1px solid hsl(260 20% 20% / 0.1);
+      background: hsl(var(--card) / 0.85);
+      box-shadow: 0 4px 18px hsl(var(--foreground) / 0.06);
     }
 
     .dark .feed-post--feed {
-      background: hsl(var(--card) / 0.22);
+      border-color: hsl(0 0% 100% / 0.1);
+      background: hsl(var(--card) / 0.6);
+      box-shadow: 0 6px 22px hsl(0 0% 0% / 0.3);
     }
   }
 
   @media (min-width: 768px) {
     .feed-post--feed {
-      border-radius: 1rem;
-      border: 1px solid hsl(0 0% 100% / 0.68);
-      background: linear-gradient(
-        155deg,
-        hsl(0 0% 100% / 0.5) 0%,
-        hsl(220 14% 96% / 0.42) 50%,
-        hsl(0 0% 100% / 0.4) 100%
-      );
+      border-radius: 18px;
+      border: 1px solid hsl(260 20% 20% / 0.09);
+      background: hsl(var(--card) / 0.88);
       backdrop-filter: blur(22px) saturate(150%);
       -webkit-backdrop-filter: blur(22px) saturate(150%);
       box-shadow:
@@ -369,7 +369,7 @@
 
   @media (min-width: 768px) {
     .feed-post--detail {
-      border-radius: 1rem;
+      border-radius: 18px;
       border: 1px solid hsl(var(--border) / 0.55);
       background: hsl(var(--card) / 0.35);
       overflow: hidden;
@@ -436,17 +436,16 @@
 
 /* Landing page graphics */
 @layer utilities {
-  .landing-road {
-    background-image: repeating-linear-gradient(90deg, hsl(var(--primary)) 0 22px, transparent 22px 36px);
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
-    mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
-  }
-
   /* A faded finish-line flag along the top of the closing panel. */
   .landing-checker {
     background: repeating-conic-gradient(hsl(var(--foreground) / 0.09) 0 25%, transparent 0 50%) 0 0 / 24px 24px;
     -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
     mask-image: linear-gradient(to bottom, #000, transparent);
+  }
+
+  .landing-numeral {
+    color: transparent;
+    -webkit-text-stroke: 1.5px hsl(var(--primary-text) / 0.55);
   }
 
   .landing-needle {

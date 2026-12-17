@@ -43,7 +43,7 @@ export default function ProfilePostGrid({ posts }: { posts: Post[] }) {
                   className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                 />
               ) : (
-                <p className="user-text line-clamp-5 p-2.5 text-[12px] leading-snug text-foreground/90">{post.content}</p>
+                <p className="user-text line-clamp-5 p-2.5 text-xs leading-snug text-foreground/90">{post.content}</p>
               )}
               {image?.video && (
                 <span className="absolute top-1.5 end-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/55 text-white" aria-hidden>
@@ -55,7 +55,7 @@ export default function ProfilePostGrid({ posts }: { posts: Post[] }) {
                   <EyeOff className="h-3.5 w-3.5" aria-hidden />
                 </span>
               )}
-              <span className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/70 to-transparent px-2 pb-1.5 pt-4 text-[11px] font-bold text-white" aria-hidden>
+              <span className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/70 to-transparent px-2 pb-1.5 pt-4 text-xs font-bold text-white" aria-hidden>
                 <span className="inline-flex items-center gap-0.5"><Heart className="h-3 w-3" />{post.likes_count}</span>
                 <span className="inline-flex items-center gap-0.5"><MessageCircle className="h-3 w-3" />{post.comments_count}</span>
               </span>

@@ -91,7 +91,7 @@ export default function ExplorePhotoGrid({
                 <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/70 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <Avatar user={post.author} size="xs" className="ring-1 ring-white/30" />
-                    <span className="text-[11px] font-medium text-white truncate">
+                    <span className="text-xs font-medium text-white truncate">
                       {displayName(post.author)}
                     </span>
                   </div>

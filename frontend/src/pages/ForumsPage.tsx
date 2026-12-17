@@ -31,13 +31,13 @@ export default function ForumsPage() {
             <li key={forum.id}>
               <Link
                 to={`/forums/${forum.id}`}
-                className="glass-card flex min-h-[72px] items-center gap-3 rounded-[18px] px-3.5 py-3 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="glass-card flex min-h-[72px] items-center gap-3 rounded-2xl px-3.5 py-3 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
                   <Icon className="h-5 w-5" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-extrabold">{forumName(forum, i18n.language)}</span>
+                  <span className="block truncate text-base font-extrabold">{forumName(forum, i18n.language)}</span>
                   <span className="block truncate text-xs text-muted-foreground">
                     {forum.topics_count} {t("topics")}
                     {description ? ` · ${description}` : ""}

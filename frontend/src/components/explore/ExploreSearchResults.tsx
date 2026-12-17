@@ -195,7 +195,7 @@ function PostTile({ post }: { post: ExploreSearchPost }) {
         <span className="rounded-full bg-black/60 p-2" aria-hidden>
           <Play className="h-4 w-4 fill-white text-white" />
         </span>
-        {post.content && <p className="line-clamp-2 text-center text-[11px] text-muted-foreground" dir="auto">{post.content}</p>}
+        {post.content && <p className="line-clamp-2 text-center text-xs text-muted-foreground" dir="auto">{post.content}</p>}
       </Link>
     );
   }

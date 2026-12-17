@@ -829,6 +829,7 @@ export default function CreatePostModal({ open, onClose, initialVehicleId, onPub
               value={content}
               onChange={(event) => setContent(event.target.value)}
               placeholder={t(placeholderKey)}
+              aria-label={t(placeholderKey)}
               rows={5}
               className="w-full resize-none rounded-2xl border border-border bg-muted/20 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
             />
@@ -950,12 +951,12 @@ export default function CreatePostModal({ open, onClose, initialVehicleId, onPub
                               className="h-14 w-14 rounded-lg"
                             />
                           )}
-                          <span className="absolute top-1 start-1 rounded-full bg-black/70 px-1.5 text-[10px] text-white">{index + 1}</span>
+                          <span className="absolute top-1 start-1 rounded-full bg-black/70 px-1.5 text-xs text-white">{index + 1}</span>
                         </div>
                         <div className="min-w-0 flex-1 space-y-1">
                           <p className="truncate text-sm">{item.name}</p>
                           {leadId === item.id && item.status === "ready" && (
-                            <p className="text-[11px] font-medium text-primary">{t("composer.firstInFeed")}</p>
+                            <p className="text-xs font-medium text-primary">{t("composer.firstInFeed")}</p>
                           )}
                           <p className="text-xs text-muted-foreground" role="status">{statusText}</p>
                           {item.error && <p className="text-xs text-destructive">{item.error}</p>}

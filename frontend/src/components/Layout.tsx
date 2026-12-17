@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import BottomNav from "@/components/BottomNav";
+import CreateMenu from "@/components/CreateMenu";
 import MobileHeaderActions from "@/components/MobileHeaderActions";
 import { MessagesPanelProvider, useMessagesPanel } from "@/components/MessagesPanel";
 import ThemeSync from "@/components/ThemeSync";
@@ -24,7 +25,7 @@ import { useBootSettled } from "@/lib/bootGate";
 
 // The composer and its cropper load with the first tap on "create", not with every page.
 const CreatePostModal = lazy(pageLoaders.createPost);
-import { cn, displayUsername } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import LogoLoader from "@/components/LogoLoader";
 
 /** The desktop side rail. On phones the bottom bar and the header carry the same places. */
@@ -83,7 +84,7 @@ function useRailTips() {
 function CountBadge({ count }: { count: number }) {
   if (count <= 0) return null;
   return (
-    <span className="absolute -top-0.5 -end-0.5 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-primary text-[10px] font-bold text-white flex items-center justify-center ring-2 ring-background">
+    <span className="absolute -top-0.5 -end-0.5 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-primary text-xs font-bold text-white flex items-center justify-center ring-2 ring-background">
       {count > 9 ? "9+" : count}
     </span>
   );
@@ -100,7 +101,7 @@ function SideRail({ onCreate, unread }: { onCreate: () => void; unread: number }
 
   return (
     <nav
-      className="hidden md:flex fixed inset-y-3 start-3 z-50 w-[72px] flex-col items-center gap-1.5 rounded-[24px] glass-card py-4 overflow-y-auto scrollbar-hide"
+      className="hidden md:flex fixed inset-y-3 start-3 z-50 w-[72px] flex-col items-center gap-1.5 rounded-3xl glass-card py-4 overflow-y-auto scrollbar-hide"
       aria-label={t("mainNav")}
       onScroll={tips.hide}
     >
@@ -132,6 +133,9 @@ function SideRail({ onCreate, unread }: { onCreate: () => void; unread: number }
         <CountBadge count={unread} />
       </NavLink>
       <span className="flex-1" />
+      <NavLink to="/settings" className={({ isActive }) => railItemClass(isActive)} {...tips.bind(t("settings"))}>
+        <Settings className="h-[22px] w-[22px]" aria-hidden />
+      </NavLink>
       <button
         type="button"
         onClick={onCreate}
@@ -170,6 +174,7 @@ function AuthenticatedLayout() {
   const location = useLocation();
   const queryClient = useQueryClient();
   const [showCreate, setShowCreate] = useState(false);
+  const [showCreateMenu, setShowCreateMenu] = useState(false);
   // Stays mounted after the first open, as it did before, so a closed composer keeps its state.
   const [createMounted, setCreateMounted] = useState(false);
   if (showCreate && !createMounted) setCreateMounted(true);
@@ -199,9 +204,9 @@ function AuthenticatedLayout() {
 
   return (
     <>
-      <SideRail onCreate={() => setShowCreate(true)} unread={unread?.count ?? 0} />
+      <SideRail onCreate={() => setShowCreateMenu(true)} unread={unread?.count ?? 0} />
       <header className="sticky top-0 z-50 px-3 pt-3 md:ps-[96px] md:pe-4">
-        <div className="max-w-7xl mx-auto h-14 glass-card rounded-[20px] flex items-center justify-between gap-2 ps-2 pe-1.5 min-w-0">
+        <div className="max-w-7xl mx-auto h-14 glass-card rounded-2xl flex items-center justify-between gap-2 ps-2 pe-1.5 min-w-0">
           <div className="flex min-w-0 items-center gap-2.5 md:hidden">
             <Link to="/" className="shrink-0">
               <img src="/logo-192.png" alt={t("appName")} className="w-10 h-10 rounded-xl object-cover" />
@@ -215,13 +220,11 @@ function AuthenticatedLayout() {
           <div className="hidden md:block flex-1 min-w-0 max-w-md">
             <UserSearch />
           </div>
-          <div className="flex items-center gap-1 shrink-0">
+          {/* On desktop the rail carries profile, settings and the counters; the header keeps only the search. */}
+          <div className="flex items-center gap-1 shrink-0 md:hidden">
             <MobileHeaderActions />
-            <Link to="/profile" className="hidden md:flex items-center gap-2 px-2 py-1 rounded-xl hover:bg-muted/50">
-              <span className="text-sm font-medium">{displayUsername(user!)}</span>
-            </Link>
             <Link to="/settings" aria-label={t("settings")} className="p-2.5 rounded-xl hover:bg-muted/50">
-              <Settings className="w-5 h-5" />
+              <Settings className="w-5 h-5" aria-hidden />
             </Link>
           </div>
         </div>
@@ -240,7 +243,8 @@ function AuthenticatedLayout() {
         </main>
       </div>
       <ThemeSync />
-      <BottomNav onCreate={() => setShowCreate(true)} />
+      <BottomNav onCreate={() => setShowCreateMenu(true)} />
+      <CreateMenu open={showCreateMenu} onClose={() => setShowCreateMenu(false)} onPost={() => setShowCreate(true)} />
       {createMounted ? (
         <Suspense fallback={null}>
           <CreatePostModal
@@ -309,7 +313,7 @@ function GuestLayout() {
   return (
     <>
       <header className="sticky top-0 z-50 px-3 pt-3">
-        <div className="max-w-7xl mx-auto px-3 glass-card rounded-[20px]">
+        <div className="max-w-7xl mx-auto px-3 glass-card rounded-2xl">
           <div className="h-14 flex items-center justify-between gap-3 min-w-0">
             <Link to="/" className="flex items-center gap-2 shrink-0">
               <img src="/logo-192.png" alt={t("appName")} className="w-9 h-9 rounded-xl object-cover" />

@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import Avatar from "@/components/Avatar";
 import { Button } from "@/components/ui/Button";
+import OverflowMenu from "@/components/OverflowMenu";
 import { Card, CardContent } from "@/components/ui/Card";
 import { ListPageSkeleton } from "@/components/Skeleton";
 import { Input } from "@/components/ui/Input";
@@ -90,7 +91,7 @@ export default function ForumTopicPage() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="max-w-3xl mx-auto space-y-6 pb-6">
       <div className="flex items-center gap-2 text-sm flex-wrap">
         <Link to="/community?tab=forums" className="text-muted-foreground hover:text-primary">{t("forums")}</Link>
         <ArrowRight className="w-4 h-4 text-muted-foreground rtl:rotate-180" />
@@ -110,26 +111,27 @@ export default function ForumTopicPage() {
           <div className="flex items-start gap-3 mb-4">
             <Avatar user={topic.author} size="md" />
             <div className="flex-1">
-              <h1 className="text-xl font-display tracking-wide">{topic.title}</h1>
+              <h1 className="text-xl font-black leading-tight">{topic.title}</h1>
               <p className="text-sm text-muted-foreground">
                 {topic.author.full_name} ·{" "}
                 {new Date(topic.created_at).toLocaleDateString(dateLocale(i18n.language))}
               </p>
             </div>
             {user?.id === topic.user_id && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="gap-1.5"
-                disabled={deleteTopic.isPending}
-                onClick={() => {
-                  if (window.confirm(t("confirmDeleteTopic"))) deleteTopic.mutate();
-                }}
-              >
-                <Trash2 className="h-4 w-4" aria-hidden />
-                {t("deleteTopic")}
-              </Button>
+              <OverflowMenu
+                className="-me-2 -mt-2"
+                items={[
+                  {
+                    label: t("deleteTopic"),
+                    icon: Trash2,
+                    destructive: true,
+                    disabled: deleteTopic.isPending,
+                    onSelect: () => {
+                      if (window.confirm(t("confirmDeleteTopic"))) deleteTopic.mutate();
+                    },
+                  },
+                ]}
+              />
             )}
           </div>
           <p className="user-text whitespace-pre-wrap">{topic.content}</p>
@@ -159,7 +161,7 @@ export default function ForumTopicPage() {
                   {user?.id === r.user_id && (
                     <button
                       type="button"
-                      className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       aria-label={t("deleteReply")}
                       disabled={deleteReply.isPending}
                       onClick={() => {
@@ -199,10 +201,11 @@ export default function ForumTopicPage() {
               value={reply}
               onChange={(e) => setReply(e.target.value)}
               placeholder={t("writeReply")}
-              className="h-10"
+              aria-label={t("writeReply")}
+              className="h-11"
             />
-            <Button type="submit" disabled={!reply.trim() || createReply.isPending}>
-              <Send className="w-4 h-4" />
+            <Button type="submit" size="icon" aria-label={t("send")} disabled={!reply.trim() || createReply.isPending}>
+              <Send className="w-4 h-4" aria-hidden />
             </Button>
           </form>
           )}

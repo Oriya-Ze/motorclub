@@ -252,7 +252,7 @@ export default function PostMediaCarousel({
                 stopClick(e);
                 setIdx(idx - 1);
               }}
-              className="absolute left-2 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-lg text-white"
+              className="absolute left-2 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-lg text-white"
               aria-label={t("prevMedia")}
             >
               ‹
@@ -265,7 +265,7 @@ export default function PostMediaCarousel({
                 stopClick(e);
                 setIdx(idx + 1);
               }}
-              className="absolute right-2 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-lg text-white"
+              className="absolute right-2 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-lg text-white"
               aria-label={t("nextMedia")}
             >
               ›

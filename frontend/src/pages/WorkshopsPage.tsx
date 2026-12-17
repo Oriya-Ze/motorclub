@@ -127,7 +127,7 @@ function WorkshopCard({ workshop }: { workshop: WorkshopBusiness }) {
                 {workshop.is_open_now != null && (
                   <span
                     className={cn(
-                      "text-[10px] px-1.5 py-0.5 rounded-full shrink-0",
+                      "text-xs px-1.5 py-0.5 rounded-full shrink-0",
                       workshop.is_open_now ? "bg-emerald-500/15 text-emerald-600" : "bg-muted text-muted-foreground"
                     )}
                   >

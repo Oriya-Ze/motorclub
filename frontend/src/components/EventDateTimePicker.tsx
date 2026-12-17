@@ -184,7 +184,7 @@ function TimeRangeWheels({
         <p className="text-xs font-medium text-muted-foreground mb-2">{t("eventForm.endTime")}</p>
         <TimeWheels hour={endHour} minute={endMinute} onHour={onEndHour} onMinute={onEndMinute} />
         {endsNextDay({ startHour, startMinute, endHour, endMinute }) && (
-          <p className="text-[11px] text-muted-foreground text-center mt-1.5">{t("eventForm.endsNextDay")}</p>
+          <p className="text-xs text-muted-foreground text-center mt-1.5">{t("eventForm.endsNextDay")}</p>
         )}
       </div>
     </div>
@@ -262,7 +262,7 @@ function MiniCalendar({
       </div>
       <div className="grid grid-cols-7 gap-1 text-center">
         {weekdayLabels.map((label) => (
-          <div key={label} className="text-[10px] font-medium text-muted-foreground py-1">
+          <div key={label} className="text-xs font-medium text-muted-foreground py-1">
             {label.replace(".", "")}
           </div>
         ))}

@@ -9,8 +9,15 @@ import { Product } from "@/lib/api";
 import { pickStoredImageUrl } from "@/lib/postMedia";
 import { cn } from "@/lib/utils";
 
+/** One price format everywhere: "5,990 ₪", with agorot only when there are any ("49.90 ₪"). */
 export function formatIls(price: number): string {
-  return new Intl.NumberFormat("he-IL", { style: "currency", currency: "ILS", maximumFractionDigits: 2 }).format(price);
+  const whole = Number.isInteger(price);
+  return new Intl.NumberFormat("he-IL", {
+    style: "currency",
+    currency: "ILS",
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: whole ? 0 : 2,
+  }).format(price);
 }
 
 /** The price as shown: "from …" when it is the lowest of several option prices. */
@@ -34,8 +41,10 @@ export default function ProductCard({
   // Product photos are square and always fill the frame. A car for sale shows its (wide) vehicle photos as before.
   const fit = product.vehicle_id ? "smart" : "cover";
   return (
-    <article className={cn("flex h-full flex-col overflow-hidden rounded-[18px] glass-card", className)}>
-      <div className={cn("relative aspect-square overflow-hidden", image ? "bg-black" : "bg-muted/40")}>
+    <article className={cn("flex h-full flex-col overflow-hidden rounded-2xl glass-card p-1.5", className)}>
+      {/* The photo sits inside the card with its own rounded corners, so white catalogue shots read as a framed
+          tile instead of a bright block on the dark page. */}
+      <div className={cn("relative aspect-square overflow-hidden rounded-xl", image ? "bg-white" : "bg-muted/40")}>
         {image ? (
           imageSrc ? (
             <FitImage fit={fit} src={imageSrc} alt="" className="absolute inset-0 h-full w-full" />
@@ -51,20 +60,20 @@ export default function ProductCard({
         ) : (
           <div className="flex h-full items-center justify-center text-xs text-muted-foreground">{t("productEditor.noPhoto")}</div>
         )}
-        {seller?.account_type === "business" && <BusinessListingBadge className="absolute top-2 start-2" />}
         {product.vehicle_verified && <VerifiedVehicleBadge overlay className="absolute top-2 end-2" />}
       </div>
-      <div className="flex flex-1 flex-col gap-2 p-3">
-        <h3 className="line-clamp-2 min-h-10 text-sm font-semibold">{product.name}</h3>
-        <p className="text-lg font-semibold text-primary">{productPriceLabel(product, formatIls(product.price), t)}</p>
-        <div className="flex flex-wrap gap-1 text-[11px] text-muted-foreground">
+      <div className="flex flex-1 flex-col gap-1.5 px-1.5 pb-1.5 pt-2.5">
+        <h3 className="line-clamp-2 min-h-10 text-sm font-medium">{product.name}</h3>
+        <p className="text-base font-black">{productPriceLabel(product, formatIls(product.price), t)}</p>
+        <div className="flex flex-wrap gap-1 text-xs text-muted-foreground">
           {product.condition && <span>{t(`productEditor.condition.${product.condition}`)}</span>}
           {product.pickup_area && <span>{product.pickup_area}</span>}
         </div>
         {seller && (
-          <div className="mt-auto flex items-center gap-2 pt-1">
+          <div className="mt-auto flex min-w-0 items-center gap-2 pt-1">
             <Avatar user={seller} size="xs" />
-            <span className="truncate text-xs">{seller.full_name}</span>
+            <span className="truncate text-xs text-muted-foreground">{seller.full_name}</span>
+            {seller.account_type === "business" && <BusinessListingBadge className="ms-auto shrink-0" />}
           </div>
         )}
       </div>

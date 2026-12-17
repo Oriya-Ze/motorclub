@@ -12,10 +12,10 @@ export default function VerifiedVehicleBadge({ overlay = false, className }: { o
     <span
       title={t("garage.verifiedHint")}
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium",
+        "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
         overlay
           ? "bg-black/65 text-emerald-300 backdrop-blur-sm"
-          : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+          : "bg-verified/15 text-verified",
         className,
       )}
     >

@@ -123,7 +123,7 @@ export default function MessagesPage() {
                         )}
                       >
                         <p className="user-text whitespace-pre-wrap">{msg.content}</p>
-                        <p className={cn("text-[10px] mt-1", isMine ? "text-primary-foreground/70" : "text-muted-foreground")}>
+                        <p className={cn("text-xs mt-1", isMine ? "text-primary-foreground/70" : "text-muted-foreground")}>
                           {formatTime(msg.created_at, i18n.language)}
                         </p>
                       </div>

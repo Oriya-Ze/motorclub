@@ -44,14 +44,14 @@ export default function VehicleCard({ vehicle: v, featured = false, showPrimary 
           )}
           <div className="absolute top-2 start-2 flex flex-wrap gap-1.5">
             {showPrimary && v.is_primary && (
-              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-primary text-primary-foreground font-medium">
+              <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-primary text-primary-foreground font-medium">
                 <Star className="w-3 h-3 fill-current" />
                 {t("garage.primaryBadge")}
               </span>
             )}
             {v.registry_verified && <VerifiedVehicleBadge overlay />}
             {(v.image_urls?.length ?? 0) > 1 && (
-              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-black/55 text-white">
+              <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-black/55 text-white">
                 <Camera className="w-3 h-3" />
                 {v.image_urls!.length}
               </span>

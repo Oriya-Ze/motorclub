@@ -58,17 +58,18 @@ export default function ForumTopicsPage() {
 
   return (
     <div className="space-y-4 pb-20 md:pb-6">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <Link to="/forums" className="text-muted-foreground hover:text-primary transition-colors shrink-0">
+      {/* On phones the button gets its own row, so the forum's name is never cut off. */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 space-y-0.5">
+          <Link to="/forums" className="inline-flex min-h-8 items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors">
+            <ArrowRight className="w-4 h-4 ltr:rotate-180" aria-hidden />
             {t("forums")}
           </Link>
-          <ArrowRight className="w-4 h-4 text-muted-foreground shrink-0" />
-          <h1 className="text-2xl font-display tracking-wide truncate">
+          <h1 className="text-2xl font-black leading-tight">
             {forum ? forumName(forum, i18n.language) : t("topics")}
           </h1>
         </div>
-        <Button size="sm" className="gap-1.5 shrink-0" onClick={() => requireAccount("topic") && setShowCreate(true)}>
+        <Button size="sm" className="h-11 w-full gap-1.5 shrink-0 sm:h-9 sm:w-auto" onClick={() => requireAccount("topic") && setShowCreate(true)}>
           <Plus className="w-4 h-4" />
           {t("createTopic")}
         </Button>
