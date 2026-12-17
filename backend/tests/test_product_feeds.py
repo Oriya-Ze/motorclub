@@ -655,6 +655,7 @@ async def test_admin_connects_runs_and_disconnects(env):
 
 
 def test_scheduled_event_reaches_the_internal_route():
+    pytest.importorskip("mangum")  # installed only in the Lambda image
     from app import handler
 
     event = handler._internal_event("feed_sync", handler.INTERNAL_TASKS["feed_sync"])
