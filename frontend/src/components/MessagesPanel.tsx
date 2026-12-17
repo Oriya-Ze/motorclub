@@ -7,7 +7,16 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import Avatar from "@/components/Avatar";
 import EmojiPicker, { insertEmoji } from "@/components/EmojiPicker";
-import { MessageText, SharedPostPreview, firstPostUrl, messageWithoutShareChrome } from "@/components/MessageBody";
+import {
+  MessageText,
+  ProductAttachment,
+  SharedPostPreview,
+  SharedProductPreview,
+  firstPostUrl,
+  firstProductUrl,
+  messageWithoutShareChrome,
+  productUrl,
+} from "@/components/MessageBody";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useAuth } from "@/contexts/AuthContext";
@@ -48,6 +57,8 @@ function formatTime(iso: string, locale: string) {
 interface OpenMessagesOptions {
   /** Text placed in the message box for the member to edit and send. Never sent by itself. */
   draft?: string;
+  /** A product the message is about. It is shown as a card and sent as a link to it. */
+  productId?: string;
 }
 
 interface MessagesPanelContextValue {
@@ -59,7 +70,7 @@ interface MessagesPanelContextValue {
   closeMessages: () => void;
 }
 
-type Draft = { conversationId: string; text: string };
+type Draft = { conversationId: string; text: string; productId?: string };
 
 const MessagesPanelContext = createContext<MessagesPanelContextValue | null>(null);
 
@@ -91,7 +102,11 @@ export function MessagesPanelProvider({ children }: { children: ReactNode }) {
           list?.some((c) => c.id === conversation.id) ? list : [conversation, ...(list ?? [])],
         );
       }
-      setDraft(id && options?.draft ? { conversationId: id, text: options.draft } : undefined);
+      setDraft(
+        id && (options?.draft || options?.productId)
+          ? { conversationId: id, text: options.draft ?? "", productId: options.productId }
+          : undefined,
+      );
       setConversationId(id);
       setOpen(true);
     },
@@ -184,6 +199,7 @@ function MessagesPanel({
   const closeRef = useRef<HTMLButtonElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const [message, setMessage] = useState("");
+  const [attachedProduct, setAttachedProduct] = useState<string | undefined>();
   const messageInputRef = useRef<HTMLInputElement>(null);
   const [recipientQuery, setRecipientQuery] = useState("");
 
@@ -212,10 +228,12 @@ function MessagesPanel({
   useEffect(() => {
     if (draft && draft.conversationId === conversationId) {
       setMessage(draft.text);
+      setAttachedProduct(draft.productId);
       onDraftUsed();
       requestAnimationFrame(() => messageInputRef.current?.focus());
     } else {
       setMessage("");
+      setAttachedProduct(undefined);
     }
     // Only when the open conversation changes: the draft is used once.
   }, [conversationId]);
@@ -233,6 +251,7 @@ function MessagesPanel({
       queryClient.invalidateQueries({ queryKey: ["messages", conversationId] });
       queryClient.invalidateQueries({ queryKey: ["conversations"] });
       setMessage("");
+      setAttachedProduct(undefined);
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -310,7 +329,8 @@ function MessagesPanel({
                   const showDay = index === 0 || dayKey(msg.created_at) !== dayKey(messages[index - 1].created_at);
                   const raw = msg.content ?? "";
                   const previewHref = firstPostUrl(raw);
-                  const text = previewHref ? messageWithoutShareChrome(raw) : raw;
+                  const productHref = firstProductUrl(raw);
+                  const text = previewHref || productHref ? messageWithoutShareChrome(raw) : raw;
                   return (
                     <div key={msg.id} className="min-w-0">
                       {showDay && (
@@ -329,6 +349,11 @@ function MessagesPanel({
                             </div>
                           ) : null}
                           {previewHref ? <SharedPostPreview href={previewHref} onOpen={onClose} /> : null}
+                          {productHref ? (
+                            <div className={cn("flex", isMine ? "justify-end" : "justify-start")}>
+                              <SharedProductPreview href={productHref} onOpen={onClose} />
+                            </div>
+                          ) : null}
                           <p className={cn("text-[10px] mt-1 px-1", isMine ? "text-end text-muted-foreground" : "text-muted-foreground")}>
                             {formatTime(msg.created_at, i18n.language)}
                           </p>
@@ -340,12 +365,20 @@ function MessagesPanel({
               )}
             </div>
 
+            {attachedProduct ? (
+              <div className="px-4 pt-3 border-t border-border/50 shrink-0">
+                <ProductAttachment productId={attachedProduct} onRemove={() => setAttachedProduct(undefined)} />
+              </div>
+            ) : null}
             <form
-              className="p-4 border-t border-border/50 flex gap-2 shrink-0"
+              className={cn("p-4 flex gap-2 shrink-0", !attachedProduct && "border-t border-border/50")}
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!message.trim() || sendMessage.isPending) return;
-                sendMessage.mutate(message.trim());
+                const text = message.trim();
+                if ((!text && !attachedProduct) || sendMessage.isPending) return;
+                // The product goes as a link on its own line; it is shown to both sides as a card.
+                const link = attachedProduct ? productUrl(attachedProduct) : "";
+                sendMessage.mutate([text, link].filter(Boolean).join("\n"));
               }}
             >
               <Input
@@ -356,7 +389,7 @@ function MessagesPanel({
                 className="h-10"
               />
               <EmojiPicker onPick={(emoji) => insertEmoji(messageInputRef.current, message, emoji, setMessage)} />
-              <Button type="submit" size="icon" disabled={!message.trim() || sendMessage.isPending} aria-label={t("sendMessage")}>
+              <Button type="submit" size="icon" disabled={(!message.trim() && !attachedProduct) || sendMessage.isPending} aria-label={t("sendMessage")}>
                 <Send className="w-4 h-4" />
               </Button>
             </form>

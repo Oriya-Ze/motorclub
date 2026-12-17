@@ -203,6 +203,8 @@ const ar = {
   "messageSearchConversations": "المحادثات",
   "messageSearchUsers": "أشخاص",
   "messagePostUnavailable": "هذا المنشور غير متاح",
+  "messageProductUnavailable": "هذا المنتج غير متاح",
+  "messageRemoveProduct": "إزالة المنتج من الرسالة",
   "selectConversation": "اختر محادثة من القائمة",
   "searchUsersHint": "ابحث عن مستخدمين لبدء محادثة",
   "typeMessage": "اكتب رسالة...",

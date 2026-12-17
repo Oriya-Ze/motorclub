@@ -71,9 +71,8 @@ export default function ProductDetailModal({ product, onClose, onChanged }: Prod
     mutationFn: () => api.startConversation(product.business_id),
     onSuccess: (conv) => {
       onClose();
-      // A message ready to edit, with a link back to the product. It is sent only when the member sends it.
-      const link = `${window.location.origin}/marketplace?product=${product.id}`;
-      messagesPanel?.openMessages(conv, { draft: `${t("productInquiry", { name: product.name })} ${link}` });
+      // A message ready to edit, with the product attached as a card. It is sent only when the member sends it.
+      messagesPanel?.openMessages(conv, { draft: t("productInquiry", { name: product.name }), productId: product.id });
     },
     onError: (err: Error) => toast.error(err.message),
   });
