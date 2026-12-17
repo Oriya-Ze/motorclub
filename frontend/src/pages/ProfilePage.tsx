@@ -6,7 +6,10 @@ import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useMessagesPanelOptional } from "@/components/MessagesPanel";
 import { toast } from "sonner";
 import AddVehicleForm from "@/components/AddVehicleForm";
-import PostCard from "@/components/PostCard";
+import ProfilePostGrid from "@/components/ProfilePostGrid";
+import StoredImage from "@/components/StoredImage";
+import VehiclePlaceholder from "@/components/VehiclePlaceholder";
+import { pickStoredImageUrl } from "@/lib/postMedia";
 import Avatar from "@/components/Avatar";
 import FollowButton from "@/components/FollowButton";
 import FollowersSheet from "@/components/FollowersSheet";
@@ -70,7 +73,7 @@ export default function ProfilePage() {
   const { data: garage = [], isLoading: garageLoading } = useQuery({
     queryKey: ["garage", profileUserId],
     queryFn: () => (isOwnProfile ? api.getMyGarage() : api.getUserGarage(profileUserId!)),
-    enabled: Boolean(profileUserId) && tab === "garage",
+    enabled: Boolean(profileUserId),
   });
 
   const { data: followersData } = useQuery({
@@ -113,7 +116,7 @@ export default function ProfilePage() {
   const loading = tab === "posts" ? postsLoading : tab === "saved" ? savedLoading : garageLoading;
 
   return (
-    <div className="max-w-lg mx-auto space-y-6">
+    <div className="max-w-lg mx-auto space-y-4">
       <Card className="rounded-[22px]">
         <CardContent className="p-4 sm:p-5 space-y-3">
           <div className="flex items-center gap-4">
@@ -170,6 +173,37 @@ export default function ProfilePage() {
         </CardContent>
       </Card>
 
+      {tab !== "garage" && garage.length > 0 && (
+        <section aria-labelledby="profile-garage-strip" className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h2 id="profile-garage-strip" className="text-base font-black">{t("garage.stripTitle")}</h2>
+            <button type="button" onClick={() => setTab("garage")} className="min-h-9 px-1 text-[13px] font-bold text-primary hover:underline">
+              {t("garage.seeAll")}
+            </button>
+          </div>
+          <ul className="-mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1 scrollbar-hide">
+            {garage.map((v: Vehicle) => (
+              <li key={v.id} className="w-[46%] shrink-0 snap-start sm:w-[calc(50%-5px)]">
+                <Link to={`/vehicles/${v.id}`} className="glass-card block overflow-hidden rounded-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  {v.image_urls?.[0] ? (
+                    <StoredImage
+                      sourceKey={v.image_urls[0]}
+                      preferredKey={pickStoredImageUrl(v.image_urls[0], v.image_media, "feed")}
+                      fit="cover"
+                      loading="lazy"
+                      className="aspect-video w-full bg-black object-cover"
+                    />
+                  ) : (
+                    <VehiclePlaceholder className="aspect-video h-auto w-full rounded-none" />
+                  )}
+                  <p className="truncate px-2.5 py-2 text-[13px] font-extrabold">{v.nickname?.trim() || `${v.make} ${v.model}`}</p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <div className="flex gap-1 p-1 glass-card rounded-2xl" role="tablist">
         {tabs.map(({ id, label }) => (
           <button
@@ -197,14 +231,6 @@ export default function ProfilePage() {
         </>
       ) : tab === "garage" ? (
         <div className="space-y-4">
-          {isOwnProfile && (
-            <div className="flex justify-end">
-              <Button size="sm" onClick={() => setShowAddVehicle((open) => !open)}>
-                <Plus className="w-4 h-4 me-1" />
-                {t("garage.add")}
-              </Button>
-            </div>
-          )}
           {isOwnProfile && showAddVehicle && (
             <AddVehicleForm
               existingCount={garage.length}
@@ -223,17 +249,27 @@ export default function ProfilePage() {
               ))}
             </div>
           ) : null}
+          {isOwnProfile && !showAddVehicle && (
+            <button
+              type="button"
+              onClick={() => setShowAddVehicle(true)}
+              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-[18px] border border-dashed border-foreground/25 text-sm font-extrabold hover:border-primary/60 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plus className="h-4 w-4" aria-hidden />
+              {t("garage.addByPlate")}
+            </button>
+          )}
         </div>
       ) : tab === "saved" ? (
         savedPosts.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground">{t("profile.noPosts")}</div>
         ) : (
-          savedPosts.map((post: Post) => <PostCard key={post.id} post={post} />)
+          <ProfilePostGrid posts={savedPosts} />
         )
       ) : posts.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">{t("profile.noPosts")}</div>
       ) : (
-        posts.map((post: Post) => <PostCard key={post.id} post={post} />)
+        <ProfilePostGrid posts={posts} />
       )}
 
       {reporting && profileUserId && <ReportDialog targetType="profile" targetId={profileUserId} onClose={() => setReporting(false)} />}

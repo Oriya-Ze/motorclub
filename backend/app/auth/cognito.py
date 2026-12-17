@@ -782,6 +782,21 @@ class CognitoAuthProvider(AuthProvider):
             raise HTTPException(status_code=401, detail="Invalid refresh token")
         return self._refresh_via_initiate_auth(refresh_token, username)
 
+    async def verify_password(self, user_id: uuid.UUID, password: str) -> None:
+        """Signs in once with the password to check it, then revokes that sign-in's refresh token at once."""
+        user = await self.db.get(User, user_id)
+        if not user or not user.email:
+            raise HTTPException(status_code=400, detail="Current password is incorrect")
+        try:
+            result = self._initiate_password_auth(user.email, password)
+        except HTTPException as exc:
+            if exc.status_code in (401, 403):
+                raise HTTPException(status_code=400, detail="Current password is incorrect") from None
+            raise
+        refresh_token = result.get("RefreshToken")
+        if refresh_token:
+            await self.revoke_refresh_token(refresh_token)
+
     async def revoke_refresh_token(self, refresh_token: str) -> None:
         client = self._cognito_client()
         try:

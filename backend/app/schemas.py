@@ -145,6 +145,10 @@ class ResetPasswordRequest(BaseModel):
     new_password: str = Field(min_length=8)
 
 
+class VerifyPasswordRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=256)
+
+
 class ChangePasswordRequest(BaseModel):
     current_password: str
     new_password: str = Field(min_length=8)

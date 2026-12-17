@@ -59,7 +59,7 @@ export default function BottomNav({ onCreate }: { onCreate: () => void }) {
           type="button"
           onClick={onCreate}
           aria-label={t("create")}
-          className="flex h-12 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-glow active:scale-95 transition-transform"
+          className="create-button flex h-12 w-14 shrink-0 items-center justify-center rounded-2xl active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Plus className="h-6 w-6" strokeWidth={2.5} aria-hidden />
         </button>

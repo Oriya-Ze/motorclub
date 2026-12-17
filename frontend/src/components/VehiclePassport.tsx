@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   CalendarClock,
+  Check,
   CheckCircle2,
   ExternalLink,
   FileText,
@@ -60,8 +61,7 @@ function formatPlate(plate: string) {
  */
 export default function VehiclePassport({ vehicleId, focus }: { vehicleId: string; focus?: string | null }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<"overview" | "documents">("overview");
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLElement>(null);
   const { data: passport, isLoading, isError } = useQuery({
     queryKey: ["vehicle-passport", vehicleId],
     queryFn: () => api.getVehiclePassport(vehicleId),
@@ -73,46 +73,26 @@ export default function VehiclePassport({ vehicleId, focus }: { vehicleId: strin
   }, [focus, passport]);
 
   return (
-    <Card ref={ref} className="scroll-mt-20 rounded-[22px]" aria-labelledby={`passport-${vehicleId}`}>
-      <CardContent className="space-y-4 pt-5 pb-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 id={`passport-${vehicleId}`} className="text-lg font-display">{t("passport.title")}</h2>
-            <p className="flex items-center gap-1 text-xs text-muted-foreground">
-              <Lock className="h-3 w-3" aria-hidden />
-              {t("passport.onlyYou")}
-            </p>
-          </div>
-          <div role="tablist" aria-label={t("passport.title")} className="flex gap-1 rounded-xl bg-muted/50 p-1">
-            {(["overview", "documents"] as const).map((key) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={tab === key}
-                onClick={() => setTab(key)}
-                className={cn(
-                  "min-h-8 rounded-lg px-3 text-sm",
-                  tab === key ? "bg-primary text-primary-foreground font-medium" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {t(key === "overview" ? "passport.tabs.overview" : "passport.tabs.documents")}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {tab === "documents" ? (
-          <VehicleDocuments vehicleId={vehicleId} />
-        ) : isLoading ? (
-          <p className="text-sm text-muted-foreground">{t("loading")}</p>
-        ) : isError || !passport ? (
-          <p className="text-sm text-destructive">{t("passport.loadFailed")}</p>
-        ) : (
-          <Overview vehicleId={vehicleId} passport={passport} />
-        )}
-      </CardContent>
-    </Card>
+    <section
+      ref={ref}
+      className="glass-card scroll-mt-20 rounded-[22px] px-4 py-3.5"
+      aria-labelledby={`passport-${vehicleId}`}
+    >
+      <div className="flex items-center gap-2">
+        <h2 id={`passport-${vehicleId}`} className="text-lg font-black">{t("passport.title")}</h2>
+        <span className="ms-auto inline-flex items-center gap-1 text-xs text-muted-foreground" title={t("passport.onlyYou")}>
+          <Lock className="h-3 w-3" aria-hidden />
+          {t("passport.onlyYouShort")}
+        </span>
+      </div>
+      {isLoading ? (
+        <p className="mt-3 text-sm text-muted-foreground">{t("loading")}</p>
+      ) : isError || !passport ? (
+        <p className="mt-3 text-sm text-destructive">{t("passport.loadFailed")}</p>
+      ) : (
+        <Overview vehicleId={vehicleId} passport={passport} />
+      )}
+    </section>
   );
 }
 
@@ -121,6 +101,7 @@ function Overview({ vehicleId, passport }: { vehicleId: string; passport: Passpo
   const formatDate = useDateFormat();
   const queryClient = useQueryClient();
   const [editingDates, setEditingDates] = useState(false);
+  const [showDocuments, setShowDocuments] = useState(false);
   const setPassport = (next: Passport) => queryClient.setQueryData(["vehicle-passport", vehicleId], next);
 
   const removePlate = useMutation({
@@ -134,73 +115,88 @@ function Overview({ vehicleId, passport }: { vehicleId: string; passport: Passpo
 
   const openRecalls = passport.recalls.filter((recall) => !recall.resolved_at);
   const fixedRecalls = passport.recalls.filter((recall) => recall.resolved_at);
+  const urgent = passport.due.filter((item) => item.state === "now" || item.state === "soon");
+  const calm = passport.due.filter((item) => item.state !== "now" && item.state !== "soon");
+  const recallList =
+    openRecalls.length > 0 ? (
+      <ul className="mt-2 space-y-1.5">
+        {openRecalls.map((recall) => (
+          <li key={recall.recall_id} className="text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">{recall.category ?? recall.recall_type}</span>
+            {recall.description && <> · <span className="user-text">{recall.description}</span></>}
+          </li>
+        ))}
+      </ul>
+    ) : null;
 
   return (
-    <div className="space-y-4">
+    <div className="mt-2.5 space-y-2.5">
+      {passport.due.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("passport.nothingYet")}</p>
+      ) : (
+        <ul className="space-y-2" aria-label={t("passport.whatsNext")}>
+          {urgent.map((item) => (
+            <UrgentRow key={item.kind} item={item} onUpdate={item.kind === "recall" ? undefined : () => setEditingDates(true)}>
+              {item.kind === "recall" && recallList}
+            </UrgentRow>
+          ))}
+          {calm.map((item) => (
+            <CalmRow key={item.kind} item={item} />
+          ))}
+        </ul>
+      )}
+      {fixedRecalls.length > 0 && (
+        <ul className="space-y-1">
+          {fixedRecalls.map((recall) => (
+            <li key={recall.recall_id} className="flex items-start gap-1.5 text-xs text-muted-foreground">
+              <CheckCircle2 className="mt-px h-3.5 w-3.5 shrink-0 text-emerald-500" aria-hidden />
+              {t("passport.recallFixed", { name: recall.category ?? recall.recall_type ?? "", date: formatDate(recall.resolved_at) })}
+            </li>
+          ))}
+        </ul>
+      )}
+
       {!passport.has_plate && <PlateCard vehicleId={vehicleId} onSaved={setPassport} />}
 
-      <section aria-labelledby={`due-${vehicleId}`} className="space-y-2">
-        <h3 id={`due-${vehicleId}`} className="text-sm font-semibold">{t("passport.whatsNext")}</h3>
-        {passport.due.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("passport.nothingYet")}</p>
-        ) : (
-          <ul className="space-y-2">
-            {passport.due.map((item) => (
-              <DueRow key={item.kind} item={item}>
-                {item.kind === "recall" && (
-                  <ul className="mt-2 space-y-1.5">
-                    {openRecalls.map((recall) => (
-                      <li key={recall.recall_id} className="text-xs text-muted-foreground">
-                        <span className="font-medium text-foreground">{recall.category ?? recall.recall_type}</span>
-                        {recall.description && <> · <span className="user-text">{recall.description}</span></>}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </DueRow>
-            ))}
-          </ul>
-        )}
-        {fixedRecalls.length > 0 && (
-          <ul className="space-y-1">
-            {fixedRecalls.map((recall) => (
-              <li key={recall.recall_id} className="flex items-start gap-1.5 text-xs text-muted-foreground">
-                <CheckCircle2 className="mt-px h-3.5 w-3.5 shrink-0 text-emerald-500" aria-hidden />
-                {t("passport.recallFixed", { name: recall.category ?? recall.recall_type ?? "", date: formatDate(recall.resolved_at) })}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {editingDates ? (
+      {editingDates && (
         <DatesForm vehicleId={vehicleId} passport={passport} onDone={(next) => { if (next) setPassport(next); setEditingDates(false); }} />
-      ) : (
-        <Button size="sm" variant="outline" onClick={() => setEditingDates(true)}>
-          <Pencil className="me-1.5 h-4 w-4" aria-hidden />
-          {t("passport.editDates")}
-        </Button>
       )}
 
-      {passport.has_plate && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-          <span>
-            {t("passport.plateLabel")}{" "}
-            <bdi className="font-medium text-foreground" dir="ltr">{passport.plate ? formatPlate(passport.plate) : "•••"}</bdi>
-            {passport.registry_checked_at && <> · {t("passport.checkedOn", { date: formatDate(passport.registry_checked_at) })}</>}
-          </span>
-          <button
-            type="button"
-            className="min-h-8 rounded-md px-2 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            disabled={removePlate.isPending}
-            onClick={() => window.confirm(t("passport.removePlateConfirm")) && removePlate.mutate()}
-          >
-            {t("passport.removePlate")}
+      <div className="flex flex-wrap items-center gap-2 border-t border-foreground/[0.08] pt-2.5">
+        {!editingDates && (
+          <button type="button" className={chipClass(false)} onClick={() => setEditingDates(true)}>
+            <Pencil className="h-3.5 w-3.5" aria-hidden />
+            {t("passport.editDates")}
           </button>
-        </div>
-      )}
+        )}
+        <button
+          type="button"
+          className={chipClass(showDocuments)}
+          aria-expanded={showDocuments}
+          onClick={() => setShowDocuments((open) => !open)}
+        >
+          <FileText className="h-3.5 w-3.5" aria-hidden />
+          {t("passport.tabs.documents")}
+        </button>
+        {passport.has_plate && (
+          <span className="ms-auto inline-flex items-center gap-1 text-xs text-muted-foreground">
+            <bdi className="font-semibold text-foreground" dir="ltr">{passport.plate ? formatPlate(passport.plate) : "•••"}</bdi>
+            <button
+              type="button"
+              className="min-h-8 rounded-md px-1.5 underline-offset-2 hover:text-destructive hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              disabled={removePlate.isPending}
+              onClick={() => window.confirm(t("passport.removePlateConfirm")) && removePlate.mutate()}
+            >
+              {t("passport.removePlate")}
+            </button>
+          </span>
+        )}
+      </div>
 
-      <p className="text-xs text-muted-foreground">
+      {showDocuments && <VehicleDocuments vehicleId={vehicleId} />}
+
+      <p className="text-[11px] text-muted-foreground">
+        {passport.has_plate && passport.registry_checked_at && <>{t("passport.checkedOn", { date: formatDate(passport.registry_checked_at) })} · </>}
         {passport.reminder_emails ? t("passport.remindersOn") : t("passport.remindersAppOnly")}{" "}
         <Link to="/settings?tab=preferences" className="underline hover:text-foreground">{t("passport.reminderSettings")}</Link>
       </p>
@@ -208,7 +204,15 @@ function Overview({ vehicleId, passport }: { vehicleId: string; passport: Passpo
   );
 }
 
-function DueRow({ item, children }: { item: DueItem; children?: ReactNode }) {
+const chipClass = (active: boolean) =>
+  cn(
+    "inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    active
+      ? "border-primary/50 bg-primary/15 text-foreground"
+      : "border-foreground/[0.12] bg-foreground/[0.05] text-foreground hover:bg-foreground/[0.09]",
+  );
+
+function useDueText(item: DueItem) {
   const { t } = useTranslation();
   const formatDate = useDateFormat();
   const titles: Record<PassportDueKind, string> = {
@@ -225,41 +229,23 @@ function DueRow({ item, children }: { item: DueItem; children?: ReactNode }) {
         ? t("passport.status.expired")
         : days === 0
           ? t("passport.status.today")
-          : item.state === "soon"
-            ? t("passport.status.inDays", { count: days })
-            : t("passport.status.ok");
-  const Icon = item.kind === "recall" ? AlertTriangle : item.kind === "test" ? CalendarClock : ShieldCheck;
+          : t("passport.status.inDays", { count: days });
   const detail =
     item.kind === "recall"
       ? t("passport.recallHint")
       : t(item.kind === "test" ? "passport.testUntil" : "passport.renewsOn", { date: formatDate(item.due_on) });
+  return { title: titles[item.kind], status, detail, days };
+}
 
-  // All in order: a quiet green line. Something coming up (amber) or due now (red): a tinted box with the days left.
-  if (item.state !== "now" && item.state !== "soon") {
-    return (
-      <li className="flex items-start gap-3 px-1 py-1.5">
-        <span className="mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm">{titles[item.kind]}</p>
-          <p className="text-xs text-muted-foreground">{detail}</p>
-          {children}
-        </div>
-        <span className="shrink-0 text-xs text-muted-foreground">{status}</span>
-      </li>
-    );
-  }
-
+/** Something coming up (amber) or due now (red): a tinted box with the days left. */
+function UrgentRow({ item, onUpdate, children }: { item: DueItem; onUpdate?: () => void; children?: ReactNode }) {
+  const { t } = useTranslation();
+  const { title, status, detail, days } = useDueText(item);
   const urgent = item.state === "now";
   const showDays = item.kind !== "recall" && days > 0;
+  const Icon = item.kind === "recall" ? AlertTriangle : item.kind === "test" ? CalendarClock : ShieldCheck;
   return (
-    <li
-      className={cn(
-        "rounded-2xl border px-3 py-2.5",
-        urgent ? "border-red-500/45 bg-red-500/10" : "border-amber-500/45 bg-amber-500/12",
-      )}
-    >
+    <li className={cn("rounded-2xl border px-3 py-2.5", urgent ? "border-red-500/45 bg-red-500/10" : "border-amber-500/45 bg-amber-500/[0.14]")}>
       <div className="flex items-center gap-3">
         <span
           className={cn(
@@ -278,14 +264,39 @@ function DueRow({ item, children }: { item: DueItem; children?: ReactNode }) {
           )}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold">{titles[item.kind]}</p>
-          <p className="text-xs text-muted-foreground">{detail}</p>
+          <p className="text-sm font-extrabold">{title}</p>
+          <p className="text-xs text-muted-foreground">
+            <span className={cn("font-bold", urgent ? "text-red-600 dark:text-red-400" : "text-amber-700 dark:text-amber-300")}>{status}</span>
+            {" · "}
+            {detail}
+          </p>
         </div>
-        <span className={cn("shrink-0 text-xs font-bold", urgent ? "text-red-600 dark:text-red-400" : "text-amber-700 dark:text-amber-300")}>
-          {status}
-        </span>
+        {onUpdate && (
+          <button
+            type="button"
+            onClick={onUpdate}
+            className="min-h-11 shrink-0 rounded-lg px-1.5 text-[13px] font-extrabold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {t("passport.update")}
+          </button>
+        )}
       </div>
       {children}
+    </li>
+  );
+}
+
+/** All in order: a quiet line with a green check and the time left. */
+function CalmRow({ item }: { item: DueItem }) {
+  const { title, status, detail } = useDueText(item);
+  return (
+    <li className="flex items-center gap-2.5 px-1 py-0.5" title={detail}>
+      <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+        <Check className="h-3 w-3" strokeWidth={3.5} aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1 text-sm">{title}</span>
+      <span className="shrink-0 text-[13px] text-muted-foreground">{status}</span>
+      <span className="sr-only">{detail}</span>
     </li>
   );
 }
@@ -314,8 +325,8 @@ function PlateCard({ vehicleId, onSaved }: { vehicleId: string; onSaved: (next: 
     save.mutate();
   };
   return (
-    <form onSubmit={submit} className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
-      <p className="text-sm font-medium">{t("passport.addPlateTitle")}</p>
+    <form onSubmit={submit} className="space-y-2 rounded-2xl border border-dashed border-foreground/20 p-3">
+      <p className="text-sm font-extrabold">{t("passport.addPlateTitle")}</p>
       <p id={`${id}-hint`} className="text-xs text-muted-foreground">{t("passport.savePlateHint")}</p>
       <div className="flex gap-2">
         <label htmlFor={`${id}-plate`} className="sr-only">{t("garage.editor.plate")}</label>
@@ -326,11 +337,11 @@ function PlateCard({ vehicleId, onSaved }: { vehicleId: string; onSaved: (next: 
           placeholder={t("garage.editor.platePlaceholder")}
           inputMode="numeric"
           dir="ltr"
-          className="h-10 flex-1"
+          className="h-11 flex-1"
           aria-describedby={`${id}-hint${error ? ` ${id}-error` : ""}`}
           aria-invalid={Boolean(error)}
         />
-        <Button type="submit" size="sm" className="h-10" disabled={save.isPending || !plate.trim()}>
+        <Button type="submit" className="h-11" disabled={save.isPending || !plate.trim()}>
           {save.isPending ? t("passport.saving") : t("passport.savePlateButton")}
         </Button>
       </div>

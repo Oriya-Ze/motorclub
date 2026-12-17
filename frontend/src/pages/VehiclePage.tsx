@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Camera, Flag, Lock, PenLine, Share2, Star, Trash2, Upload, Volume2, Wrench } from "lucide-react";
+import { ArrowRight, Flag, Lock, PenLine, Share2, Star, Trash2, Upload, Volume2, Wrench } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -27,15 +27,15 @@ import { getBusinessProfilePath, getUserProfilePath } from "@/lib/businessProfil
 import { mediaUrl } from "@/lib/media";
 import { VIDEO_UPLOADS_ENABLED } from "@/lib/mediaUpload";
 import { formatEngineLabel } from "@/lib/formatLabels";
-import { displayName, formatHandle } from "@/lib/utils";
+import { cn, displayName, formatHandle } from "@/lib/utils";
 import { digitsOnly, YEAR_DIGITS } from "@/lib/numericInput";
 import { dateLocale } from "@/i18n";
 
 function SpecItem({ label, value }: { label: string; value: string }) {
   return (
-    <div className="glass-card rounded-2xl px-2 py-2.5 text-center flex flex-col-reverse">
+    <div className="glass-card flex min-h-[60px] flex-col-reverse items-center justify-center rounded-2xl px-1.5 py-2 text-center">
       <dt className="text-[11px] text-muted-foreground">{label}</dt>
-      <dd className="text-base font-black leading-tight">{value}</dd>
+      <dd className="max-w-full truncate text-lg font-black leading-tight">{value}</dd>
     </div>
   );
 }
@@ -45,7 +45,7 @@ function catalogTitle(vehicle: Pick<Vehicle, "year" | "make" | "model">) {
 }
 
 function displayTitle(vehicle: Vehicle) {
-  return vehicle.nickname?.trim() || catalogTitle(vehicle);
+  return vehicle.nickname?.trim() || [vehicle.make, vehicle.model].filter(Boolean).join(" ");
 }
 
 export default function VehiclePage() {
@@ -216,188 +216,186 @@ export default function VehiclePage() {
     setEditing(true);
   };
 
-  return (
-    <div className="max-w-2xl mx-auto space-y-4 pb-20 md:pb-6">
-      <Link to={isOwner ? "/profile?tab=garage" : ownerPath} className="inline-flex min-h-9 items-center gap-1.5 text-sm text-muted-foreground hover:text-primary">
-        <ArrowRight className="w-4 h-4 ltr:rotate-180" aria-hidden />
-        {t("back")}
-      </Link>
+  const specs = [
+    vehicle.engine ? { label: t("garage.engine"), value: formatEngineLabel(vehicle.engine) } : null,
+    vehicle.color ? { label: t("garage.color"), value: vehicle.color } : null,
+    vehicle.trim && vehicle.trim.length <= 12 ? { label: t("garage.trim"), value: vehicle.trim } : null,
+    vehicle.year ? { label: t("garage.year"), value: String(vehicle.year) } : null,
+  ].filter((item): item is { label: string; value: string } => Boolean(item));
+  const hasDetails = Boolean(vehicle.description || mods.length || vehicle.walkaround_url || vehicle.sound_url || isOwner);
 
-      <Card className="overflow-hidden rounded-[22px]">
-        {!editing && (
-          <VehicleImageCarousel
-            urls={vehicle.image_urls ?? []}
-            imageMedia={vehicle.image_media}
-            className="rounded-none"
-            imageClassName="rounded-none aspect-video h-auto sm:h-auto"
-            alt={title}
-          />
-        )}
-        <CardContent className="pt-4 pb-5 space-y-4">
-          {editing ? (
+  if (editing) {
+    return (
+      <div className="max-w-2xl mx-auto space-y-4 pb-20 md:pb-6">
+        <Card className="rounded-[22px]">
+          <CardContent className="pt-4 pb-5">
             <div className="space-y-3">
-              <VehiclePhotosField
-                initialUrls={draft.image_urls ?? []}
-                imageMedia={vehicle.image_media}
-                onChange={(image_urls) => setDraft((prev) => ({ ...prev, image_urls }))}
-                onBusyChange={setPhotosBusy}
-                disabled={saveEdit.isPending}
-              />
-              <Input
-                value={draft.nickname ?? ""}
-                onChange={(e) => setDraft({ ...draft, nickname: e.target.value })}
-                placeholder={t("garage.nicknamePlaceholder")}
-                maxLength={40}
-              />
-              <p className="text-[11px] text-muted-foreground -mt-2">{t("garage.nicknameOptional")}</p>
-              {vehicle.registry_verified ? (
-                <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
-                  <Lock className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
-                  {t("garage.editor.plateLocked")}
-                </p>
-              ) : null}
-              <div className="grid grid-cols-2 gap-2">
-                <Input value={draft.make ?? ""} onChange={(e) => setDraft({ ...draft, make: e.target.value })} placeholder={t("garage.make")} aria-label={t("garage.make")} {...lockedProps} />
-                <Input value={draft.model ?? ""} onChange={(e) => setDraft({ ...draft, model: e.target.value })} placeholder={t("garage.model")} aria-label={t("garage.model")} {...lockedProps} />
-                <Input value={draft.year ? String(draft.year) : ""} onChange={(e) => { const year = digitsOnly(e.target.value, YEAR_DIGITS); setDraft({ ...draft, year: year ? Number(year) : undefined }); }} placeholder={t("garage.year")} aria-label={t("garage.year")} dir="ltr" inputMode="numeric" {...lockedProps} />
-                <Input value={draft.trim ?? ""} onChange={(e) => setDraft({ ...draft, trim: e.target.value })} placeholder={t("garage.trim")} aria-label={t("garage.trim")} {...lockedProps} />
-                <Input value={draft.color ?? ""} onChange={(e) => setDraft({ ...draft, color: e.target.value })} placeholder={t("garage.color")} aria-label={t("garage.color")} {...lockedProps} />
-                <Input value={draft.engine ?? ""} onChange={(e) => setDraft({ ...draft, engine: e.target.value })} placeholder={t("garage.engine")} aria-label={t("garage.engine")} {...lockedProps} />
-              </div>
-              <textarea
-                value={draft.description ?? ""}
-                onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-                placeholder={t("garage.storyPlaceholder")}
-                rows={2}
-                className="w-full bg-muted/30 border border-border rounded-xl px-4 py-2 text-sm resize-none"
-              />
-              <VehicleModEditor
-                items={(draft.mod_items as VehicleModItem[]) ?? []}
-                onChange={(mod_items) => setDraft({ ...draft, mod_items })}
-                disabled={saveEdit.isPending}
-              />
-              {VIDEO_UPLOADS_ENABLED && (
-              <>
-              <ClipField
-                label={t("garage.walkaround")}
-                url={draft.walkaround_url}
-                uploading={uploadingClip === "walkaround"}
-                disabled={saveEdit.isPending}
-                onUpload={(file) => void uploadClip("walkaround", file)}
-                onRemove={() => setDraft({ ...draft, walkaround_url: "" })}
-              />
-              <ClipField
-                label={t("garage.soundClip")}
-                url={draft.sound_url}
-                uploading={uploadingClip === "sound"}
-                disabled={saveEdit.isPending}
-                onUpload={(file) => void uploadClip("sound", file)}
-                onRemove={() => setDraft({ ...draft, sound_url: "" })}
-              />
-              </>
-              )}
-              <div className="flex gap-2">
-                <Button className="flex-1" onClick={() => saveEdit.mutate()} disabled={!draft.make || !draft.model || photosBusy || saveEdit.isPending}>
-                  {t("garage.saveChanges")}
-                </Button>
-                <Button variant="outline" onClick={() => setEditing(false)}>
-                  {t("cancel")}
-                </Button>
-              </div>
+            <VehiclePhotosField
+              initialUrls={draft.image_urls ?? []}
+              imageMedia={vehicle.image_media}
+              onChange={(image_urls) => setDraft((prev) => ({ ...prev, image_urls }))}
+              onBusyChange={setPhotosBusy}
+              disabled={saveEdit.isPending}
+            />
+            <Input
+              value={draft.nickname ?? ""}
+              onChange={(e) => setDraft({ ...draft, nickname: e.target.value })}
+              placeholder={t("garage.nicknamePlaceholder")}
+              maxLength={40}
+            />
+            <p className="text-[11px] text-muted-foreground -mt-2">{t("garage.nicknameOptional")}</p>
+            {vehicle.registry_verified ? (
+              <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                <Lock className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
+                {t("garage.editor.plateLocked")}
+              </p>
+            ) : null}
+            <div className="grid grid-cols-2 gap-2">
+              <Input value={draft.make ?? ""} onChange={(e) => setDraft({ ...draft, make: e.target.value })} placeholder={t("garage.make")} aria-label={t("garage.make")} {...lockedProps} />
+              <Input value={draft.model ?? ""} onChange={(e) => setDraft({ ...draft, model: e.target.value })} placeholder={t("garage.model")} aria-label={t("garage.model")} {...lockedProps} />
+              <Input value={draft.year ? String(draft.year) : ""} onChange={(e) => { const year = digitsOnly(e.target.value, YEAR_DIGITS); setDraft({ ...draft, year: year ? Number(year) : undefined }); }} placeholder={t("garage.year")} aria-label={t("garage.year")} dir="ltr" inputMode="numeric" {...lockedProps} />
+              <Input value={draft.trim ?? ""} onChange={(e) => setDraft({ ...draft, trim: e.target.value })} placeholder={t("garage.trim")} aria-label={t("garage.trim")} {...lockedProps} />
+              <Input value={draft.color ?? ""} onChange={(e) => setDraft({ ...draft, color: e.target.value })} placeholder={t("garage.color")} aria-label={t("garage.color")} {...lockedProps} />
+              <Input value={draft.engine ?? ""} onChange={(e) => setDraft({ ...draft, engine: e.target.value })} placeholder={t("garage.engine")} aria-label={t("garage.engine")} {...lockedProps} />
             </div>
-          ) : (
+            <textarea
+              value={draft.description ?? ""}
+              onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+              placeholder={t("garage.storyPlaceholder")}
+              rows={2}
+              className="w-full bg-muted/30 border border-border rounded-xl px-4 py-2 text-sm resize-none"
+            />
+            <VehicleModEditor
+              items={(draft.mod_items as VehicleModItem[]) ?? []}
+              onChange={(mod_items) => setDraft({ ...draft, mod_items })}
+              disabled={saveEdit.isPending}
+            />
+            {VIDEO_UPLOADS_ENABLED && (
             <>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-2xl font-display tracking-wide">{title}</h1>
-                    {vehicle.registry_verified && <VerifiedVehicleBadge className="text-xs" />}
-                    {isOwner && vehicle.is_primary && (
-                      <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
-                        <Star className="w-3 h-3 fill-primary" />
-                        {t("garage.primaryMine")}
-                      </span>
-                    )}
-                  </div>
-                  {vehicle.nickname?.trim() && catalog && (
-                    <p className="text-sm text-muted-foreground mt-0.5">{catalog}{vehicle.trim ? ` · ${vehicle.trim}` : ""}</p>
-                  )}
-                  {!vehicle.nickname?.trim() && vehicle.trim && (
-                    <p className="text-sm text-muted-foreground mt-0.5">{vehicle.trim}</p>
-                  )}
-                  <p className="text-xs text-muted-foreground mt-1">{t("garage.inClubSince", { date: clubSince })}</p>
-                </div>
-                <Button size="sm" variant="outline" onClick={() => setShowShare(true)}>
-                  <Share2 className="w-4 h-4 me-1" />
-                  {t("shareVehicle")}
-                </Button>
-              </div>
+            <ClipField
+              label={t("garage.walkaround")}
+              url={draft.walkaround_url}
+              uploading={uploadingClip === "walkaround"}
+              disabled={saveEdit.isPending}
+              onUpload={(file) => void uploadClip("walkaround", file)}
+              onRemove={() => setDraft({ ...draft, walkaround_url: "" })}
+            />
+            <ClipField
+              label={t("garage.soundClip")}
+              url={draft.sound_url}
+              uploading={uploadingClip === "sound"}
+              disabled={saveEdit.isPending}
+              onUpload={(file) => void uploadClip("sound", file)}
+              onRemove={() => setDraft({ ...draft, sound_url: "" })}
+            />
+            </>
+            )}
+            <div className="flex gap-2">
+              <Button className="flex-1" onClick={() => saveEdit.mutate()} disabled={!draft.make || !draft.model || photosBusy || saveEdit.isPending}>
+                {t("garage.saveChanges")}
+              </Button>
+              <Button variant="outline" onClick={() => setEditing(false)}>
+                {t("cancel")}
+              </Button>
+            </div>
+          </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
-              <div className="flex flex-wrap gap-2 text-xs">
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-foreground/[0.07] text-muted-foreground">
-                  {t("garage.followersCount", { count: vehicle.follower_count ?? 0 })}
+  return (
+    <div className="max-w-2xl mx-auto space-y-3 pb-20 md:pb-6">
+      <div className="relative">
+        <VehicleImageCarousel
+          urls={vehicle.image_urls ?? []}
+          imageMedia={vehicle.image_media}
+          className="overflow-hidden rounded-[22px]"
+          imageClassName="rounded-none aspect-[4/3] h-auto sm:aspect-video sm:h-auto"
+          alt={title}
+        />
+        <Link
+          to={isOwner ? "/profile?tab=garage" : ownerPath}
+          aria-label={t("back")}
+          className="glass-card absolute top-3 start-3 z-10 flex h-11 w-11 items-center justify-center rounded-[14px] text-foreground hover:text-primary"
+        >
+          <ArrowRight className="h-5 w-5 ltr:rotate-180" aria-hidden />
+        </Link>
+      </div>
+
+      <section className="glass-card relative z-10 mx-2 -mt-12 rounded-[20px] px-4 py-3.5" aria-labelledby="vehicle-title">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 id="vehicle-title" className="text-2xl font-black leading-tight">{title}</h1>
+              {vehicle.registry_verified && <VerifiedVehicleBadge className="px-2 text-xs font-extrabold" />}
+              {isOwner && vehicle.is_primary && (
+                <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-primary/12 text-primary font-bold">
+                  <Star className="w-3 h-3 fill-primary" aria-hidden />
+                  {t("garage.primaryMine")}
                 </span>
-                {photoCount > 0 && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-foreground/[0.07] text-muted-foreground">
-                    <Camera className="w-3.5 h-3.5" />
-                    {t("garage.photoCount", { count: photoCount })}
-                  </span>
-                )}
-                {mods.length > 0 && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/12 text-primary">
-                    <Wrench className="w-3.5 h-3.5" />
-                    {t("garage.hasMods")}
-                  </span>
-                )}
-              </div>
-
-              <VehicleSaleSection vehicle={vehicle} isOwner={isOwner} />
-
-              {!isOwner && (
-                <div className="flex flex-wrap gap-2">
-                  <>
-                      <Button size="sm" variant={vehicle.is_following ? "outline" : "default"} disabled={followMut.isPending} onClick={() => requireAccount("followVehicle") && followMut.mutate()}>
-                        {vehicle.is_following ? t("garage.unfollowVehicle") : t("garage.followVehicle")}
-                      </Button>
-                      <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={() => requireAccount("report") && setReporting(true)}>
-                        <Flag className="w-4 h-4 me-1" aria-hidden />
-                        {t("reports.title")}
-                      </Button>
-                  </>
-                </div>
               )}
-
+            </div>
+            {vehicle.nickname?.trim() && catalog && (
+              <p className="text-sm text-muted-foreground mt-0.5">{catalog}{vehicle.trim ? ` · ${vehicle.trim}` : ""}</p>
+            )}
+            <p className="mt-0.5 text-[13px] text-muted-foreground">
+              {!vehicle.nickname?.trim() && vehicle.year ? `${vehicle.year} · ` : ""}
               {owner && (
-                <div className="flex items-center gap-3">
-                  <Link to={ownerPath} className="flex items-center gap-3 min-w-0 flex-1">
-                    <Avatar user={owner} size="md" />
-                    <div className="min-w-0">
-                      <p className="font-medium text-sm truncate">{displayName(owner)}</p>
-                      <p className="text-xs text-muted-foreground">{formatHandle(owner)}</p>
-                    </div>
-                  </Link>
-                  {!isOwner && <FollowButton userId={owner.id} />}
-                </div>
+                <>
+                  {t("garage.byOwner")}{" "}
+                  <Link to={ownerPath} className="font-bold text-foreground hover:text-primary">{formatHandle(owner).replace(/^@/, "")}</Link>
+                  {" · "}
+                </>
               )}
+              {t("garage.followersCount", { count: vehicle.follower_count ?? 0 })}
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">{t("garage.inClubSince", { date: clubSince })}</p>
+          </div>
+          <Button size="icon" variant="ghost" className="-me-1.5 -mt-1 shrink-0" onClick={() => setShowShare(true)} aria-label={t("shareVehicle")}>
+            <Share2 className="h-5 w-5" aria-hidden />
+          </Button>
+        </div>
+      </section>
 
-              {(vehicle.color || vehicle.engine || vehicle.year) && (
-                <dl className="grid grid-cols-3 gap-2">
-                  {vehicle.year && <SpecItem label={t("garage.year")} value={String(vehicle.year)} />}
-                  {vehicle.color && <SpecItem label={t("garage.color")} value={vehicle.color} />}
-                  {vehicle.engine && <SpecItem label={t("garage.engine")} value={formatEngineLabel(vehicle.engine)} />}
-                </dl>
-              )}
+      {specs.length > 0 && (
+        <dl className={cn("grid gap-2", specs.length >= 4 ? "grid-cols-4" : specs.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+          {specs.map((spec) => (
+            <SpecItem key={spec.label} label={spec.label} value={spec.value} />
+          ))}
+        </dl>
+      )}
 
+      {!isOwner && (
+        <div className="flex gap-2">
+          <Button className="flex-1" variant={vehicle.is_following ? "outline" : "default"} disabled={followMut.isPending} onClick={() => requireAccount("followVehicle") && followMut.mutate()}>
+            {vehicle.is_following ? t("garage.unfollowVehicle") : t("garage.followVehicle")}
+          </Button>
+          {owner && <FollowButton userId={owner.id} size="default" />}
+          <Button size="icon" variant="outline" onClick={() => requireAccount("report") && setReporting(true)} aria-label={t("reports.title")}>
+            <Flag className="w-4 h-4" aria-hidden />
+          </Button>
+        </div>
+      )}
+
+      {isOwner && <VehiclePassport vehicleId={vehicle.id} focus={searchParams.get("reminder")} />}
+
+      <VehicleSaleSection vehicle={vehicle} isOwner={isOwner} />
+
+      {hasDetails && (
+        <Card className="rounded-[22px]">
+          <CardContent className="space-y-4 pt-4 pb-4">
               {vehicle.description && (
                 <div>
-                  <h2 className="text-sm font-semibold mb-1">{t("garage.story")}</h2>
+                  <h2 className="text-base font-black mb-1">{t("garage.story")}</h2>
                   <p className="user-text text-sm text-muted-foreground whitespace-pre-wrap">{vehicle.description}</p>
                 </div>
               )}
 
               {mods.length > 0 ? (
                 <div className="space-y-2">
-                  <h2 className="text-sm font-semibold">{t("garage.buildSheet")}</h2>
+                  <h2 className="text-base font-black">{t("garage.buildSheet")}</h2>
                   <ul className="space-y-2">
                     {mods.map((item) => (
                       <li key={item.id || item.name} className="rounded-xl border border-border/50 px-3 py-2.5">
@@ -423,7 +421,7 @@ export default function VehiclePage() {
                 </div>
               ) : isOwner ? (
                 <div className="space-y-2 rounded-2xl border border-dashed border-primary/40 bg-primary/5 p-4">
-                  <h2 className="text-sm font-semibold">{t("garage.buildSheet")}</h2>
+                  <h2 className="text-base font-black">{t("garage.buildSheet")}</h2>
                   <p className="text-sm text-muted-foreground">{t("garage.addFirstModHint")}</p>
                   <Button size="sm" type="button" onClick={() => startEdit({ addFirstMod: true })}>
                     <Wrench className="w-4 h-4 me-1" />
@@ -436,13 +434,13 @@ export default function VehiclePage() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   {vehicle.walkaround_url && (
                     <div className="space-y-1.5">
-                      <h2 className="text-sm font-semibold">{t("garage.walkaround")}</h2>
+                      <h2 className="text-base font-black">{t("garage.walkaround")}</h2>
                       <video src={mediaUrl(vehicle.walkaround_url)} controls playsInline className="w-full rounded-xl bg-black" />
                     </div>
                   )}
                   {vehicle.sound_url && (
                     <div className="space-y-1.5">
-                      <h2 className="text-sm font-semibold flex items-center gap-1.5">
+                      <h2 className="text-base font-black flex items-center gap-1.5">
                         <Volume2 className="w-4 h-4" />
                         {t("garage.soundClip")}
                       </h2>
@@ -451,9 +449,12 @@ export default function VehiclePage() {
                   )}
                 </div>
               )}
+          </CardContent>
+        </Card>
+      )}
 
               {isOwner && (
-                <div className="flex flex-wrap gap-2 pt-1">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     size="sm"
                     onClick={() =>
@@ -488,12 +489,6 @@ export default function VehiclePage() {
                   </Button>
                 </div>
               )}
-            </>
-          )}
-        </CardContent>
-      </Card>
-
-      {isOwner && !editing && <VehiclePassport vehicleId={vehicle.id} focus={searchParams.get("reminder")} />}
 
       {similar.length > 0 && (
         <div>

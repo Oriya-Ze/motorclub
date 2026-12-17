@@ -3,6 +3,7 @@ import {
   Bell, Calendar, Compass, Home, Mail, Menu, MessageSquare, Plus, Settings, ShoppingBag, Users, X,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import BottomNav from "@/components/BottomNav";
@@ -38,15 +39,51 @@ const sideItems = [
 
 function railItemClass(active: boolean) {
   return cn(
-    "relative flex w-[72px] min-h-[56px] flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-semibold transition-colors",
-    active ? "bg-primary/90 text-primary-foreground shadow-glow" : "text-foreground/80 hover:bg-muted/60 hover:text-foreground",
+    "relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    active ? "bg-primary/90 text-primary-foreground shadow-glow" : "text-foreground/80 hover:bg-foreground/[0.08] hover:text-foreground",
   );
+}
+
+type RailTipState = { label: string; top: number; x: number; rtl: boolean } | null;
+
+/**
+ * The rail shows icons only; pointing at one (or reaching it with the keyboard) shows its name in a small label beside
+ * it. The label is drawn in a portal, because the rail scrolls and would clip it.
+ */
+function useRailTips() {
+  const [tip, setTip] = useState<RailTipState>(null);
+  const show = (label: string) => (event: { currentTarget: HTMLElement }) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
+    setTip({ label, top: box.top + box.height / 2, x: rtl ? box.left - 10 : box.right + 10, rtl });
+  };
+  const hide = () => setTip(null);
+  const bind = (label: string) => ({
+    "aria-label": label,
+    onMouseEnter: show(label),
+    onFocus: show(label),
+    onMouseLeave: hide,
+    onBlur: hide,
+  });
+  const element = tip
+    ? createPortal(
+        <span
+          role="tooltip"
+          className="pointer-events-none fixed z-[70] -translate-y-1/2 whitespace-nowrap rounded-lg border border-foreground/[0.12] bg-card/95 px-2.5 py-1 text-xs font-bold text-foreground shadow-lg backdrop-blur-md"
+          style={{ top: tip.top, left: tip.x, transform: `translate(${tip.rtl ? "-100%" : "0"}, -50%)` }}
+        >
+          {tip.label}
+        </span>,
+        document.body,
+      )
+    : null;
+  return { bind, element, hide };
 }
 
 function CountBadge({ count }: { count: number }) {
   if (count <= 0) return null;
   return (
-    <span className="absolute top-1.5 end-3 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-primary text-[10px] font-bold text-white flex items-center justify-center ring-2 ring-background">
+    <span className="absolute -top-0.5 -end-0.5 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-primary text-[10px] font-bold text-white flex items-center justify-center ring-2 ring-background">
       {count > 9 ? "9+" : count}
     </span>
   );
@@ -59,51 +96,71 @@ function SideRail({ onCreate, unread }: { onCreate: () => void; unread: number }
   const { openMessages } = useMessagesPanel();
   const { data: conversations = [] } = useQuery(conversationsQuery);
   const messagesUnread = conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0);
+  const tips = useRailTips();
 
   return (
     <nav
-      className="hidden md:flex fixed inset-y-3 start-3 z-50 w-[96px] flex-col items-center gap-1 rounded-[26px] glass-card py-4 overflow-y-auto scrollbar-hide"
+      className="hidden md:flex fixed inset-y-3 start-3 z-50 w-[72px] flex-col items-center gap-1.5 rounded-[24px] glass-card py-4 overflow-y-auto scrollbar-hide"
       aria-label={t("mainNav")}
+      onScroll={tips.hide}
     >
+      {tips.element}
       <Link to="/" className="mb-3 shrink-0" aria-label={t("appName")}>
-        <img src="/logo-192.png" alt="" className="h-12 w-12 rounded-2xl object-cover" />
+        <img src="/logo-192.png" alt="" className="h-11 w-11 rounded-2xl object-cover" />
       </Link>
       {sideItems.map(({ to, label, icon: Icon }) => (
         <NavLink
           key={to}
           to={to}
           end={to === "/"}
-          onMouseEnter={() => prefetchRoute(queryClient, to)}
+          {...tips.bind(t(label))}
+          onMouseEnter={(event) => {
+            prefetchRoute(queryClient, to);
+            tips.bind(t(label)).onMouseEnter(event);
+          }}
           className={({ isActive }) => railItemClass(isActive)}
         >
           <Icon className="h-[22px] w-[22px]" aria-hidden />
-          {t(label)}
         </NavLink>
       ))}
-      <button type="button" onClick={() => openMessages()} className={railItemClass(false)}>
+      <button type="button" onClick={() => openMessages()} className={railItemClass(false)} {...tips.bind(t("messages"))}>
         <Mail className="h-[22px] w-[22px]" aria-hidden />
-        {t("messages")}
         <CountBadge count={messagesUnread} />
       </button>
-      <NavLink to="/notifications" className={({ isActive }) => railItemClass(isActive)}>
+      <NavLink to="/notifications" className={({ isActive }) => railItemClass(isActive)} {...tips.bind(t("notifications.title"))}>
         <Bell className="h-[22px] w-[22px]" aria-hidden />
-        {t("notifications.title")}
         <CountBadge count={unread} />
       </NavLink>
       <span className="flex-1" />
       <button
         type="button"
         onClick={onCreate}
-        aria-label={t("create")}
-        className="my-2 flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-glow transition-transform hover:scale-105"
+        {...tips.bind(t("create"))}
+        className="create-button my-2 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Plus className="h-6 w-6" strokeWidth={2.5} aria-hidden />
       </button>
-      <NavLink to="/profile" aria-label={t("profile.nav")} className="shrink-0 rounded-full p-0.5 hover:ring-2 hover:ring-primary/50">
+      <NavLink to="/profile" {...tips.bind(t("profile.nav"))} className="shrink-0 rounded-full p-0.5 hover:ring-2 hover:ring-primary/50">
         <Avatar user={user!} size="md" />
       </NavLink>
     </nav>
   );
+}
+
+/** On phones the floating header names the page, as in the design; the page's own large heading shows from md up. */
+const headerTitles: [string, string][] = [
+  ["/explore", "explore"],
+  ["/shop", "marketplace"],
+  ["/profile", "profile.nav"],
+  ["/notifications", "notifications.title"],
+  ["/events", "events"],
+  ["/forums", "forums"],
+  ["/groups", "groups"],
+  ["/settings", "settingsTitle"],
+];
+
+function headerTitleKey(pathname: string) {
+  return headerTitles.find(([path]) => pathname === path || pathname.startsWith(`${path}/`))?.[1];
 }
 
 function AuthenticatedLayout() {
@@ -118,6 +175,7 @@ function AuthenticatedLayout() {
   if (showCreate && !createMounted) setCreateMounted(true);
   const [createVehicleId, setCreateVehicleId] = useState<string | undefined>();
   const [createReturnTo, setCreateReturnTo] = useState<string | undefined>();
+  const titleKey = headerTitleKey(location.pathname);
 
   useEffect(() => {
     const state = location.state as { openCreatePost?: boolean; vehicleId?: string; returnTo?: string } | null;
@@ -142,12 +200,18 @@ function AuthenticatedLayout() {
   return (
     <>
       <SideRail onCreate={() => setShowCreate(true)} unread={unread?.count ?? 0} />
-      <header className="sticky top-0 z-50 px-3 pt-3 md:ps-[120px] md:pe-4">
+      <header className="sticky top-0 z-50 px-3 pt-3 md:ps-[96px] md:pe-4">
         <div className="max-w-7xl mx-auto h-14 glass-card rounded-[20px] flex items-center justify-between gap-2 ps-2 pe-1.5 min-w-0">
-          <Link to="/" className="flex items-center gap-2 shrink-0 md:hidden">
-            <img src="/logo-192.png" alt={t("appName")} className="w-10 h-10 rounded-xl object-cover" />
-            <span className="font-bold text-lg hidden sm:block font-display tracking-wide">{t("appName")}</span>
-          </Link>
+          <div className="flex min-w-0 items-center gap-2.5 md:hidden">
+            <Link to="/" className="shrink-0">
+              <img src="/logo-192.png" alt={t("appName")} className="w-10 h-10 rounded-xl object-cover" />
+            </Link>
+            {titleKey ? (
+              <span className="truncate text-lg font-black">{t(titleKey)}</span>
+            ) : (
+              <span className="hidden font-display text-lg sm:block">{t("appName")}</span>
+            )}
+          </div>
           <div className="hidden md:block flex-1 min-w-0 max-w-md">
             <UserSearch />
           </div>
@@ -163,7 +227,7 @@ function AuthenticatedLayout() {
         </div>
       </header>
 
-      <div className="md:ps-[120px]">
+      <div className="md:ps-[96px]">
         <main
           className={cn(
             "feed-scroll max-w-7xl mx-auto py-4 md:py-6 page-enter pb-28 md:pb-6",

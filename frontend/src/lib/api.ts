@@ -1141,6 +1141,13 @@ class ApiClient {
     });
   }
 
+  verifyPassword(password: string) {
+    return this.request<{ ok: boolean }>("/auth/verify-password", {
+      method: "POST",
+      body: JSON.stringify({ password }),
+    });
+  }
+
   changePassword(currentPassword: string, newPassword: string) {
     return this.request<{ message: string }>("/auth/change-password", {
       method: "POST",

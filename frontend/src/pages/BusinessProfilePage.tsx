@@ -5,6 +5,7 @@ import {
   Car,
   Check,
   Clock,
+  MapPin,
   MessageCircle,
   Phone,
   Plus,
@@ -85,8 +86,8 @@ function ActionIcon({
   className?: string;
 }) {
   const cls = cn(
-    "inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/60 bg-background/80",
-    "text-muted-foreground hover:text-primary hover:border-primary/40 hover:bg-primary/5 transition-colors",
+    "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-foreground/[0.14] bg-foreground/[0.05]",
+    "text-foreground hover:text-primary hover:border-primary/40 transition-colors",
     className,
   );
 
@@ -394,107 +395,107 @@ export default function BusinessProfilePage() {
       {isOwn && creatingService && <CreateServiceDialog showProfileLink={false} onClose={() => setCreatingService(false)} />}
       {reporting && userId && <ReportDialog targetType="profile" targetId={userId} onClose={() => setReporting(false)} />}
 
-      <Card className="overflow-hidden shadow-glow border-border/60">
-        {/* Cover */}
-        <div className="relative h-36 sm:h-44 bg-gradient-to-l from-primary/30 via-primary/10 to-muted/30">
-          {business.cover_image_url && (
-            <img
-              src={mediaUrl(business.cover_image_url)}
-              alt=""
-              className="absolute inset-0 w-full h-full object-cover"
-            />
-          )}
-          <div className="absolute inset-0 bg-gradient-to-t from-card via-card/20 to-transparent" />
-        </div>
-
-        <CardContent className="relative pt-0 pb-6 px-4 sm:px-6 space-y-5">
-          {/* Avatar + name row (mirrors naturally in RTL/LTR) */}
-          <div className="flex items-end gap-3 sm:gap-5 -mt-12 sm:-mt-14">
+      <Card className="overflow-hidden rounded-[22px]">
+        {business.cover_image_url && (
+          <div className="relative h-28 sm:h-36">
+            <img src={mediaUrl(business.cover_image_url)} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-t from-card/90 via-card/10 to-transparent" />
+          </div>
+        )}
+        <CardContent className="relative space-y-4 px-4 pb-5 pt-4 sm:px-5">
+          <div className="flex items-center gap-3.5">
             <Avatar
               user={{
                 id: business.id,
                 full_name: business.full_name,
                 profile_picture_url: business.profile_picture_url,
               }}
-              size="2xl"
+              size="xl"
               preview
-              className="relative z-10 shrink-0 border-4 border-card ring-2 ring-primary/15 bg-card shadow-md"
+              className="shrink-0 rounded-2xl ring-2 ring-primary ring-offset-2 ring-offset-background [&_img]:rounded-2xl"
             />
-
-            <div className="flex-1 min-w-0 pb-1 space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-display tracking-wide leading-tight truncate">
-                  {business.full_name}
-                </h1>
-                {business.is_verified && <VerifiedBadge className="w-5 h-5 shrink-0 text-primary" />}
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <h1 className="truncate text-xl font-black leading-tight sm:text-2xl">{business.full_name}</h1>
+                {business.is_verified && <VerifiedBadge className="h-5 w-5 shrink-0 text-primary" />}
                 {business.is_open_now != null && (
                   <span
                     className={cn(
-                      "text-[11px] px-2 py-0.5 rounded-full font-medium shrink-0",
-                      business.is_open_now ? "bg-emerald-500/15 text-emerald-600" : "bg-muted text-muted-foreground",
+                      "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold",
+                      business.is_open_now ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-foreground/10 text-muted-foreground",
                     )}
                   >
                     {business.is_open_now ? t("businessProfile.openNow") : t("businessProfile.closedNow")}
                   </span>
                 )}
               </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={canReview ? (authUser ? openReviewsTab : () => setTab("reviews")) : undefined}
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-full bg-amber-400/10 px-2.5 py-1 text-sm font-semibold text-amber-600 dark:text-amber-400",
-                    canReview && "hover:bg-amber-400/20 transition-colors cursor-pointer",
-                  )}
-                  aria-label={displayRating ? t("businessProfile.ratingLabel", { rating: displayRating }) : t("businessProfile.noRatingYet")}
-                >
-                  <Star className="w-4 h-4 fill-amber-400 text-amber-400 shrink-0" />
-                  {displayRating ?? "—"}
-                  {reviewCount > 0 && (
-                    <span className="text-xs font-normal text-muted-foreground">({reviewCount})</span>
-                  )}
-                </button>
-                {canReview && (
-                  <Button size="sm" variant="outline" className="h-9 rounded-full px-3" onClick={openReviewsTab}>
-                    {myReview ? t("businessProfile.editReview") : t("businessProfile.rateBusiness")}
-                  </Button>
-                )}
-                {business.business_phone && (
-                  <ActionIcon
-                    href={`tel:${business.business_phone}`}
-                    onClick={() => trackEvent("call_click")}
-                    label={t("workshops.call")}
-                  >
-                    <Phone className="w-4 h-4" />
-                  </ActionIcon>
-                )}
-                {business.business_phone && (
-                  <ActionIcon
-                    href={whatsappUrl(business.business_phone)}
-                    onClick={() => trackEvent("whatsapp_click")}
-                    label="WhatsApp"
-                  >
-                    <MessageCircle className="w-4 h-4" />
-                  </ActionIcon>
-                )}
-                <ActionIcon onClick={() => void handleShare()} label={t("businessProfile.share")}>
-                  <Share2 className="w-4 h-4" />
-                </ActionIcon>
-              </div>
+              <button
+                type="button"
+                onClick={canReview ? (authUser ? openReviewsTab : () => setTab("reviews")) : () => setTab("reviews")}
+                className="inline-flex min-h-8 items-center gap-1 text-sm font-bold"
+                aria-label={displayRating ? t("businessProfile.ratingLabel", { rating: displayRating }) : t("businessProfile.noRatingYet")}
+              >
+                <Star className="h-4 w-4 shrink-0 fill-amber-400 text-amber-400" aria-hidden />
+                {displayRating ?? "—"}
+                {reviewCount > 0 && <span className="text-xs font-normal text-muted-foreground">({reviewCount})</span>}
+              </button>
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {!isOwn && (
-              <>
-                <FollowButton userId={userId!} />
-                <Button size="sm" variant="outline" disabled={messageMutation.isPending} onClick={() => requireAccount("message") && messageMutation.mutate()}>
-                  {t("workshops.message")}
-                </Button>
-              </>
+          {specializations.length > 0 && (
+            <ul className="flex flex-wrap gap-1.5" aria-label={t("businessProfile.specializations")}>
+              {specializations.map((item) => (
+                <li key={item} className="rounded-lg border border-foreground/[0.12] bg-foreground/[0.05] px-2.5 py-1 text-xs font-semibold">
+                  {item}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {business.business_address && (
+            <a
+              href={mapsUrl(business.business_address)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackEvent("navigate_click")}
+              className="flex min-h-9 items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
+            >
+              <MapPin className="h-4 w-4 shrink-0" aria-hidden />
+              <span className="truncate">{business.business_address}</span>
+            </a>
+          )}
+
+          {!isOwn && (
+            <div className="flex gap-2">
+              <Button className="flex-1" disabled={messageMutation.isPending} onClick={() => requireAccount("message") && messageMutation.mutate()}>
+                {t("workshops.message")}
+              </Button>
+              <div className="flex flex-1 [&>*]:w-full [&>*]:whitespace-nowrap">
+                <FollowButton userId={userId!} size="default" />
+              </div>
+            </div>
+          )}
+          <div className="flex gap-2">
+            {business.business_phone && (
+              <ActionIcon href={`tel:${business.business_phone}`} onClick={() => trackEvent("call_click")} label={t("workshops.call")}>
+                <Phone className="h-4 w-4" />
+              </ActionIcon>
+            )}
+            {business.business_phone && (
+              <ActionIcon href={whatsappUrl(business.business_phone)} onClick={() => trackEvent("whatsapp_click")} label="WhatsApp">
+                <MessageCircle className="h-4 w-4" />
+              </ActionIcon>
+            )}
+            <ActionIcon onClick={() => void handleShare()} label={t("businessProfile.share")}>
+              <Share2 className="h-4 w-4" />
+            </ActionIcon>
+            {canReview && (
+              <Button variant="outline" className="h-11 flex-1" onClick={openReviewsTab}>
+                {myReview ? t("businessProfile.editReview") : t("businessProfile.rateBusiness")}
+              </Button>
             )}
           </div>
+
 
           {business.business_description && (
             <p className="user-text text-sm sm:text-[15px] text-muted-foreground leading-relaxed whitespace-pre-wrap">
@@ -502,26 +503,10 @@ export default function BusinessProfilePage() {
             </p>
           )}
 
-          {specializations.length > 0 && (
-            <div className="space-y-2.5">
-              <h2 className="text-sm font-semibold">{t("businessProfile.specializations")}</h2>
-              <ul className="grid gap-2 sm:grid-cols-2">
-                {specializations.map((item) => (
-                  <li key={item} className="flex items-start gap-2 text-sm">
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15">
-                      <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" strokeWidth={3} />
-                    </span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
           {(business.business_hours && Object.keys(business.business_hours).length > 0) || business.business_address ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {business.business_hours && Object.keys(business.business_hours).length > 0 && (
-                <div className="rounded-2xl border border-border/50 bg-muted/30 p-4 space-y-2.5">
+                <div className="rounded-2xl border border-foreground/[0.1] bg-foreground/[0.04] p-4 space-y-2.5">
                   <h2 className="text-sm font-semibold flex items-center gap-2">
                     <Clock className="w-4 h-4 text-primary" />
                     {t("businessProfile.hours")}
@@ -549,7 +534,7 @@ export default function BusinessProfilePage() {
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => trackEvent("navigate_click")}
-                  className="group relative block min-h-[11rem] rounded-2xl overflow-hidden border border-border/50"
+                  className="group relative block min-h-[9rem] rounded-2xl overflow-hidden border border-foreground/[0.1]"
                   aria-label={t("businessProfile.navigate")}
                 >
                   <iframe
@@ -571,7 +556,7 @@ export default function BusinessProfilePage() {
       </Card>
 
       {/* Tabs */}
-      <div className="sticky top-0 z-20 -mx-1 px-1 bg-background/90 backdrop-blur-md border-b border-border/50">
+      <div className="glass-card sticky top-[76px] z-20 rounded-2xl p-1">
         <div ref={tabBarRef} className="flex gap-1 overflow-x-auto scrollbar-hide">
           {tabs.map(({ id, label }) => (
             <button
@@ -580,8 +565,8 @@ export default function BusinessProfilePage() {
               aria-current={tab === id ? "page" : undefined}
               onClick={() => setTab(id)}
               className={cn(
-                "shrink-0 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap",
-                tab === id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground",
+                "min-h-10 flex-1 shrink-0 whitespace-nowrap rounded-xl px-4 text-sm font-bold transition-colors",
+                tab === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
               {label}
@@ -701,25 +686,26 @@ export default function BusinessProfilePage() {
             {t("businessProfile.noServices")}
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {services.map((service) => (
-              <Card key={service.id} className="border-border/60">
-                <CardContent className="pt-4 pb-4 flex items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-                    <Wrench className="w-5 h-5 text-primary" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold">{service.name}</h3>
-                    {service.description && <p className="user-text text-sm text-muted-foreground mt-1">{service.description}</p>}
-                    <div className="flex flex-wrap gap-3 mt-2 text-sm text-primary font-medium">
-                      {service.price_from != null && <span>₪{service.price_from.toLocaleString()}+</span>}
-                      {service.duration_minutes != null && (
-                        <span>{t("businessProfile.durationMinutes", { count: service.duration_minutes })}</span>
-                      )}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+              <div key={service.id} className="glass-card flex items-center gap-3 rounded-[18px] px-3.5 py-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
+                  <Wrench className="h-5 w-5" aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-[15px] font-extrabold">{service.name}</h3>
+                  {(service.duration_minutes != null || service.description) && (
+                    <p className="user-text mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                      {service.duration_minutes != null && t("businessProfile.durationMinutes", { count: service.duration_minutes })}
+                      {service.duration_minutes != null && service.description ? " · " : ""}
+                      {service.description}
+                    </p>
+                  )}
+                </div>
+                {service.price_from != null && (
+                  <span className="shrink-0 text-base font-black">₪{service.price_from.toLocaleString()}+</span>
+                )}
+              </div>
             ))}
           </div>
         )}

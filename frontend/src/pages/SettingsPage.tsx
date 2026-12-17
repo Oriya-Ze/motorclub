@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import BusinessSettingsSection from "@/components/BusinessSettingsSection";
 import BusinessUpgradeModal from "@/components/BusinessUpgradeModal";
 import Avatar from "@/components/Avatar";
+import ChangePasswordSection from "@/components/ChangePasswordSection";
 import { Button, buttonClassName } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { SettingsSkeleton } from "@/components/Skeleton";
@@ -129,12 +130,6 @@ export default function SettingsPage() {
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const changePassword = useMutation({
-    mutationFn: ({ current, newPass }: { current: string; newPass: string }) =>
-      api.changePassword(current, newPass),
-    onSuccess: () => toast.success(t("passwordChanged")),
-    onError: (err: Error) => toast.error(err.message),
-  });
 
   const { data: upgradeRequest, refetch: refetchUpgrade } = useQuery({
     queryKey: ["business-upgrade"],
@@ -207,9 +202,9 @@ export default function SettingsPage() {
     <>
       {avatarUpload.cropModal}
       <div className="max-w-4xl mx-auto pb-10">
-        <div className="mb-6">
-          <h1 className="text-2xl md:text-3xl font-display tracking-wide">{t("settingsTitle")}</h1>
-          <p className="text-muted-foreground text-sm mt-1">{t("settingsSubtitle")}</p>
+        <div className="mb-3 md:mb-6">
+          <h1 className="sr-only text-3xl font-display md:not-sr-only">{t("settingsTitle")}</h1>
+          <p className="hidden text-muted-foreground text-sm mt-1 md:block">{t("settingsSubtitle")}</p>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
@@ -444,29 +439,7 @@ export default function SettingsPage() {
                     <h3 className="font-semibold">{t("account")}</h3>
                   </div>
                   <p className="text-sm text-muted-foreground">{user?.email}</p>
-                  <form
-                    className="space-y-3"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const fd = new FormData(e.currentTarget);
-                      if (fd.get("newPass") !== fd.get("confirmPass")) {
-                        toast.error(t("authValidation.passwordMismatch"));
-                        return;
-                      }
-                      changePassword.mutate({
-                        current: fd.get("current") as string,
-                        newPass: fd.get("newPass") as string,
-                      });
-                      e.currentTarget.reset();
-                    }}
-                  >
-                    <Input name="current" type="password" placeholder={t("currentPassword")} dir="ltr" autoComplete="current-password" />
-                    <Input name="newPass" type="password" placeholder={t("newPassword")} dir="ltr" autoComplete="new-password" />
-                    <Input name="confirmPass" type="password" placeholder={t("authValidation.confirmPassword")} aria-label={t("authValidation.confirmPassword")} dir="ltr" autoComplete="new-password" />
-                    <Button type="submit" variant="outline" size="sm" disabled={changePassword.isPending}>
-                      {t("changePassword")}
-                    </Button>
-                  </form>
+                  <ChangePasswordSection />
                 </CardContent>
               </Card>
             )}

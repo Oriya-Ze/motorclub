@@ -124,7 +124,7 @@ export default function VehicleImageCarousel({ urls, imageMedia, className, imag
                 />
               ))}
             </div>
-            <span className="absolute top-3 start-3 text-xs font-medium bg-black/55 text-white px-2 py-0.5 rounded-full">
+            <span className="absolute top-3 end-3 flex h-9 items-center rounded-xl border border-white/15 bg-black/45 px-3 text-xs font-bold text-white backdrop-blur-md">
               {t("garage.photoIndex", { n: idx + 1, total: urls.length })}
             </span>
           </>

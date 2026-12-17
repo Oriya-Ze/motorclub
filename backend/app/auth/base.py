@@ -2,6 +2,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from uuid import UUID
 
+from fastapi import HTTPException
+
 
 @dataclass
 class AuthUser:
@@ -44,6 +46,10 @@ class AuthProvider(ABC):
     @abstractmethod
     async def change_password(self, user_id: UUID, current_password: str, new_password: str) -> None:
         pass
+
+    async def verify_password(self, user_id: UUID, password: str) -> None:
+        """Raises 400 "Current password is incorrect" unless the password is the member's current one."""
+        raise HTTPException(status_code=501, detail="Password check is not available")
 
     @abstractmethod
     async def refresh_tokens(self, refresh_token: str, access_token: str | None = None) -> AuthTokens:

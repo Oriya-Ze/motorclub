@@ -115,6 +115,13 @@ class LocalAuthProvider(AuthProvider):
             detail="Password reset via code is only available with Cognito auth provider",
         )
 
+    async def verify_password(self, user_id: uuid.UUID, password: str) -> None:
+        user = await self._get_user_by_id(user_id)
+        if not user or not user.password_hash:
+            raise HTTPException(status_code=400, detail="Current password is incorrect")
+        if not _verify_password(password, user.password_hash):
+            raise HTTPException(status_code=400, detail="Current password is incorrect")
+
     async def change_password(self, user_id: uuid.UUID, current_password: str, new_password: str) -> None:
         user = await self._get_user_by_id(user_id)
         if not user or not user.password_hash:

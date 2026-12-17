@@ -174,6 +174,7 @@ const ar = {
     "privateAccount": "حساب خاص",
     "verified": "موثّق",
     "personalAccount": "حساب شخصي",
+    "notPublished": "لم يُنشر",
     "businessAccount": "حساب أعمال",
     "myBusiness": "عملي",
     "businessPage": "صفحة العمل",
@@ -287,6 +288,15 @@ const ar = {
   "currentPassword": "كلمة المرور الحالية",
   "newPassword": "كلمة المرور الجديدة",
   "passwordChanged": "تم تغيير كلمة المرور بنجاح",
+  "passwordChange": {
+    "open": "تغيير كلمة المرور",
+    "currentHint": "أولًا كلمة المرور الحالية، للتأكد من أنك أنت.",
+    "continue": "متابعة",
+    "checking": "جارٍ التحقق…",
+    "verified": "تم تأكيد كلمة المرور الحالية. اختر كلمة مرور جديدة.",
+    "save": "حفظ كلمة المرور",
+    "saving": "جارٍ الحفظ…"
+  },
   "alreadyBusiness": "لديك حساب أعمال بالفعل",
   "whatsNew": "ماذا تشارك اليوم؟",
   "composer": {
@@ -555,6 +565,9 @@ const ar = {
   "garage": {
     "nav": "الكراج",
     "myGarage": "مركباتي",
+    "seeAll": "كل المركبات",
+    "stripTitle": "المرآب",
+    "addByPlate": "إضافة مركبة حسب رقم اللوحة",
     "tools": "المركبات",
     "title": "مركباتي",
     "subtitle": "إدارة مركباتك",
@@ -692,6 +705,7 @@ const ar = {
     "unfollowVehicle": "إلغاء المتابعة",
     "followSuccess": "أنت تتابع هذه السيارة",
     "unfollowSuccess": "ألغيت متابعة هذه السيارة",
+    "byOwner": "لـ",
     "followersCount": "{{count}} متابِع",
     "followersCount_zero": "لا يوجد متابِعون",
     "followersCount_one": "متابِع واحد",
@@ -795,6 +809,8 @@ const ar = {
     "daysShort": "أيام",
     "title": "جواز المركبة",
     "onlyYou": "أنت فقط ترى هذا القسم",
+    "onlyYouShort": "أنت فقط",
+    "update": "تحديث",
     "tabs": {
       "overview": "ما التالي",
       "documents": "المستندات"

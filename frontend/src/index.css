@@ -568,3 +568,23 @@
   unicode-bidi: plaintext;
   text-align: start;
 }
+
+/* The create button: glass with a thin red frame and a red plus, quieter than a solid red tile. */
+@layer components {
+  .create-button {
+    background: hsl(0 0% 100% / 0.7);
+    border: 1.5px solid hsl(357 82% 47% / 0.6);
+    color: hsl(357 82% 45%);
+  }
+  .create-button:hover {
+    background: hsl(357 82% 47% / 0.08);
+  }
+  .dark .create-button {
+    background: hsl(0 0% 100% / 0.06);
+    border-color: hsl(357 82% 56% / 0.75);
+    color: hsl(357 82% 62%);
+  }
+  .dark .create-button:hover {
+    background: hsl(357 82% 56% / 0.14);
+  }
+}

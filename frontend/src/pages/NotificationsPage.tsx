@@ -7,7 +7,7 @@ import PageHeading from "@/components/PageHeading";
 import { Button } from "@/components/ui/Button";
 import { ListPageSkeleton } from "@/components/Skeleton";
 import { api, Notification } from "@/lib/api";
-import { cn, displayName } from "@/lib/utils";
+import { cn, formatRelativeTime, displayName } from "@/lib/utils";
 import { dateLocale } from "@/i18n";
 
 /** Colour of the icon tile: red for likes, amber for vehicle reminders, green for approvals, neutral otherwise. */
@@ -37,6 +37,26 @@ const iconMap: Record<string, typeof Bell> = {
   vehicle_removed: Car,
   vehicle_reminder: CalendarClock,
 };
+
+/** Today, yesterday, then one heading per earlier day, in the reader's language. */
+function groupByDay(items: Notification[], language: string) {
+  const rtf = new Intl.RelativeTimeFormat(dateLocale(language), { numeric: "auto" });
+  const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const today = startOfDay(new Date());
+  const groups: { label: string; items: Notification[] }[] = [];
+  for (const item of items) {
+    const created = new Date(item.created_at);
+    const daysAgo = Math.round((today - startOfDay(created)) / 86_400_000);
+    const label =
+      daysAgo <= 1
+        ? rtf.format(-daysAgo, "day")
+        : created.toLocaleDateString(dateLocale(language), { weekday: "long", day: "numeric", month: "long" });
+    const last = groups[groups.length - 1];
+    if (last && last.label === label) last.items.push(item);
+    else groups.push({ label, items: [item] });
+  }
+  return groups;
+}
 
 export default function NotificationsPage() {
   const { t, i18n } = useTranslation();
@@ -170,8 +190,11 @@ export default function NotificationsPage() {
           <p className="text-muted-foreground">{t("notifications.empty")}</p>
         </div>
       ) : (
-        <div className="space-y-2">
-          {feed.map((n: Notification) => {
+        <div className="space-y-4">
+          {groupByDay(feed, i18n.language).map((group) => (
+          <section key={group.label} aria-label={group.label} className="space-y-2">
+          <h2 className="text-sm font-black">{group.label}</h2>
+          {group.items.map((n: Notification) => {
             const Icon = iconMap[n.type] || Bell;
             const inner = (
               <>
@@ -184,7 +207,9 @@ export default function NotificationsPage() {
                     <p className="text-sm text-muted-foreground mt-0.5 truncate">{n.body}</p>
                   )}
                   <p className="text-xs text-muted-foreground mt-1">
-                    {new Date(n.created_at).toLocaleString("he-IL")}
+                    <time dateTime={n.created_at} title={new Date(n.created_at).toLocaleString(dateLocale(i18n.language))}>
+                      {formatRelativeTime(n.created_at, i18n.language)}
+                    </time>
                   </p>
                 </div>
                 {!n.is_read && (
@@ -206,6 +231,8 @@ export default function NotificationsPage() {
               </div>
             );
           })}
+          </section>
+          ))}
         </div>
       )}
     </div>

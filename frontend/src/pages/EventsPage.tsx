@@ -151,7 +151,7 @@ export default function EventsPage() {
               {t("leaveEvent")}
             </Button>
           ) : (
-            <Button size="sm" onClick={() => requireAccount("joinEvent") && joinEvent.mutate(event.id)} disabled={joinEvent.isPending}>
+            <Button className="w-full" onClick={() => requireAccount("joinEvent") && joinEvent.mutate(event.id)} disabled={joinEvent.isPending}>
               {t("joinEvent")}
             </Button>
           )}
@@ -159,6 +159,55 @@ export default function EventsPage() {
       </Card>
     );
   };
+
+  /** The design's list row: date tile, title, one line of details, and the join button at the end. */
+  const renderRow = (event: (typeof events)[number], ended: boolean) => {
+    const isCreator = user?.id === event.creator_id;
+    const when = new Date(event.event_date);
+    const locale = dateLocale(i18n.language);
+    return (
+      <li key={event.id} className={cn("glass-card flex min-w-0 items-center gap-3 rounded-[18px] px-3 py-3", ended && "opacity-70")}>
+        <span className="flex h-[52px] w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-primary/50 bg-primary/15 leading-tight" aria-hidden>
+          <b className="text-lg font-black">{when.toLocaleDateString(locale, { day: "numeric" })}</b>
+          <span className="text-[11px] font-semibold text-primary">{when.toLocaleDateString(locale, { month: "short" })}</span>
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-[15px] font-extrabold">{event.title}</h3>
+          <p className="truncate text-xs text-muted-foreground">
+            {formatEventWhen(event.event_date, event.event_end_date, t("eventForm.nextDayShort"))}
+            {event.location ? ` · ${event.location}` : ""}
+            {" · "}
+            {t("participantsCount", { count: event.participants_count })}
+          </p>
+        </div>
+        {isCreator && (
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm(t("confirmDeleteEvent"))) deleteEvent.mutate(event.id);
+            }}
+            disabled={deleteEvent.isPending}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            aria-label={t("deleteEvent")}
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        )}
+        {!ended &&
+          (event.is_joined ? (
+            <Button size="sm" variant="outline" className="shrink-0" onClick={() => leaveEvent.mutate(event.id)} disabled={leaveEvent.isPending}>
+              {t("leaveEvent")}
+            </Button>
+          ) : (
+            <Button size="sm" className="shrink-0" onClick={() => requireAccount("joinEvent") && joinEvent.mutate(event.id)} disabled={joinEvent.isPending}>
+              {t("joinEvent")}
+            </Button>
+          ))}
+      </li>
+    );
+  };
+
+  const [featured, ...laterEvents] = upcoming;
 
   return (
     <div className="space-y-6">
@@ -184,21 +233,20 @@ export default function EventsPage() {
       ) : (
         <>
           <section className="space-y-3">
-            <h2 className="text-sm font-semibold text-muted-foreground">{t("upcomingEvents")}</h2>
+            <h2 className="text-base font-black">{t("upcomingEvents")}</h2>
             {upcoming.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("noUpcomingEvents")}</p>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2">
-                {upcoming.map((event) => renderEvent(event, false))}
-              </div>
+              <>
+                {featured && renderEvent(featured, false)}
+                {laterEvents.length > 0 && <ul className="grid gap-2 sm:grid-cols-2">{laterEvents.map((event) => renderRow(event, false))}</ul>}
+              </>
             )}
           </section>
           {past.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-sm font-semibold text-muted-foreground">{t("pastEvents")}</h2>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {past.map((event) => renderEvent(event, true))}
-              </div>
+              <h2 className="text-base font-black">{t("pastEvents")}</h2>
+              <ul className="grid gap-2 sm:grid-cols-2">{past.map((event) => renderRow(event, true))}</ul>
             </section>
           )}
         </>

@@ -1,9 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { HelpCircle, Lightbulb, MessageSquare, ShoppingCart, Star, Wrench } from "lucide-react";
+import { ChevronLeft, HelpCircle, Lightbulb, MessageSquare, ShoppingCart, Star, Wrench } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import PageHeading from "@/components/PageHeading";
-import { Card, CardContent } from "@/components/ui/Card";
 import { ListPageSkeleton } from "@/components/Skeleton";
 import { api } from "@/lib/api";
 import { forumDescription, forumName } from "@/lib/forum";
@@ -24,31 +23,32 @@ export default function ForumsPage() {
   return (
     <div className="space-y-4">
       <PageHeading subtitle={t("forumsSubtitle")}>{t("forums")}</PageHeading>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <ul className="grid gap-2 sm:grid-cols-2">
         {forums.map((forum) => {
           const Icon = iconMap[forum.icon || "MessageSquare"] || MessageSquare;
+          const description = forumDescription(forum, i18n.language);
           return (
-            <Link key={forum.id} to={`/forums/${forum.id}`}>
-              <Card className="hover:shadow-glow transition-shadow cursor-pointer h-full">
-              <CardContent className="pt-6 flex gap-4">
-                <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-                  <Icon className="w-6 h-6 text-primary" />
-                </div>
-                <div>
-                  <h3 className="font-semibold">{forumName(forum, i18n.language)}</h3>
-                  {forumDescription(forum, i18n.language) && (
-                    <p className="text-sm text-muted-foreground mt-1">{forumDescription(forum, i18n.language)}</p>
-                  )}
-                  <p className="text-xs text-muted-foreground mt-2">
+            <li key={forum.id}>
+              <Link
+                to={`/forums/${forum.id}`}
+                className="glass-card flex min-h-[72px] items-center gap-3 rounded-[18px] px-3.5 py-3 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
+                  <Icon className="h-5 w-5" aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-extrabold">{forumName(forum, i18n.language)}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
                     {forum.topics_count} {t("topics")}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-            </Link>
+                    {description ? ` · ${description}` : ""}
+                  </span>
+                </span>
+                <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground ltr:rotate-180" aria-hidden />
+              </Link>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </div>
   );
 }

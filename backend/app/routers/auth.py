@@ -17,6 +17,7 @@ from app.schemas import (
     GoogleSignupComplete,
     GoogleSignupPending,
     ChangePasswordRequest,
+    VerifyPasswordRequest,
     ConfirmSignUpRequest,
     ForgotPasswordRequest,
     LoginRequest,
@@ -245,6 +246,19 @@ async def reset_password(body: ResetPasswordRequest, db: AsyncSession = Depends(
     provider = get_auth_provider(db)
     await provider.reset_password(body.email, body.code, body.new_password)
     return {"message": "Password reset successfully"}
+
+
+@router.post("/verify-password")
+async def verify_password(
+    body: VerifyPasswordRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user=Depends(get_current_user),
+):
+    """Settings › security: the current password is checked before the new-password fields open."""
+    await enforce_rate_limit(request, "auth:verify-password", identifier=str(user.id), limit=10, window_seconds=900)
+    await get_auth_provider(db).verify_password(user.id, body.password)
+    return {"ok": True}
 
 
 @router.post("/change-password")
