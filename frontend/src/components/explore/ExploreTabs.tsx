@@ -1,12 +1,11 @@
-import { ShoppingBag, Store, Warehouse } from "lucide-react";
+import { Users, Warehouse } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { EXPLORE_TABS, type ExploreTab } from "./types";
 
-const TAB_META: Record<ExploreTab, { icon: typeof ShoppingBag; labelKey: string }> = {
-  shop: { icon: ShoppingBag, labelKey: "marketplace" },
+const TAB_META: Record<ExploreTab, { icon: typeof Users; labelKey: string }> = {
   vehicles: { icon: Warehouse, labelKey: "exploreTabVehicles" },
-  businesses: { icon: Store, labelKey: "exploreTabBusinesses" },
+  community: { icon: Users, labelKey: "exploreTabCommunity" },
 };
 
 interface ExploreTabsProps {

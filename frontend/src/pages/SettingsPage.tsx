@@ -48,7 +48,7 @@ function Toggle({
         onClick={() => onChange(!checked)}
         className={cn(
           "relative w-11 h-6 rounded-full transition-colors shrink-0 mt-0.5",
-          checked ? "bg-primary" : "bg-muted"
+          checked ? "bg-primary" : "bg-foreground/20"
         )}
       >
         <span
@@ -225,7 +225,7 @@ export default function SettingsPage() {
                     "flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-colors shrink-0",
                     activeTab === tab
                       ? "bg-primary text-primary-foreground shadow-sm"
-                      : "bg-muted/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                      : "glass-card text-foreground/80 hover:text-foreground"
                   )}
                 >
                   <Icon className="w-4 h-4 shrink-0" />

@@ -3,7 +3,7 @@ import { HTMLAttributes, forwardRef } from "react";
 
 export const Card = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn("glass-card rounded-2xl", className)} {...props} />
+    <div ref={ref} className={cn("glass-card rounded-[20px]", className)} {...props} />
   )
 );
 Card.displayName = "Card";

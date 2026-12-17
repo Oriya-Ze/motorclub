@@ -3,8 +3,8 @@ export type Theme = "dark" | "light";
 const STORAGE_KEY = "motorclub_theme";
 
 const THEME_COLORS: Record<Theme, string> = {
-  dark: "#141418",
-  light: "#FAFAFA",
+  dark: "#0D0C10",
+  light: "#F7F5FA",
 };
 
 function updateThemeColorMeta(theme: Theme) {

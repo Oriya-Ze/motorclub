@@ -1,25 +1,47 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Hash, Search, Store, X } from "lucide-react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Calendar, ChevronLeft, ChevronRight, Hash, MessageSquare, Search, Users, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router-dom";
-import BusinessCard from "@/components/BusinessCard";
-import EmptyState from "@/components/EmptyState";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import ExploreSearchResults from "@/components/explore/ExploreSearchResults";
 import ExplorePhotoGrid from "@/components/explore/ExplorePhotoGrid";
-import LogoLoader from "@/components/LogoLoader";
-import { pageLoaders } from "@/lib/pageLoaders";
 import ExploreTabs from "@/components/explore/ExploreTabs";
 import ExploreVehicleGrid from "@/components/explore/ExploreVehicleGrid";
-import { parseExploreTab, type ExploreTab } from "@/components/explore/types";
+import { parseExploreTab, shopRedirectFor, type ExploreTab } from "@/components/explore/types";
 import PageHeading from "@/components/PageHeading";
-import { ListPageSkeleton } from "@/components/Skeleton";
 import { Input } from "@/components/ui/Input";
 import { api } from "@/lib/api";
 import { pickStoredImageUrl } from "@/lib/postMedia";
 
-// The shop is its own chunk, loaded with the shop tab.
-const Shop = lazy(pageLoaders.marketplace);
+/** Groups, forums and events: the community, reached from Explore. */
+function CommunityLinks() {
+  const { t } = useTranslation();
+  const links = [
+    { to: "/groups", icon: Users, title: t("groups"), body: t("groupsSubtitle") },
+    { to: "/forums", icon: MessageSquare, title: t("forums"), body: t("forumsSubtitle") },
+    { to: "/events", icon: Calendar, title: t("events"), body: t("eventsSubtitle") },
+  ];
+  return (
+    <div className="space-y-3">
+      {links.map(({ to, icon: Icon, title, body }) => (
+        <Link
+          key={to}
+          to={to}
+          className="glass-card flex items-center gap-3 rounded-2xl p-3.5 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
+            <Icon className="h-5 w-5" aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">{title}</span>
+            <span className="block text-sm text-muted-foreground">{body}</span>
+          </span>
+          <ChevronLeft className="h-5 w-5 shrink-0 text-muted-foreground ltr:rotate-180" aria-hidden />
+        </Link>
+      ))}
+    </div>
+  );
+}
 
 export default function ExplorePage() {
   const { t } = useTranslation();
@@ -48,12 +70,6 @@ export default function ExplorePage() {
   }, [searchText]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
-  const { data: businesses = [], isLoading: businessesLoading } = useQuery({
-    queryKey: ["services", "", ""],
-    queryFn: () => api.getServices({}),
-    enabled: tab === "businesses" && !searching,
-  });
-
   const { data: searchedVehicles = [], isLoading: searchLoading } = useQuery({
     queryKey: ["garage-search", vehicleSearch],
     queryFn: () => api.searchVehicles(vehicleSearch),
@@ -76,8 +92,6 @@ export default function ExplorePage() {
     const nextParams = new URLSearchParams(params);
     nextParams.set("tab", next);
     nextParams.delete("tag");
-    // The shop's own state (its "mine" tab) stays with the shop.
-    if (next !== "shop") nextParams.delete("mine");
     setParams(nextParams, { replace: true });
   };
 
@@ -86,6 +100,9 @@ export default function ExplorePage() {
     nextParams.delete("tag");
     setParams(nextParams, { replace: true });
   };
+
+  const shopPath = shopRedirectFor(params);
+  if (shopPath) return <Navigate to={shopPath} replace />;
 
   if (tag) {
     const imagePosts = tagPosts.filter((p) => p.image_urls?.[0]);
@@ -159,14 +176,6 @@ export default function ExplorePage() {
 
       <ExploreTabs active={tab} onChange={setTab} />
 
-      {tab === "shop" && (
-        <section>
-          <Suspense fallback={<LogoLoader />}>
-            <Shop embedded />
-          </Suspense>
-        </section>
-      )}
-
       {tab === "vehicles" && (
         <section className="space-y-3">
           <h2 className="font-display text-xl tracking-wide">{t("exploreGarages")}</h2>
@@ -195,22 +204,7 @@ export default function ExplorePage() {
         </section>
       )}
 
-      {tab === "businesses" && (
-        <section className="space-y-3">
-          <h2 className="font-display text-xl tracking-wide">{t("exploreBusinesses")}</h2>
-          {businessesLoading ? (
-            <ListPageSkeleton rows={3} />
-          ) : businesses.length === 0 ? (
-            <EmptyState icon={Store} title={t("noServices")} className="py-12" />
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {businesses.map((business) => (
-                <BusinessCard key={business.id} service={business} />
-              ))}
-            </div>
-          )}
-        </section>
-      )}
+      {tab === "community" && <CommunityLinks />}
 
       </>
       )}

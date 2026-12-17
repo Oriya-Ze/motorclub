@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Mail, MessageSquare, Send, X } from "lucide-react";
+import { ArrowRight, MessageSquare, Send, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -133,44 +132,6 @@ export function MessagesPanelProvider({ children }: { children: ReactNode }) {
         />
       )}
     </MessagesPanelContext.Provider>
-  );
-}
-
-export function MessagesSideButton() {
-  const { t } = useTranslation();
-  const { openMessages } = useMessagesPanel();
-
-  const { data: conversations = [] } = useQuery(conversationsQuery);
-
-  const unreadTotal = conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0);
-
-  return createPortal(
-    <button
-      type="button"
-      onClick={() => openMessages()}
-      className={cn(
-        "max-md:hidden fixed top-24 xl:top-36 start-0 z-[55] group",
-        "flex flex-col items-center justify-center gap-1.5 py-3 px-2.5 min-w-[3rem]",
-        "bg-card/95 backdrop-blur-md border border-primary/25 border-s-0",
-        "rounded-e-2xl shadow-glow",
-        "hover:border-primary/50 hover:bg-primary/5 transition-all duration-200",
-        unreadTotal > 0 && "border-primary/45"
-      )}
-      aria-label={t("messages")}
-    >
-      <span className="relative flex items-center justify-center w-9 h-9 rounded-xl bg-primary/10 group-hover:bg-primary/15 transition-colors">
-        <Mail className="w-[18px] h-[18px] text-primary" />
-        {unreadTotal > 0 && (
-          <span className="absolute -top-1 -end-1 min-w-[1.125rem] h-[1.125rem] px-0.5 bg-primary text-white text-[9px] font-bold rounded-full flex items-center justify-center ring-2 ring-card">
-            {unreadTotal > 9 ? "9+" : unreadTotal}
-          </span>
-        )}
-      </span>
-      <span className="text-[10px] font-semibold text-primary tracking-wide [writing-mode:vertical-rl] rotate-180">
-        {t("messages")}
-      </span>
-    </button>,
-    document.body
   );
 }
 

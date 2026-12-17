@@ -23,9 +23,7 @@ const CreateStoryPage = lazy(pageLoaders.createStory);
 const ExplorePage = lazy(pageLoaders.explore);
 const PostPage = lazy(pageLoaders.post);
 const BusinessProfilePage = lazy(pageLoaders.businessProfile);
-const GaragePage = lazy(pageLoaders.garage);
 const NotificationsPage = lazy(pageLoaders.notifications);
-const CommunityPage = lazy(pageLoaders.community);
 const GroupsPage = lazy(pageLoaders.groups);
 const GroupDetailPage = lazy(pageLoaders.groupDetail);
 const ForumsPage = lazy(pageLoaders.forums);
@@ -33,7 +31,7 @@ const ForumTopicsPage = lazy(pageLoaders.forumTopics);
 const ForumTopicPage = lazy(pageLoaders.forumTopic);
 const MessagesRedirect = lazy(pageLoaders.messages);
 const EventsPage = lazy(pageLoaders.events);
-const ServicesPage = lazy(pageLoaders.services);
+const ShopPage = lazy(pageLoaders.shop);
 const ProfilePage = lazy(pageLoaders.profile);
 const SettingsPage = lazy(pageLoaders.settings);
 const DeleteAccountPage = lazy(pageLoaders.deleteAccount);
@@ -45,12 +43,23 @@ const AdminConsole = lazy(() => import("@/pages/admin/AdminConsole"));
 /** A member who joined with Google finishes setup (username and terms) before anything else; the terms stay readable. */
 const SETUP_OPEN_PATHS = ["/auth", "/privacy-policy", "/terms-of-service", "/unsubscribe/vehicle-reminders"];
 
-/** The shop lives under Explore. Old /marketplace links (notifications, ?product=, ?mine=1, ?create=1) keep working. */
+/** The shop has its own page. Old /marketplace links (notifications, ?product=, ?mine=1, ?create=1) keep working. */
 function ShopRedirect() {
   const { search } = useLocation();
+  return <Navigate to={`/shop${search}`} replace />;
+}
+
+/** The business directory is the shop's second tab. */
+function ServicesRedirect() {
+  const { search } = useLocation();
   const params = new URLSearchParams(search);
-  params.set("tab", "shop");
-  return <Navigate to={`/explore?${params.toString()}`} replace />;
+  params.set("tab", "businesses");
+  return <Navigate to={`/shop?${params.toString()}`} replace />;
+}
+
+/** Groups, forums and events are reached from Explore's community tab. */
+function CommunityRedirect() {
+  return <Navigate to="/explore?tab=community" replace />;
 }
 
 /** The feed for visitors; a member's feed is the home page. */
@@ -70,7 +79,7 @@ function AccountSetupGate() {
 
 function WorkshopRedirect() {
   const { userId } = useParams();
-  return <Navigate to={userId ? `/services/${userId}` : "/services"} replace />;
+  return <Navigate to={userId ? `/services/${userId}` : "/shop?tab=businesses"} replace />;
 }
 
 export default function App() {
@@ -114,9 +123,10 @@ export default function App() {
           <Route path="explore" element={<ExplorePage />} />
           <Route path="posts/:postId" element={<PostPage />} />
           <Route path="profile/:userId" element={<ProfilePage />} />
-          <Route path="services" element={<ServicesPage />} />
+          <Route path="shop" element={<ShopPage />} />
+          <Route path="services" element={<ServicesRedirect />} />
           <Route path="services/:userId" element={<BusinessProfilePage />} />
-          <Route path="workshops" element={<Navigate to="/services" replace />} />
+          <Route path="workshops" element={<Navigate to="/shop?tab=businesses" replace />} />
           <Route path="workshops/:userId" element={<WorkshopRedirect />} />
           <Route path="marketplace" element={<ShopRedirect />} />
           <Route path="events" element={<EventsPage />} />
@@ -136,10 +146,10 @@ export default function App() {
           />
           <Route path="stories/:storyId" element={<StoryViewerPage />} />
           <Route element={<Layout />}>
-            <Route path="garage" element={<GaragePage />} />
+            <Route path="garage" element={<Navigate to="/profile?tab=garage" replace />} />
             <Route path="notifications" element={<NotificationsPage />} />
             <Route path="stories/create" element={<CreateStoryPage />} />
-            <Route path="community" element={<CommunityPage />} />
+            <Route path="community" element={<CommunityRedirect />} />
             <Route path="groups" element={<GroupsPage />} />
             <Route path="groups/:groupId" element={<GroupDetailPage />} />
             <Route path="messages" element={<MessagesRedirect />} />

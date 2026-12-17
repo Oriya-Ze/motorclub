@@ -3,26 +3,27 @@
 @tailwind utilities;
 
 @layer base {
+  /* Light: the same glass language on a pale warm ground, with the logo red. */
   :root {
-    --background: 0 0% 98%;
-    --foreground: 240 10% 10%;
+    --background: 270 20% 97%;
+    --foreground: 260 14% 9%;
     --card: 0 0% 100%;
-    --card-foreground: 240 10% 10%;
-    --primary: 0 92% 52%;
+    --card-foreground: 260 14% 9%;
+    --primary: 357 82% 47%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 0 10% 94%;
-    --secondary-foreground: 0 75% 45%;
-    --muted: 0 5% 96%;
-    --muted-foreground: 240 4% 46%;
-    --accent: 0 90% 55%;
+    --secondary: 357 40% 95%;
+    --secondary-foreground: 357 75% 40%;
+    --muted: 270 14% 93%;
+    --muted-foreground: 265 7% 38%;
+    --accent: 357 82% 50%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 100%;
-    --border: 240 6% 90%;
-    --input: 240 6% 90%;
-    --ring: 0 92% 52%;
+    --border: 270 10% 87%;
+    --input: 270 10% 85%;
+    --ring: 357 82% 50%;
     --radius: 1.25rem;
-    --shadow-glow: 0 0 32px hsl(var(--primary) / 0.3);
+    --shadow-glow: 0 6px 22px hsl(var(--primary) / 0.32);
     --surface-elevated: 0 0% 100%;
     --chrome: 0 0% 97%;
     --asphalt: 240 6% 93%;
@@ -32,25 +33,25 @@
   }
 
   .dark {
-    --background: 240 10% 8%;
+    --background: 255 13% 5%;
     --foreground: 0 0% 98%;
-    --card: 240 8% 12%;
+    --card: 270 10% 10%;
     --card-foreground: 0 0% 98%;
-    --primary: 0 92% 56%;
+    --primary: 357 82% 50%;
     --primary-foreground: 0 0% 100%;
     --secondary: 0 10% 18%;
     --secondary-foreground: 0 0% 98%;
-    --muted: 240 6% 18%;
-    --muted-foreground: 240 5% 65%;
-    --accent: 0 90% 58%;
+    --muted: 270 7% 17%;
+    --muted-foreground: 270 6% 74%;
+    --accent: 357 82% 56%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 62.8% 50%;
     --destructive-foreground: 0 0% 98%;
-    --border: 240 6% 20%;
-    --input: 240 6% 20%;
-    --ring: 0 92% 56%;
-    --shadow-glow: 0 0 32px hsl(var(--primary) / 0.3);
-    --surface-elevated: 240 8% 14%;
+    --border: 270 6% 22%;
+    --input: 270 6% 22%;
+    --ring: 357 82% 56%;
+    --shadow-glow: 0 0 24px hsl(var(--primary) / 0.45);
+    --surface-elevated: 270 9% 13%;
     --chrome: 240 10% 10%;
     --asphalt: 240 8% 16%;
     --ambient-brand: 0 92% 56%;
@@ -95,18 +96,18 @@
 
   .gradient-bg {
     background:
-      radial-gradient(ellipse at 88% 6%, hsl(var(--ambient-brand) / 0.055) 0%, transparent 52%),
-      radial-gradient(ellipse at 8% 88%, hsl(var(--ambient-slate) / 0.07) 0%, transparent 55%),
-      radial-gradient(ellipse at 52% 108%, hsl(var(--ambient-amber) / 0.045) 0%, transparent 48%),
+      radial-gradient(ellipse 70% 45% at 65% -5%, hsl(357 85% 62% / 0.16) 0%, transparent 75%),
+      radial-gradient(ellipse 50% 40% at 0% 100%, hsl(357 70% 70% / 0.08) 0%, transparent 70%),
       hsl(var(--background));
+    background-attachment: fixed;
   }
 
   .dark .gradient-bg {
     background:
-      radial-gradient(ellipse at 88% 6%, hsl(var(--ambient-brand) / 0.1) 0%, transparent 50%),
-      radial-gradient(ellipse at 8% 88%, hsl(var(--ambient-slate) / 0.14) 0%, transparent 52%),
-      radial-gradient(ellipse at 52% 108%, hsl(var(--ambient-amber) / 0.08) 0%, transparent 46%),
+      radial-gradient(ellipse 70% 45% at 65% -5%, hsl(355 60% 21% / 0.95) 0%, hsl(345 30% 8% / 0.6) 55%, transparent 80%),
+      radial-gradient(ellipse 50% 40% at 0% 100%, hsl(355 50% 14% / 0.35) 0%, transparent 70%),
       hsl(var(--background));
+    background-attachment: fixed;
   }
 
   .auth-screen {
@@ -137,21 +138,23 @@
   }
 
   .glass-card {
-    border: 1px solid hsl(var(--border) / 0.55);
-    background: hsl(var(--card) / 0.58);
-    backdrop-filter: blur(20px) saturate(160%);
-    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid hsl(260 20% 20% / 0.09);
+    background: hsl(var(--card) / 0.72);
+    backdrop-filter: blur(16px) saturate(160%);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
     box-shadow:
       0 8px 32px hsl(var(--foreground) / 0.07),
       inset 0 1px 0 hsl(0 0% 100% / 0.45);
   }
 
   .dark .glass-card {
-    background: hsl(var(--card) / 0.5);
-    border-color: hsl(var(--border) / 0.65);
+    background: hsl(var(--card) / 0.55);
+    border-color: hsl(0 0% 100% / 0.12);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
     box-shadow:
       0 8px 32px hsl(0 0% 0% / 0.35),
-      inset 0 1px 0 hsl(0 0% 100% / 0.07);
+      inset 0 1px 0 hsl(0 0% 100% / 0.06);
   }
 
   .feed-post-card {
@@ -173,13 +176,8 @@
   }
 
   .dark .feed-post-card {
-    border-color: hsl(var(--border) / 0.65);
-    background: linear-gradient(
-      155deg,
-      hsl(var(--card) / 0.48) 0%,
-      hsl(220 12% 16% / 0.42) 50%,
-      hsl(var(--card) / 0.38) 100%
-    );
+    border-color: hsl(0 0% 100% / 0.12);
+    background: hsl(var(--card) / 0.55);
     box-shadow:
       0 10px 36px hsl(0 0% 0% / 0.34),
       0 1px 0 hsl(0 0% 100% / 0.07) inset;
@@ -209,9 +207,11 @@
     background-color: hsl(var(--asphalt));
   }
 
+  /* Headings: Heebo at its heaviest, as in the design (it has Hebrew and Arabic-friendly Latin). */
   .font-display {
-    font-family: "Bebas Neue", sans-serif;
-    letter-spacing: 0.02em;
+    font-family: "Heebo", sans-serif;
+    font-weight: 900;
+    letter-spacing: 0;
   }
 
   .page-enter {
@@ -432,136 +432,6 @@
     }
   }
 
-  /* The create button is drawn once and stays still. It floats over the scrolling feed, and any looping
-     animation here kept the browser repainting every frame, which made scrolling heavy on phones. */
-  .create-fab-wrap {
-    display: grid;
-    place-items: center;
-    width: 4.75rem;
-    height: 4.75rem;
-    pointer-events: none;
-  }
-
-  .create-fab-wrap > .create-fab {
-    pointer-events: auto;
-  }
-
-  .create-fab__electric {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-    pointer-events: none;
-  }
-
-  .create-fab__flow {
-    fill: none;
-    stroke: url(#createFabFlowGrad);
-    stroke-width: 1.6;
-    stroke-linecap: round;
-    opacity: 0.38;
-  }
-
-  .create-fab__flow--a {
-    stroke-dasharray: 6 94;
-  }
-
-  .create-fab__flow--b {
-    stroke-dasharray: 3 18 2 77;
-    opacity: 0.28;
-  }
-
-  .create-fab__flow--c {
-    stroke-dasharray: 1.5 48 1 49.5;
-    opacity: 0.22;
-    stroke-dashoffset: -32;
-  }
-
-  .create-fab {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    border: 1px solid hsl(0 0% 100% / 0.12);
-    background: hsl(0 0% 100% / 0.02);
-    backdrop-filter: saturate(1.22) contrast(1.06) brightness(1.03);
-    -webkit-backdrop-filter: saturate(1.22) contrast(1.06) brightness(1.03);
-    box-shadow:
-      0 2px 14px hsl(25 95% 55% / 0.08),
-      inset 0 1px 0 hsl(0 0% 100% / 0.14);
-  }
-
-  .create-fab__distort {
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    overflow: hidden;
-    background:
-      linear-gradient(
-        135deg,
-        hsl(45 90% 68% / 0.07) 0%,
-        transparent 42%,
-        hsl(25 85% 58% / 0.06) 100%
-      );
-    backdrop-filter: saturate(1.32) contrast(1.12) brightness(1.05);
-    -webkit-backdrop-filter: saturate(1.32) contrast(1.12) brightness(1.05);
-    filter: url(#createFabDistort);
-  }
-
-  .create-fab__distort::before {
-    content: "";
-    position: absolute;
-    inset: -35%;
-    background: repeating-linear-gradient(
-      118deg,
-      transparent 0px,
-      transparent 52px,
-      hsl(48 100% 70% / 0.05) 56px,
-      transparent 60px
-    );
-    mix-blend-mode: soft-light;
-  }
-
-  .dark .create-fab {
-    border-color: hsl(0 0% 100% / 0.08);
-    background: hsl(0 0% 100% / 0.015);
-    backdrop-filter: saturate(1.1) brightness(1.04);
-    -webkit-backdrop-filter: saturate(1.1) brightness(1.04);
-    box-shadow:
-      0 2px 16px hsl(25 95% 50% / 0.1),
-      inset 0 1px 0 hsl(0 0% 100% / 0.05);
-  }
-
-  .dark .create-fab__distort {
-    background:
-      linear-gradient(
-        135deg,
-        hsl(45 90% 68% / 0.05) 0%,
-        transparent 42%,
-        hsl(25 85% 58% / 0.04) 100%
-      );
-  }
-
-  .create-fab__icon {
-    position: relative;
-    z-index: 2;
-    color: hsl(25 95% 42%);
-    filter: drop-shadow(0 0 8px hsl(38 100% 55% / 0.75));
-  }
-
-  .dark .create-fab__icon {
-    color: hsl(45 100% 92%);
-    filter: drop-shadow(0 0 10px hsl(25 95% 55% / 0.85));
-  }
-
-  .create-fab:active {
-    backdrop-filter: saturate(1.22) brightness(1.04);
-    -webkit-backdrop-filter: saturate(1.22) brightness(1.04);
-    box-shadow:
-      0 1px 10px hsl(25 95% 55% / 0.12),
-      inset 0 1px 0 hsl(0 0% 100% / 0.08);
-  }
 }
 
 /* Landing page graphics */

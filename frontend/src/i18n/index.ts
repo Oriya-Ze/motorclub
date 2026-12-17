@@ -502,6 +502,12 @@ const resources = {
       exploreTabVehicles: "רכבים",
       exploreTabTags: "האשטאגים",
       exploreTabBusinesses: "עסקים",
+      exploreTabCommunity: "קהילה",
+      shopSubtitle: "מוצרים ועסקים מהקהילה",
+      shopTabProducts: "מוצרים",
+      shopTabBusinesses: "עסקים",
+      shopSearchProducts: "חיפוש מוצרים",
+      shopSearchBusinesses: "חיפוש עסקים ושירותים",
       exploreBusinesses: "עסקים מהקהילה",
       exploreSearch: {
         label: "חיפוש בגילוי",
@@ -769,6 +775,7 @@ const resources = {
         suggestions: "חברים לתיוג",
       },
       passport: {
+        daysShort: "ימים",
         title: "דרכון הרכב",
         onlyYou: "רק אתה רואה את החלק הזה",
         tabs: { overview: "מה הלאה", documents: "מסמכים" },
@@ -2023,6 +2030,12 @@ const resources = {
       exploreTabVehicles: "Cars",
       exploreTabTags: "Hashtags",
       exploreTabBusinesses: "Businesses",
+      exploreTabCommunity: "Community",
+      shopSubtitle: "Products and businesses from the community",
+      shopTabProducts: "Products",
+      shopTabBusinesses: "Businesses",
+      shopSearchProducts: "Search products",
+      shopSearchBusinesses: "Search businesses and services",
       exploreBusinesses: "Businesses from the community",
       exploreSearch: {
         label: "Search Explore",
@@ -2284,6 +2297,7 @@ const resources = {
         suggestions: "Members to tag",
       },
       passport: {
+        daysShort: "days",
         title: "Vehicle passport",
         onlyYou: "Only you can see this",
         tabs: { overview: "What's next", documents: "Documents" },

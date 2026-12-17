@@ -15,9 +15,7 @@ export const pageLoaders = {
   explore: () => import("@/pages/ExplorePage"),
   post: () => import("@/pages/PostPage"),
   businessProfile: () => import("@/pages/BusinessProfilePage"),
-  garage: () => import("@/pages/GaragePage"),
   notifications: () => import("@/pages/NotificationsPage"),
-  community: () => import("@/pages/CommunityPage"),
   groups: () => import("@/pages/GroupsPage"),
   groupDetail: () => import("@/pages/GroupDetailPage"),
   forums: () => import("@/pages/ForumsPage"),
@@ -27,6 +25,7 @@ export const pageLoaders = {
   events: () => import("@/pages/EventsPage"),
   marketplace: () => import("@/pages/MarketplacePage"),
   services: () => import("@/pages/ServicesPage"),
+  shop: () => import("@/pages/ShopPage"),
   profile: () => import("@/pages/ProfilePage"),
   settings: () => import("@/pages/SettingsPage"),
   deleteAccount: () => import("@/pages/DeleteAccountPage"),
@@ -35,14 +34,12 @@ export const pageLoaders = {
 
 const loadersByPath: Record<string, () => Promise<unknown>> = {
   "/explore": pageLoaders.explore,
-  "/garage": pageLoaders.garage,
   "/notifications": pageLoaders.notifications,
-  "/community": pageLoaders.community,
   "/groups": pageLoaders.groups,
   "/forums": pageLoaders.forums,
   "/events": pageLoaders.events,
   "/marketplace": pageLoaders.marketplace,
-  "/services": pageLoaders.services,
+  "/shop": pageLoaders.shop,
   "/profile": pageLoaders.profile,
   "/settings": pageLoaders.settings,
 };

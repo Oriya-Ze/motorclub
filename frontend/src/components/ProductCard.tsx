@@ -34,7 +34,7 @@ export default function ProductCard({
   // Product photos are square and always fill the frame. A car for sale shows its (wide) vehicle photos as before.
   const fit = product.vehicle_id ? "smart" : "cover";
   return (
-    <article className={cn("flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card", className)}>
+    <article className={cn("flex h-full flex-col overflow-hidden rounded-[18px] glass-card", className)}>
       <div className={cn("relative aspect-square overflow-hidden", image ? "bg-black" : "bg-muted/40")}>
         {image ? (
           imageSrc ? (

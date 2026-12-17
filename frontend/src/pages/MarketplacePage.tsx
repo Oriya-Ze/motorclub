@@ -19,8 +19,11 @@ import { useRequireAccount } from "@/components/GuestPrompt";
 
 const CATEGORIES = ["vehicles", "spareParts", "accessories", "other"] as const;
 
-/** The shop. Since it moved under Explore it is shown there as a tab (embedded); /marketplace redirects to it. */
-export default function MarketplacePage({ embedded = false }: { embedded?: boolean }) {
+/**
+ * The products of the shop. It is shown inside the shop page (embedded), whose search box passes `query`;
+ * /marketplace redirects there.
+ */
+export default function MarketplacePage({ embedded = false, query }: { embedded?: boolean; query?: string }) {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [category, setCategory] = useState<string>("");
@@ -29,7 +32,9 @@ export default function MarketplacePage({ embedded = false }: { embedded?: boole
   const [showCreate, setShowCreate] = useState(false);
   const queryClient = useQueryClient();
 
-  const [queryText, setQueryText] = useState("");
+  const [ownQueryText, setQueryText] = useState("");
+  // The shop page has one search for both tabs; on its own, this page keeps its own box.
+  const queryText = query ?? ownQueryText;
   const [sort, setSort] = useState("newest");
   const [condition, setCondition] = useState("");
   const [seller, setSeller] = useState("");
@@ -79,28 +84,8 @@ export default function MarketplacePage({ embedded = false }: { embedded?: boole
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  if (isLoading && !mine) {
-    return <CardGridSkeleton count={8} className={cn("grid-cols-2 gap-3 sm:grid-cols-3", !embedded && "lg:grid-cols-4 xl:grid-cols-5")} />;
-  }
-
-  return (
-    <div className={cn("space-y-4", !embedded && "pb-20 md:pb-6")}>
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          {embedded ? (
-            <h2 className="font-display text-xl tracking-wide">{t("productEditor.shopTitle")}</h2>
-          ) : (
-            <PageHeading>{t("productEditor.shopTitle")}</PageHeading>
-          )}
-          <p className="text-sm text-muted-foreground">{t("productEditor.shopBody")}</p>
-        </div>
-        <Button size="sm" onClick={() => requireAccount("publish") && setShowCreate(true)}>
-          {t("productEditor.publish")}
-        </Button>
-      </div>
-
-      {user && (
-      <div role="tablist" aria-label={t("productEditor.shopTitle")} className="inline-flex rounded-xl border border-border bg-card/50 p-1">
+  const mineTabs = (
+      <div role="tablist" aria-label={t("productEditor.shopTitle")} className="inline-flex rounded-xl glass-card p-1">
         {[false, true].map((value) => (
           <button
             key={String(value)}
@@ -117,32 +102,61 @@ export default function MarketplacePage({ embedded = false }: { embedded?: boole
           </button>
         ))}
       </div>
+  );
+
+  if (isLoading && !mine) {
+    return <CardGridSkeleton count={8} className={cn("grid-cols-2 gap-3 sm:grid-cols-3", !embedded && "lg:grid-cols-4 xl:grid-cols-5")} />;
+  }
+
+  return (
+    <div className={cn("space-y-4", !embedded && "pb-20 md:pb-6")}>
+      {embedded ? (
+        <div className="flex items-center justify-between gap-3">
+          {user ? mineTabs : <span />}
+          <Button size="sm" onClick={() => requireAccount("publish") && setShowCreate(true)}>
+            {t("productEditor.publish")}
+          </Button>
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <PageHeading>{t("productEditor.shopTitle")}</PageHeading>
+              <p className="text-sm text-muted-foreground">{t("productEditor.shopBody")}</p>
+            </div>
+            <Button size="sm" onClick={() => requireAccount("publish") && setShowCreate(true)}>
+              {t("productEditor.publish")}
+            </Button>
+          </div>
+          {user && mineTabs}
+        </>
       )}
+
 
       {mine ? (
         <MyProducts />
       ) : (
       <>
       <div className="flex flex-wrap gap-2">
-        <input
+        {query === undefined && <input
           value={queryText}
           onChange={(event) => setQueryText(event.target.value)}
           placeholder={t("productEditor.search")}
           aria-label={t("productEditor.search")}
-          className="h-10 min-w-48 flex-1 rounded-xl border border-border bg-background px-3 text-sm"
-        />
-        <select value={condition} onChange={(event) => setCondition(event.target.value)} aria-label={t("productEditor.conditionLabel")} className="h-10 rounded-xl border border-border bg-background px-2 text-sm">
+          className="h-10 min-w-48 flex-1 rounded-xl glass-card px-3 text-sm"
+        />}
+        <select value={condition} onChange={(event) => setCondition(event.target.value)} aria-label={t("productEditor.conditionLabel")} className="h-10 rounded-xl glass-card px-2 text-sm">
           <option value="">{t("productEditor.conditionLabel")}</option>
           <option value="new">{t("productEditor.condition.new")}</option>
           <option value="used">{t("productEditor.condition.used")}</option>
           <option value="refurbished">{t("productEditor.condition.refurbished")}</option>
         </select>
-        <select value={seller} onChange={(event) => setSeller(event.target.value)} aria-label={t("productEditor.sellerType")} className="h-10 rounded-xl border border-border bg-background px-2 text-sm">
+        <select value={seller} onChange={(event) => setSeller(event.target.value)} aria-label={t("productEditor.sellerType")} className="h-10 rounded-xl glass-card px-2 text-sm">
           <option value="">{t("productEditor.sellerType")}</option>
           <option value="business">{t("productEditor.sellerBusiness")}</option>
           <option value="personal">{t("productEditor.sellerPersonal")}</option>
         </select>
-        <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label={t("productEditor.sort")} className="h-10 rounded-xl border border-border bg-background px-2 text-sm">
+        <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label={t("productEditor.sort")} className="h-10 rounded-xl glass-card px-2 text-sm">
           <option value="newest">{t("productEditor.sortNewest")}</option>
           <option value="price_asc">{t("productEditor.sortPriceAsc")}</option>
           <option value="price_desc">{t("productEditor.sortPriceDesc")}</option>
@@ -154,8 +168,8 @@ export default function MarketplacePage({ embedded = false }: { embedded?: boole
         <button
           onClick={() => setCategory("")}
           className={cn(
-            "shrink-0 px-3 py-1.5 rounded-full text-sm border transition-colors",
-            !category ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:bg-muted/50"
+            "shrink-0 min-h-9 px-3.5 rounded-xl text-sm font-semibold border transition-colors",
+            !category ? "bg-primary text-primary-foreground border-primary" : "glass-card text-foreground/80 hover:text-foreground"
           )}
         >
           {t("allCategories")}
@@ -165,8 +179,8 @@ export default function MarketplacePage({ embedded = false }: { embedded?: boole
             key={cat}
             onClick={() => setCategory(cat)}
             className={cn(
-              "shrink-0 px-3 py-1.5 rounded-full text-sm border transition-colors",
-              category === cat ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:bg-muted/50"
+              "shrink-0 min-h-9 px-3.5 rounded-xl text-sm font-semibold border transition-colors",
+              category === cat ? "bg-primary text-primary-foreground border-primary" : "glass-card text-foreground/80 hover:text-foreground"
             )}
           >
             {t(`categories.${cat}`)}

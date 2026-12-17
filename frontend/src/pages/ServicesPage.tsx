@@ -14,12 +14,14 @@ import { api } from "@/lib/api";
 import { BUSINESS_CATEGORIES } from "@/lib/businessProfile";
 import { cn } from "@/lib/utils";
 
-export default function ServicesPage() {
+/** The business directory. Inside the shop page (embedded) the shop's search box passes `query`. */
+export default function ServicesPage({ embedded = false, query }: { embedded?: boolean; query?: string }) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const isBusiness = user?.account_type === "business";
   const [showCreate, setShowCreate] = useState(false);
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [ownSearch, setDebouncedSearch] = useState("");
+  const debouncedSearch = query ?? ownSearch;
   const [category, setCategory] = useState("");
 
   const handleDebouncedSearch = useCallback((value: string) => {
@@ -43,12 +45,14 @@ export default function ServicesPage() {
   if (isPending && services.length === 0) return <ListPageSkeleton rows={3} />;
 
   return (
-    <div className="space-y-5 pb-20 md:pb-6">
-      <div className="flex items-start justify-between gap-3">
+    <div className={cn("space-y-5", !embedded && "pb-20 md:pb-6")}>
+      <div className={cn("flex items-start justify-between gap-3", embedded && !isBusiness && "hidden")}>
+        {embedded ? <span /> : (
         <div>
           <h1 className="text-2xl font-display tracking-wide">{t("services")}</h1>
           <p className="text-sm text-muted-foreground mt-1">{t("servicesSubtitle")}</p>
         </div>
+        )}
         {isBusiness && (
           <Button size="sm" className="shrink-0 gap-1.5" onClick={() => setShowCreate(true)}>
             <Plus className="w-4 h-4" aria-hidden />
@@ -58,15 +62,15 @@ export default function ServicesPage() {
       </div>
       {showCreate && <CreateServiceDialog onClose={() => setShowCreate(false)} />}
 
-      <ServicesSearchBar onDebouncedChange={handleDebouncedSearch} />
+      {query === undefined && <ServicesSearchBar onDebouncedChange={handleDebouncedSearch} />}
 
       <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
         <button
           type="button"
           onClick={() => setCategory("")}
           className={cn(
-            "shrink-0 px-3 py-1.5 rounded-full text-sm border transition-colors",
-            !category ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:bg-muted/50"
+            "shrink-0 min-h-9 px-3.5 rounded-xl text-sm font-semibold border transition-colors",
+            !category ? "bg-primary text-primary-foreground border-primary" : "glass-card text-foreground/80 hover:text-foreground"
           )}
         >
           {t("workshops.allSpecialties")}
@@ -77,8 +81,8 @@ export default function ServicesPage() {
             type="button"
             onClick={() => setCategory(type)}
             className={cn(
-              "shrink-0 px-3 py-1.5 rounded-full text-sm border transition-colors",
-              category === type ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:bg-muted/50"
+              "shrink-0 min-h-9 px-3.5 rounded-xl text-sm font-semibold border transition-colors",
+              category === type ? "bg-primary text-primary-foreground border-primary" : "glass-card text-foreground/80 hover:text-foreground"
             )}
           >
             {t(`businessCategories.${type}`)}

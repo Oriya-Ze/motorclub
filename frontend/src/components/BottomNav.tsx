@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Compass, Home, User, Users } from "lucide-react";
+import { Compass, Home, Plus, ShoppingBag, User } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { NavLink, useLocation } from "react-router-dom";
 import { prefetchRoute } from "@/lib/prefetch";
@@ -10,54 +10,60 @@ type NavItem = {
   icon: typeof Home;
   labelKey: string;
   end?: boolean;
-  matchPrefixes?: string[];
+  /** Other pages that belong to this tab. */
+  alsoActive?: string[];
 };
 
-const NAV_ITEMS: NavItem[] = [
+const START: NavItem[] = [
   { to: "/", icon: Home, labelKey: "feed", end: true },
-  { to: "/explore", icon: Compass, labelKey: "explore" },
-  { to: "/community", icon: Users, labelKey: "community", matchPrefixes: ["/community"] },
-  { to: "/profile", icon: User, labelKey: "profile.nav" },
+  { to: "/explore", icon: Compass, labelKey: "explore", alsoActive: ["/groups", "/forums", "/events"] },
+];
+const END: NavItem[] = [
+  { to: "/shop", icon: ShoppingBag, labelKey: "marketplace", alsoActive: ["/services/"] },
+  { to: "/profile", icon: User, labelKey: "profile.nav", alsoActive: ["/vehicles/"] },
 ];
 
-export default function BottomNav() {
+/** The phone's bottom bar: feed, explore, publish in the middle, shop and profile. It floats over the page. */
+export default function BottomNav({ onCreate }: { onCreate: () => void }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const location = useLocation();
+  const { pathname } = useLocation();
+
+  const item = ({ to, icon: Icon, labelKey, end, alsoActive }: NavItem) => (
+    <NavLink
+      key={to}
+      to={to}
+      end={end}
+      onTouchStart={() => prefetchRoute(queryClient, to)}
+      className={({ isActive }) => {
+        const active = isActive || (alsoActive?.some((prefix) => pathname === prefix || pathname.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`)) ?? false);
+        return cn(
+          "flex flex-1 flex-col items-center justify-center gap-0.5 min-h-[48px] min-w-[44px] rounded-2xl transition-colors",
+          active ? "text-primary" : "text-foreground/75 hover:text-foreground",
+        );
+      }}
+    >
+      <Icon className="w-[22px] h-[22px] shrink-0" aria-hidden />
+      <span className="text-[11px] font-semibold leading-none">{t(labelKey)}</span>
+    </NavLink>
+  );
 
   return (
     <nav
-      className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t border-border/50 bg-background/92 backdrop-blur-xl pb-safe"
+      className="md:hidden fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 h-16 rounded-[22px] glass-card"
       aria-label={t("mainNav")}
     >
-      <div className="mx-auto flex h-16 max-w-lg items-stretch px-2">
-        {NAV_ITEMS.map(({ to, icon: Icon, labelKey, end, matchPrefixes }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            onTouchStart={() => prefetchRoute(queryClient, to)}
-            className={({ isActive }) => {
-              const active =
-                isActive ||
-                (matchPrefixes?.some(
-                  (prefix) =>
-                    location.pathname === prefix || location.pathname.startsWith(`${prefix}/`),
-                ) ??
-                  false) ||
-                (to === "/community" &&
-                  (location.pathname.startsWith("/groups") ||
-                    location.pathname.startsWith("/forums")));
-              return cn(
-                "flex flex-1 flex-col items-center justify-center gap-1 min-h-[44px] min-w-[44px] rounded-xl transition-colors",
-                active ? "text-primary" : "text-muted-foreground",
-              );
-            }}
-          >
-            <Icon className="w-5 h-5 shrink-0" aria-hidden />
-            <span className="text-[11px] font-medium leading-none">{t(labelKey)}</span>
-          </NavLink>
-        ))}
+      <div className="mx-auto flex h-full max-w-lg items-center gap-1 px-2">
+        {START.map(item)}
+        <button
+          type="button"
+          onClick={onCreate}
+          aria-label={t("create")}
+          className="flex h-12 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-glow active:scale-95 transition-transform"
+        >
+          <Plus className="h-6 w-6" strokeWidth={2.5} aria-hidden />
+        </button>
+        {END.map(item)}
       </div>
     </nav>
   );

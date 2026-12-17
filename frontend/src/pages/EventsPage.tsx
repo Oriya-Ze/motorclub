@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Calendar, MapPin, Plus, Trash2, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { cn } from "@/lib/utils";
+import { dateLocale } from "@/i18n";
 import { toast } from "sonner";
 import CreateEventModal from "@/components/CreateEventModal";
 import PageHeading from "@/components/PageHeading";
@@ -31,7 +33,7 @@ function formatEventWhen(start: string, end?: string | null, nextDayLabel = "(+1
 }
 
 export default function EventsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const requireAccount = useRequireAccount();
   const queryClient = useQueryClient();
@@ -87,9 +89,10 @@ export default function EventsPage() {
 
   const renderEvent = (event: (typeof events)[number], ended: boolean) => {
     const isCreator = user?.id === event.creator_id;
+    const when = new Date(event.event_date);
     return (
-      <Card key={event.id}>
-        <CardContent className="pt-6 space-y-3">
+      <Card key={event.id} className={cn("rounded-[22px]", ended && "opacity-75")}>
+        <CardContent className="pt-5 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs px-2 py-1 rounded-lg bg-primary/10 text-primary font-medium">
               {t(`eventTypes.${event.event_type as "meetup"}`)}
@@ -115,7 +118,13 @@ export default function EventsPage() {
               </span>
             </div>
           </div>
-          <h3 className="font-semibold text-lg">{event.title}</h3>
+          <div className="flex items-center gap-3">
+            <span className="flex h-[52px] w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-primary/50 bg-primary/15 leading-tight" aria-hidden>
+              <b className="text-lg font-black">{when.toLocaleDateString(dateLocale(i18n.language), { day: "numeric" })}</b>
+              <span className="text-[11px] font-semibold text-primary">{when.toLocaleDateString(dateLocale(i18n.language), { month: "short" })}</span>
+            </span>
+            <h3 className="font-bold text-lg leading-snug">{event.title}</h3>
+          </div>
           {event.description && (
             <p className="user-text text-sm text-muted-foreground">{event.description}</p>
           )}

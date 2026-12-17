@@ -114,80 +114,73 @@ export default function ProfilePage() {
 
   return (
     <div className="max-w-lg mx-auto space-y-6">
-      <Card>
-        <CardContent className="pt-6">
-          <div className="flex flex-col sm:flex-row sm:items-start gap-6">
-            <div className="shrink-0 mx-auto sm:mx-0">
-              <Avatar user={profile} size="2xl" preview className="border-2 border-primary/30" />
-            </div>
-
-            <div className="flex-1 text-center sm:text-start space-y-3">
-              <div>
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                  <h1 className="text-2xl font-display tracking-wide">{displayName(profile)}</h1>
-                  {!isOwnProfile && profileUserId && (
-                    <button type="button" className="text-xs text-muted-foreground underline" onClick={() => requireAccount("report") && setReporting(true)}>{t("reports.title")}</button>
-                  )}
-                  {profile.is_verified && (
-                    <span className="inline-flex items-center gap-1 text-primary text-sm">
-                      <VerifiedBadge className="w-5 h-5" />
-                      {t("profile.verified")}
-                    </span>
-                  )}
-                </div>
-                <p className="text-muted-foreground">{formatHandle(profile)}</p>
-                {profile.bio ? <p className="user-text mt-1.5 max-w-md text-sm text-foreground/85">{profile.bio}</p> : null}
-                {profile.profile_public === false && (
-                  <p className="text-xs text-muted-foreground mt-1">{t("profile.privateAccount")}</p>
+      <Card className="rounded-[22px]">
+        <CardContent className="p-4 sm:p-5 space-y-3">
+          <div className="flex items-center gap-4">
+            <Avatar user={profile} size="xl" preview className="ring-2 ring-primary ring-offset-2 ring-offset-background" />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <h1 className="text-xl sm:text-2xl font-display leading-tight">{displayName(profile)}</h1>
+                {profile.is_verified && (
+                  <span className="inline-flex items-center gap-1 text-primary text-xs font-bold">
+                    <VerifiedBadge className="w-4 h-4" />
+                    {t("profile.verified")}
+                  </span>
                 )}
               </div>
-
-              <span className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg bg-primary/10 text-primary font-medium">
-                <UserIcon className="w-3.5 h-3.5" />
+              <p className="text-sm text-muted-foreground">{formatHandle(profile)}</p>
+              <span className="mt-1 inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-primary/12 text-primary font-semibold">
+                <UserIcon className="w-3 h-3" />
                 {accountTypeLabel}
               </span>
-
-              <div className="flex items-center justify-center sm:justify-start gap-6 pt-2">
-                <div className="text-center">
-                  <p className="text-xl font-bold">{postCount}</p>
-                  <p className="text-xs text-muted-foreground">{t("profile.posts")}</p>
-                </div>
-                <button type="button" onClick={() => setFollowList("followers")} className="text-center">
-                  <p className="text-xl font-bold">{followersData?.count ?? 0}</p>
-                  <p className="text-xs text-muted-foreground">{t("profile.followers")}</p>
-                </button>
-                <button type="button" onClick={() => setFollowList("following")} className="text-center">
-                  <p className="text-xl font-bold">{followingData?.count ?? 0}</p>
-                  <p className="text-xs text-muted-foreground">{t("profile.following")}</p>
-                </button>
-              </div>
-
-              <div className="pt-2 flex flex-wrap gap-2 justify-center sm:justify-start">
-                {isOwnProfile ? (
-                  <Link to="/settings"><Button variant="outline" size="sm">{t("profile.editProfile")}</Button></Link>
-                ) : (
-                  <>
-                    <FollowButton userId={profileUserId!} />
-                    <Button size="sm" variant="outline" disabled={messageMutation.isPending} onClick={() => requireAccount("message") && messageMutation.mutate()}>
-                      <Mail className="w-4 h-4" />
-                      {t("sendMessage")}
-                    </Button>
-                  </>
-                )}
-              </div>
             </div>
+            {!isOwnProfile && profileUserId && (
+              <button type="button" className="self-start text-xs text-muted-foreground underline min-h-[44px] px-1" onClick={() => requireAccount("report") && setReporting(true)}>{t("reports.title")}</button>
+            )}
+          </div>
+
+          {profile.bio ? <p className="user-text text-sm leading-relaxed text-foreground/90">{profile.bio}</p> : null}
+          {profile.profile_public === false && (
+            <p className="text-xs text-muted-foreground">{t("profile.privateAccount")}</p>
+          )}
+
+          <div className="flex items-center gap-5 text-sm text-muted-foreground">
+            <span><b className="text-base font-extrabold text-foreground">{postCount}</b> {t("profile.posts")}</span>
+            <button type="button" onClick={() => setFollowList("followers")} className="min-h-[44px] hover:text-foreground">
+              <b className="text-base font-extrabold text-foreground">{followersData?.count ?? 0}</b> {t("profile.followers")}
+            </button>
+            <button type="button" onClick={() => setFollowList("following")} className="min-h-[44px] hover:text-foreground">
+              <b className="text-base font-extrabold text-foreground">{followingData?.count ?? 0}</b> {t("profile.following")}
+            </button>
+          </div>
+
+          <div className="flex gap-2 [&>*]:flex-1">
+            {isOwnProfile ? (
+              <Link to="/settings" className="flex"><Button variant="outline" className="w-full">{t("profile.editProfile")}</Button></Link>
+            ) : (
+              <>
+                <FollowButton userId={profileUserId!} size="default" />
+                <Button variant="outline" disabled={messageMutation.isPending} onClick={() => requireAccount("message") && messageMutation.mutate()}>
+                  <Mail className="w-4 h-4" />
+                  {t("sendMessage")}
+                </Button>
+              </>
+            )}
           </div>
         </CardContent>
       </Card>
 
-      <div className="flex border-b border-border/50">
+      <div className="flex gap-1 p-1 glass-card rounded-2xl" role="tablist">
         {tabs.map(({ id, label }) => (
           <button
             key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
             onClick={() => setTab(id)}
             className={cn(
-              "flex-1 py-3 text-sm font-medium border-b-2 transition-colors flex items-center justify-center gap-1.5",
-              tab === id ? "border-primary text-primary" : "border-transparent text-muted-foreground"
+              "flex-1 min-h-10 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-1.5",
+              tab === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
             )}
           >
             {id === "saved" && <Bookmark className="w-4 h-4" />}

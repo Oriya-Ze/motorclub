@@ -39,32 +39,20 @@ export function prefetchAppData(queryClient: QueryClient) {
 const routePrefetch: Record<string, (qc: QueryClient) => void> = {
   "/": prefetchFeed,
   "/explore": (qc) => {
-    // The shop is the first tab; same key and request as MarketplacePage with no filters.
-    void qc.prefetchQuery({ queryKey: ["product-page", "", "", "newest", "", ""], queryFn: () => api.getProducts({ sort: "newest", limit: 24 }) });
     void qc.prefetchQuery({ queryKey: ["explore-vehicles"], queryFn: () => api.exploreVehicles() });
-    void qc.prefetchQuery({ queryKey: ["services", "", ""], queryFn: () => api.getServices({}) });
   },
-  "/services": (qc) => {
-    void qc.prefetchQuery({ queryKey: ["services", "", ""], queryFn: () => api.getServices() });
-  },
-  "/garage": (qc) => {
-    void qc.prefetchQuery({ queryKey: ["garage"], queryFn: () => api.getMyGarage() });
+  "/shop": (qc) => {
+    // Same key and request as the products tab with no filters.
+    void qc.prefetchQuery({ queryKey: ["product-page", "", "", "newest", "", ""], queryFn: () => api.getProducts({ sort: "newest", limit: 24 }) });
   },
   "/groups": (qc) => {
     void qc.prefetchQuery({ queryKey: ["groups"], queryFn: () => api.getGroups() });
-  },
-  "/community": (qc) => {
-    void qc.prefetchQuery({ queryKey: ["groups"], queryFn: () => api.getGroups() });
-    void qc.prefetchQuery({ queryKey: ["forums"], queryFn: () => api.getForums() });
   },
   "/forums": (qc) => {
     void qc.prefetchQuery({ queryKey: ["forums"], queryFn: () => api.getForums() });
   },
   "/events": (qc) => {
     void qc.prefetchQuery({ queryKey: ["events"], queryFn: () => api.getEvents() });
-  },
-  "/marketplace": (qc) => {
-    void qc.prefetchQuery({ queryKey: ["products", ""], queryFn: () => api.getProducts({}) });
   },
   "/notifications": (qc) => {
     void qc.prefetchQuery({ queryKey: ["notifications"], queryFn: () => api.getNotifications() });

@@ -496,6 +496,12 @@ const ar = {
   "exploreTabVehicles": "سيارات",
   "exploreTabTags": "وسوم",
   "exploreTabBusinesses": "أعمال",
+  "exploreTabCommunity": "المجتمع",
+  "shopSubtitle": "منتجات وأعمال من المجتمع",
+  "shopTabProducts": "منتجات",
+  "shopTabBusinesses": "أعمال",
+  "shopSearchProducts": "ابحث عن منتجات",
+  "shopSearchBusinesses": "ابحث عن أعمال وخدمات",
   "exploreBusinesses": "أعمال من المجتمع",
   "exploreSearch": {
     "label": "البحث في الاستكشاف",
@@ -786,6 +792,7 @@ const ar = {
     "suggestions": "أعضاء للإشارة"
   },
   "passport": {
+    "daysShort": "أيام",
     "title": "جواز المركبة",
     "onlyYou": "أنت فقط ترى هذا القسم",
     "tabs": {

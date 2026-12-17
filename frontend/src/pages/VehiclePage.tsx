@@ -33,9 +33,9 @@ import { dateLocale } from "@/i18n";
 
 function SpecItem({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-muted/30 rounded-xl px-3 py-2.5 border border-border/40">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="font-medium text-sm mt-0.5">{value}</dd>
+    <div className="glass-card rounded-2xl px-2 py-2.5 text-center flex flex-col-reverse">
+      <dt className="text-[11px] text-muted-foreground">{label}</dt>
+      <dd className="text-base font-black leading-tight">{value}</dd>
     </div>
   );
 }
@@ -223,7 +223,7 @@ export default function VehiclePage() {
         {t("back")}
       </Link>
 
-      <Card className="overflow-hidden">
+      <Card className="overflow-hidden rounded-[22px]">
         {!editing && (
           <VehicleImageCarousel
             urls={vehicle.image_urls ?? []}
@@ -334,17 +334,17 @@ export default function VehiclePage() {
               </div>
 
               <div className="flex flex-wrap gap-2 text-xs">
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-muted text-muted-foreground">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-foreground/[0.07] text-muted-foreground">
                   {t("garage.followersCount", { count: vehicle.follower_count ?? 0 })}
                 </span>
                 {photoCount > 0 && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-muted text-muted-foreground">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-foreground/[0.07] text-muted-foreground">
                     <Camera className="w-3.5 h-3.5" />
                     {t("garage.photoCount", { count: photoCount })}
                   </span>
                 )}
                 {mods.length > 0 && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 text-primary">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/12 text-primary">
                     <Wrench className="w-3.5 h-3.5" />
                     {t("garage.hasMods")}
                   </span>
@@ -381,7 +381,7 @@ export default function VehiclePage() {
               )}
 
               {(vehicle.color || vehicle.engine || vehicle.year) && (
-                <dl className="grid grid-cols-2 gap-2">
+                <dl className="grid grid-cols-3 gap-2">
                   {vehicle.year && <SpecItem label={t("garage.year")} value={String(vehicle.year)} />}
                   {vehicle.color && <SpecItem label={t("garage.color")} value={vehicle.color} />}
                   {vehicle.engine && <SpecItem label={t("garage.engine")} value={formatEngineLabel(vehicle.engine)} />}

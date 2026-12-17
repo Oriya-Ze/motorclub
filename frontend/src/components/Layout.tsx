@@ -1,15 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Bell, Building2, Calendar, Compass, Home, Menu, MessageSquare, Plus, Settings,
-  UserCircle, Users, X,
+  Bell, Calendar, Compass, Home, Mail, Menu, MessageSquare, Plus, Settings, ShoppingBag, Users, X,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import BottomNav from "@/components/BottomNav";
-import CreateFab from "@/components/CreateFab";
 import MobileHeaderActions from "@/components/MobileHeaderActions";
-import { MessagesPanelProvider, MessagesSideButton } from "@/components/MessagesPanel";
+import { MessagesPanelProvider, useMessagesPanel } from "@/components/MessagesPanel";
 import ThemeSync from "@/components/ThemeSync";
 import { GuestJoinBar } from "@/components/GuestPrompt";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
@@ -28,14 +26,85 @@ const CreatePostModal = lazy(pageLoaders.createPost);
 import { cn, displayUsername } from "@/lib/utils";
 import LogoLoader from "@/components/LogoLoader";
 
-const navItems = [
+/** The desktop side rail. On phones the bottom bar and the header carry the same places. */
+const sideItems = [
   { to: "/", label: "feed", icon: Home },
   { to: "/explore", label: "explore", icon: Compass },
+  { to: "/shop", label: "marketplace", icon: ShoppingBag },
   { to: "/groups", label: "groups", icon: Users },
   { to: "/events", label: "events", icon: Calendar },
   { to: "/forums", label: "forums", icon: MessageSquare },
-  { to: "/services", label: "services", icon: Building2 },
 ];
+
+function railItemClass(active: boolean) {
+  return cn(
+    "relative flex w-[72px] min-h-[56px] flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-semibold transition-colors",
+    active ? "bg-primary/90 text-primary-foreground shadow-glow" : "text-foreground/80 hover:bg-muted/60 hover:text-foreground",
+  );
+}
+
+function CountBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span className="absolute top-1.5 end-3 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-primary text-[10px] font-bold text-white flex items-center justify-center ring-2 ring-background">
+      {count > 9 ? "9+" : count}
+    </span>
+  );
+}
+
+function SideRail({ onCreate, unread }: { onCreate: () => void; unread: number }) {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const { openMessages } = useMessagesPanel();
+  const { data: conversations = [] } = useQuery(conversationsQuery);
+  const messagesUnread = conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0);
+
+  return (
+    <nav
+      className="hidden md:flex fixed inset-y-3 start-3 z-50 w-[96px] flex-col items-center gap-1 rounded-[26px] glass-card py-4 overflow-y-auto scrollbar-hide"
+      aria-label={t("mainNav")}
+    >
+      <Link to="/" className="mb-3 shrink-0" aria-label={t("appName")}>
+        <img src="/logo-192.png" alt="" className="h-12 w-12 rounded-2xl object-cover" />
+      </Link>
+      {sideItems.map(({ to, label, icon: Icon }) => (
+        <NavLink
+          key={to}
+          to={to}
+          end={to === "/"}
+          onMouseEnter={() => prefetchRoute(queryClient, to)}
+          className={({ isActive }) => railItemClass(isActive)}
+        >
+          <Icon className="h-[22px] w-[22px]" aria-hidden />
+          {t(label)}
+        </NavLink>
+      ))}
+      <button type="button" onClick={() => openMessages()} className={railItemClass(false)}>
+        <Mail className="h-[22px] w-[22px]" aria-hidden />
+        {t("messages")}
+        <CountBadge count={messagesUnread} />
+      </button>
+      <NavLink to="/notifications" className={({ isActive }) => railItemClass(isActive)}>
+        <Bell className="h-[22px] w-[22px]" aria-hidden />
+        {t("notifications.title")}
+        <CountBadge count={unread} />
+      </NavLink>
+      <span className="flex-1" />
+      <button
+        type="button"
+        onClick={onCreate}
+        aria-label={t("create")}
+        className="my-2 flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-glow transition-transform hover:scale-105"
+      >
+        <Plus className="h-6 w-6" strokeWidth={2.5} aria-hidden />
+      </button>
+      <NavLink to="/profile" aria-label={t("profile.nav")} className="shrink-0 rounded-full p-0.5 hover:ring-2 hover:ring-primary/50">
+        <Avatar user={user!} size="md" />
+      </NavLink>
+    </nav>
+  );
+}
 
 function AuthenticatedLayout() {
   const { t } = useTranslation();
@@ -43,7 +112,6 @@ function AuthenticatedLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   // Stays mounted after the first open, as it did before, so a closed composer keeps its state.
   const [createMounted, setCreateMounted] = useState(false);
@@ -73,120 +141,42 @@ function AuthenticatedLayout() {
 
   return (
     <>
-      <header className="sticky top-0 z-50 glass-card border-b border-border/50">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="h-16 flex items-center justify-between gap-3 min-w-0">
-            <Link to="/" className="flex items-center gap-2 shrink-0">
-              <img src="/logo-192.png" alt={t("appName")} className="w-9 h-9 rounded-xl object-cover" />
-              <span className="font-bold text-lg hidden sm:block font-display tracking-wide">{t("appName")}</span>
-            </Link>
-
-            <div className="hidden md:block flex-1 min-w-0 max-w-sm lg:max-w-md mx-2">
-              <UserSearch />
-            </div>
-
-            <div className="flex items-center gap-1 shrink-0">
-              <MobileHeaderActions />
-              <Link to="/notifications" className="relative p-2 rounded-xl hover:bg-muted/50 hidden md:flex">
-                <Bell className="w-5 h-5" />
-                {(unread?.count ?? 0) > 0 && (
-                  <span className="absolute top-1 right-1 w-4 h-4 bg-primary text-white text-[9px] rounded-full flex items-center justify-center">
-                    {unread!.count > 9 ? "9+" : unread!.count}
-                  </span>
-                )}
-              </Link>
-              <Button
-                variant="outline"
-                size="sm"
-                className="hidden md:flex gap-1.5"
-                onClick={() => setShowCreate(true)}
-              >
-                <Plus className="w-4 h-4" />
-                <span className="hidden lg:inline">{t("create")}</span>
-              </Button>
-              <Link to="/profile" className="hidden md:flex items-center gap-2 px-2 py-1 rounded-xl hover:bg-muted/50">
-                <Avatar user={user!} size="sm" />
-                <span className="text-sm font-medium hidden xl:inline">{displayUsername(user!)}</span>
-              </Link>
-              <Link to="/settings"><Button variant="ghost" size="icon"><Settings className="w-5 h-5" /></Button></Link>
-              <Button variant="ghost" size="icon" className="xl:hidden" onClick={() => setMobileOpen(!mobileOpen)}>
-                {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-              </Button>
-            </div>
+      <SideRail onCreate={() => setShowCreate(true)} unread={unread?.count ?? 0} />
+      <header className="sticky top-0 z-50 px-3 pt-3 md:ps-[120px] md:pe-4">
+        <div className="max-w-7xl mx-auto h-14 glass-card rounded-[20px] flex items-center justify-between gap-2 ps-2 pe-1.5 min-w-0">
+          <Link to="/" className="flex items-center gap-2 shrink-0 md:hidden">
+            <img src="/logo-192.png" alt={t("appName")} className="w-10 h-10 rounded-xl object-cover" />
+            <span className="font-bold text-lg hidden sm:block font-display tracking-wide">{t("appName")}</span>
+          </Link>
+          <div className="hidden md:block flex-1 min-w-0 max-w-md">
+            <UserSearch />
           </div>
-
-          <nav className="hidden xl:flex flex-wrap items-center gap-1 pb-3 pt-0.5 border-t border-border/40">
-            {navItems.map(({ to, label, icon: Icon }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={to === "/"}
-                onMouseEnter={() => prefetchRoute(queryClient, to)}
-                className={({ isActive }) =>
-                  cn(
-                    "nav-link",
-                    isActive ? "nav-link-active text-primary bg-primary/10" : "text-muted-foreground hover:text-foreground hover:bg-muted/50",
-                  )
-                }
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                {t(label)}
-              </NavLink>
-            ))}
-          </nav>
+          <div className="flex items-center gap-1 shrink-0">
+            <MobileHeaderActions />
+            <Link to="/profile" className="hidden md:flex items-center gap-2 px-2 py-1 rounded-xl hover:bg-muted/50">
+              <span className="text-sm font-medium">{displayUsername(user!)}</span>
+            </Link>
+            <Link to="/settings" aria-label={t("settings")} className="p-2.5 rounded-xl hover:bg-muted/50">
+              <Settings className="w-5 h-5" />
+            </Link>
+          </div>
         </div>
-
-        {mobileOpen && (
-          <nav className="xl:hidden border-t border-border/50 px-4 py-3 flex flex-col gap-1 max-h-[70vh] overflow-y-auto">
-            <div className="pb-3 sm:hidden"><UserSearch /></div>
-            {navItems.map(({ to, label, icon: Icon }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={to === "/"}
-                onClick={() => setMobileOpen(false)}
-                className={({ isActive }) =>
-                  cn(
-                    "flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-medium",
-                    isActive ? "text-primary bg-primary/10" : "text-muted-foreground",
-                  )
-                }
-              >
-                <Icon className="w-4 h-4" />
-                {t(label)}
-              </NavLink>
-            ))}
-            <NavLink
-              to="/profile"
-              onClick={() => setMobileOpen(false)}
-              className={({ isActive }) =>
-                cn(
-                  "flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-medium",
-                  isActive ? "text-primary bg-primary/10" : "text-muted-foreground",
-                )
-              }
-            >
-              <UserCircle className="w-4 h-4" />
-              {t("profile.nav")}
-            </NavLink>
-          </nav>
-        )}
       </header>
 
-      <main
-        className={cn(
-          "feed-scroll max-w-7xl mx-auto py-4 md:py-6 page-enter pb-24 md:pb-6",
-          edgeToEdge ? "px-0 md:px-4" : "px-4",
-        )}
-      >
-        <Suspense fallback={<div className="flex min-h-[50vh] items-center justify-center"><LogoLoader delayed /></div>}>
-          <Outlet />
-        </Suspense>
-      </main>
+      <div className="md:ps-[120px]">
+        <main
+          className={cn(
+            "feed-scroll max-w-7xl mx-auto py-4 md:py-6 page-enter pb-28 md:pb-6",
+            edgeToEdge ? "px-0 md:px-4" : "px-4",
+          )}
+        >
+          <Suspense fallback={<div className="flex min-h-[50vh] items-center justify-center"><LogoLoader delayed /></div>}>
+            <Outlet />
+          </Suspense>
+        </main>
+      </div>
       <ThemeSync />
-      <CreateFab onClick={() => setShowCreate(true)} />
-      <MessagesSideButton />
-      <BottomNav />
+      <BottomNav onCreate={() => setShowCreate(true)} />
       {createMounted ? (
         <Suspense fallback={null}>
           <CreatePostModal
@@ -233,7 +223,7 @@ const guestNavItems = [
   { to: "/explore", label: "explore", icon: Compass },
   { to: "/events", label: "events", icon: Calendar },
   { to: "/forums", label: "forums", icon: MessageSquare },
-  { to: "/services", label: "services", icon: Building2 },
+  { to: "/shop", label: "marketplace", icon: ShoppingBag },
 ];
 
 function GuestLayout() {
@@ -254,9 +244,9 @@ function GuestLayout() {
 
   return (
     <>
-      <header className="sticky top-0 z-50 glass-card border-b border-border/50">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="h-16 flex items-center justify-between gap-3 min-w-0">
+      <header className="sticky top-0 z-50 px-3 pt-3">
+        <div className="max-w-7xl mx-auto px-3 glass-card rounded-[20px]">
+          <div className="h-14 flex items-center justify-between gap-3 min-w-0">
             <Link to="/" className="flex items-center gap-2 shrink-0">
               <img src="/logo-192.png" alt={t("appName")} className="w-9 h-9 rounded-xl object-cover" />
               <span className="font-bold text-lg hidden sm:block font-display tracking-wide">{t("appName")}</span>

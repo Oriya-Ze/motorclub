@@ -1,4 +1,4 @@
-const ALLOWED_PREFIXES = ["/marketplace", "/services", "/profile", "/posts", "/explore", "/"];
+const ALLOWED_PREFIXES = ["/shop", "/marketplace", "/services", "/profile", "/posts", "/explore", "/"];
 
 export function safeReturnTo(raw: string | null | undefined): string | null {
   if (!raw) return null;

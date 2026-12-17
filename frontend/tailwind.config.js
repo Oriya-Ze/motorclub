@@ -6,7 +6,7 @@ export default {
     extend: {
       fontFamily: {
         sans: ["Heebo", "sans-serif"],
-        display: ["Bebas Neue", "sans-serif"],
+        display: ["Heebo", "sans-serif"],
       },
       colors: {
         border: "hsl(var(--border))",

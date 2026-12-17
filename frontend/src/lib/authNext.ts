@@ -2,6 +2,7 @@ const AUTH_NEXT_KEY = "motorclub_auth_next";
 
 // Pages a member may land on after signing in, including links shared from outside the app.
 const ALLOWED_ROOTS = [
+  "/shop",
   "/marketplace",
   "/services",
   "/settings",
@@ -57,7 +58,8 @@ export function authIntent(next: string | null): AuthIntent | null {
   if (!next) return null;
   const [path, query = ""] = next.split("?");
   const params = new URLSearchParams(query);
-  if (path === "/marketplace" && params.get("create") === "1") return "publish";
+  if ((path === "/marketplace" || path === "/shop") && params.get("create") === "1") return "publish";
+  if (path === "/shop") return params.get("tab") === "businesses" ? "services" : "parts";
   if (path === "/marketplace" || path.startsWith("/marketplace/")) return "parts";
   if (path === "/services" || path.startsWith("/services/")) return "services";
   if (path === "/settings/delete-account") return "deleteAccount";

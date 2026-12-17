@@ -73,11 +73,11 @@ export default function VehiclePassport({ vehicleId, focus }: { vehicleId: strin
   }, [focus, passport]);
 
   return (
-    <Card ref={ref} className="scroll-mt-20" aria-labelledby={`passport-${vehicleId}`}>
+    <Card ref={ref} className="scroll-mt-20 rounded-[22px]" aria-labelledby={`passport-${vehicleId}`}>
       <CardContent className="space-y-4 pt-5 pb-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 id={`passport-${vehicleId}`} className="font-semibold">{t("passport.title")}</h2>
+            <h2 id={`passport-${vehicleId}`} className="text-lg font-display">{t("passport.title")}</h2>
             <p className="flex items-center gap-1 text-xs text-muted-foreground">
               <Lock className="h-3 w-3" aria-hidden />
               {t("passport.onlyYou")}
@@ -229,41 +229,63 @@ function DueRow({ item, children }: { item: DueItem; children?: ReactNode }) {
             ? t("passport.status.inDays", { count: days })
             : t("passport.status.ok");
   const Icon = item.kind === "recall" ? AlertTriangle : item.kind === "test" ? CalendarClock : ShieldCheck;
+  const detail =
+    item.kind === "recall"
+      ? t("passport.recallHint")
+      : t(item.kind === "test" ? "passport.testUntil" : "passport.renewsOn", { date: formatDate(item.due_on) });
+
+  // All in order: a quiet green line. Something coming up (amber) or due now (red): a tinted box with the days left.
+  if (item.state !== "now" && item.state !== "soon") {
+    return (
+      <li className="flex items-start gap-3 px-1 py-1.5">
+        <span className="mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm">{titles[item.kind]}</p>
+          <p className="text-xs text-muted-foreground">{detail}</p>
+          {children}
+        </div>
+        <span className="shrink-0 text-xs text-muted-foreground">{status}</span>
+      </li>
+    );
+  }
+
+  const urgent = item.state === "now";
+  const showDays = item.kind !== "recall" && days > 0;
   return (
     <li
       className={cn(
-        "rounded-xl border-s-4 bg-muted/40 px-3 py-2.5",
-        item.state === "now" ? "border-s-red-500" : item.state === "soon" ? "border-s-amber-500" : "border-s-emerald-500",
+        "rounded-2xl border px-3 py-2.5",
+        urgent ? "border-red-500/45 bg-red-500/10" : "border-amber-500/45 bg-amber-500/12",
       )}
     >
-      <div className="flex items-start gap-3">
-        <Icon
-          className={cn(
-            "mt-0.5 h-5 w-5 shrink-0",
-            item.state === "now" ? "text-red-400" : item.state === "soon" ? "text-amber-400" : "text-emerald-400",
-          )}
-          aria-hidden
-        />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">{titles[item.kind]}</p>
-          {item.kind === "recall" ? (
-            <p className="text-xs text-muted-foreground">{t("passport.recallHint")}</p>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              {t(item.kind === "test" ? "passport.testUntil" : "passport.renewsOn", { date: formatDate(item.due_on) })}
-            </p>
-          )}
-          {children}
-        </div>
+      <div className="flex items-center gap-3">
         <span
           className={cn(
-            "shrink-0 text-xs font-semibold",
-            item.state === "now" ? "text-red-400" : item.state === "soon" ? "text-amber-400" : "text-emerald-400",
+            "flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl leading-none",
+            urgent ? "bg-red-500 text-white" : "bg-amber-400 text-[#1A1206]",
           )}
+          aria-hidden
         >
+          {showDays ? (
+            <>
+              <span className="text-lg font-black">{days}</span>
+              <span className="text-[9px] font-extrabold">{t("passport.daysShort")}</span>
+            </>
+          ) : (
+            <Icon className="h-5 w-5" />
+          )}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold">{titles[item.kind]}</p>
+          <p className="text-xs text-muted-foreground">{detail}</p>
+        </div>
+        <span className={cn("shrink-0 text-xs font-bold", urgent ? "text-red-600 dark:text-red-400" : "text-amber-700 dark:text-amber-300")}>
           {status}
         </span>
       </div>
+      {children}
     </li>
   );
 }

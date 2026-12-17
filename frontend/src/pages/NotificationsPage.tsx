@@ -10,6 +10,14 @@ import { api, Notification } from "@/lib/api";
 import { cn, displayName } from "@/lib/utils";
 import { dateLocale } from "@/i18n";
 
+/** Colour of the icon tile: red for likes, amber for vehicle reminders, green for approvals, neutral otherwise. */
+function toneFor(type: string): string {
+  if (type === "like") return "bg-primary/15 text-primary";
+  if (type === "vehicle_reminder") return "bg-amber-400 text-[#1A1206]";
+  if (type === "product_review" || type === "follow_accepted" || type === "business_approved") return "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400";
+  return "bg-foreground/[0.08] text-foreground";
+}
+
 const iconMap: Record<string, typeof Bell> = {
   like: Heart,
   comment: MessageCircle,
@@ -122,7 +130,7 @@ export default function NotificationsPage() {
           {followRequests.map((req) => (
             <div
               key={req.user_id}
-              className="flex items-center gap-3 p-4 rounded-xl border bg-primary/5 border-primary/20"
+              className="glass-card flex items-center gap-3 p-3 rounded-2xl border-primary/30"
             >
               <Link to={`/users/${req.user_id}`} className="flex-1 min-w-0">
                 <p className="font-medium text-sm">{displayName(req.user)}</p>
@@ -167,11 +175,11 @@ export default function NotificationsPage() {
             const Icon = iconMap[n.type] || Bell;
             const inner = (
               <>
-                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                  <Icon className="w-5 h-5 text-primary" />
+                <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center shrink-0", toneFor(n.type))}>
+                  <Icon className="w-5 h-5" aria-hidden />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="font-medium text-sm">{titleFor(n)}</p>
+                  <p className={cn("text-sm leading-snug", n.is_read ? "font-medium" : "font-bold")}>{titleFor(n)}</p>
                   {n.type !== "follow" && n.type !== "follow_request" && n.type !== "follow_accepted" && n.type !== "follow_rejected" && n.type !== "vehicle_follow" && n.type !== "vehicle_spot" && n.type !== "vehicle_post" && n.type !== "vehicle_reminder" && n.body && (
                     <p className="text-sm text-muted-foreground mt-0.5 truncate">{n.body}</p>
                   )}
@@ -179,11 +187,14 @@ export default function NotificationsPage() {
                     {new Date(n.created_at).toLocaleString("he-IL")}
                   </p>
                 </div>
+                {!n.is_read && (
+                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary shadow-glow" aria-hidden />
+                )}
               </>
             );
             const className = cn(
-              "flex items-start gap-3 p-4 rounded-xl border transition-colors",
-              n.is_read ? "bg-card/50 border-border/30" : "bg-primary/5 border-primary/20",
+              "glass-card flex items-start gap-3 p-3 rounded-2xl transition-colors hover:border-primary/40",
+              !n.is_read && "border-primary/30",
             );
             return n.link ? (
               <Link key={n.id} to={n.link} className={className}>
