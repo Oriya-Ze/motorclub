@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import LoadError from "@/components/LoadError";
 import EditProductModal from "@/components/EditProductModal";
 import OwnerMediaThumb from "@/components/OwnerMediaThumb";
 import { productPriceLabel } from "@/components/ProductCard";
@@ -41,7 +42,7 @@ export default function MyProducts() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<Product | null>(null);
-  const { data: products = [], isLoading } = useQuery({
+  const { data: products = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["my-products"],
     queryFn: () => api.getMyProducts(),
   });
@@ -62,6 +63,7 @@ export default function MyProducts() {
   });
 
   if (isLoading) return <p className="text-sm text-muted-foreground" role="status">{t("loading")}</p>;
+  if (isError && products.length === 0) return <LoadError onRetry={() => void refetch()} />;
   if (products.length === 0) {
     return <p className="rounded-xl bg-muted/30 p-4 text-sm text-muted-foreground">{t("productEditor.mineEmpty")}</p>;
   }

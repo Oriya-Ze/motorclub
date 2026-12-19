@@ -6,9 +6,11 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import PageHeading from "@/components/PageHeading";
 import GroupCard from "@/components/GroupCard";
+import LoadError from "@/components/LoadError";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { ListPageSkeleton } from "@/components/Skeleton";
+import { useDialog } from "@/hooks/useDialog";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -22,7 +24,9 @@ export default function GroupsPage() {
   const [description, setDescription] = useState("");
   const [privacy, setPrivacy] = useState<"public" | "closed">("public");
 
-  const { data: groups = [], isLoading } = useQuery({
+  const dialogRef = useDialog(showCreate, () => setShowCreate(false));
+
+  const { data: groups = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["groups"],
     queryFn: () => api.getGroups(),
   });
@@ -57,14 +61,16 @@ export default function GroupsPage() {
         </Button>
       </div>
 
-      {groups.length === 0 ? (
+      {isError && groups.length === 0 ? (
+        <LoadError onRetry={() => void refetch()} />
+      ) : groups.length === 0 ? (
         <div className="text-center py-12 space-y-4">
           <Users className="w-12 h-12 mx-auto text-muted-foreground opacity-50" />
           <p className="text-muted-foreground">{t("noGroups")}</p>
           <Button onClick={() => setShowCreate(true)}>{t("createGroup")}</Button>
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {groups.map((group) => (
             <GroupCard key={group.id} group={group} />
           ))}
@@ -74,23 +80,32 @@ export default function GroupsPage() {
       {showCreate && (
         <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowCreate(false)} />
-          <div className="relative w-full sm:max-w-md bg-card border border-border rounded-t-3xl sm:rounded-2xl p-6 space-y-4">
+          <div
+            ref={dialogRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="create-group-title"
+            className="relative w-full sm:max-w-md bg-card border border-border rounded-t-3xl sm:rounded-2xl p-6 space-y-4 outline-none"
+          >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold">{t("createGroup")}</h2>
-              <button type="button" onClick={() => setShowCreate(false)} className="text-muted-foreground hover:text-foreground">
-                <X className="w-5 h-5" />
+              <h2 id="create-group-title" className="text-lg font-bold">{t("createGroup")}</h2>
+              <button type="button" onClick={() => setShowCreate(false)} aria-label={t("close")} className="-me-2 flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground">
+                <X className="w-5 h-5" aria-hidden />
               </button>
             </div>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t("groupNamePlaceholder")}
+              aria-label={t("groupNamePlaceholder")}
               className="h-11"
             />
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder={t("groupDescriptionPlaceholder")}
+              aria-label={t("groupDescriptionPlaceholder")}
               rows={3}
               className="w-full bg-muted/30 border border-border rounded-xl px-4 py-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/50"
             />

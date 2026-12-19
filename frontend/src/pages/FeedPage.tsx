@@ -1,57 +1,24 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Car } from "lucide-react";
-import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import BrandedSpinner from "@/components/BrandedSpinner";
 import EmptyState from "@/components/EmptyState";
 import FeedSidebar from "@/components/FeedSidebar";
+import LoadError from "@/components/LoadError";
+import LoadMore from "@/components/LoadMore";
 import PostCard from "@/components/PostCard";
 import StoriesBar from "@/components/StoriesBar";
 import { PostSkeleton } from "@/components/Skeleton";
 import { Button } from "@/components/ui/Button";
-import { api } from "@/lib/api";
+import { allPosts, feedPosts } from "@/lib/pagedQueries";
 import { useAuth } from "@/contexts/AuthContext";
-
-const PAGE_SIZE = 10;
 
 export default function FeedPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const loadMoreRef = useRef<HTMLDivElement>(null);
-
-  const {
-    data,
-    isLoading,
-    isFetchingNextPage,
-    hasNextPage,
-    fetchNextPage,
-  } = useInfiniteQuery({
-    queryKey: ["posts"],
-    queryFn: ({ pageParam }) => api.getPosts({ skip: pageParam, limit: PAGE_SIZE }),
-    initialPageParam: 0,
-    getNextPageParam: (lastPage, _all, lastParam) =>
-      lastPage.length < PAGE_SIZE ? undefined : lastParam + PAGE_SIZE,
-    staleTime: 60_000,
-    refetchOnWindowFocus: false,
-  });
-
-  const posts = data?.pages?.flat() ?? [];
-
-  useEffect(() => {
-    const el = loadMoreRef.current;
-    if (!el || !hasNextPage) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting && !isFetchingNextPage) fetchNextPage();
-      },
-      { rootMargin: "200px" }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  const feed = useInfiniteQuery(feedPosts());
+  const posts = allPosts(feed.data);
 
   return (
     <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 justify-center">
@@ -67,11 +34,13 @@ export default function FeedPage() {
           <h1 className="px-4 md:px-0 pb-3 text-xl font-bold">{t("guest.feedTitle")}</h1>
         )}
 
-        {isLoading ? (
+        {feed.isPending ? (
           <>
             <PostSkeleton variant="feed" />
             <PostSkeleton variant="feed" />
           </>
+        ) : feed.isError && posts.length === 0 ? (
+          <LoadError onRetry={() => void feed.refetch()} />
         ) : posts.length === 0 ? (
           <div className="px-4 md:px-0">
           <EmptyState
@@ -95,9 +64,7 @@ export default function FeedPage() {
             {posts.map((post) => (
               <PostCard key={post.id} post={post} variant="feed" />
             ))}
-            <div ref={loadMoreRef} className="h-8 flex items-center justify-center">
-              {isFetchingNextPage && <BrandedSpinner size="sm" />}
-            </div>
+            <LoadMore list={feed} />
           </>
         )}
       </div>

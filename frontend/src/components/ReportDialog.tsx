@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
+import { useDialog } from "@/hooks/useDialog";
+import { dateLocale } from "@/i18n";
 import { api } from "@/lib/api";
 
 const REASONS = ["spam", "harassment", "sexual_or_violence", "impersonation", "fraud", "irrelevant"] as const;
@@ -18,7 +20,8 @@ export default function ReportDialog({
   targetId: string;
   onClose: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const dialogRef = useDialog(true, onClose);
   const reasons: readonly string[] = targetType === "vehicle" ? VEHICLE_REASONS : REASONS;
   const [reason, setReason] = useState<string>(reasons[0]);
   const [details, setDetails] = useState("");
@@ -82,7 +85,7 @@ export default function ReportDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-[250] flex items-end justify-center p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="report-title">
+    <div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[250] flex items-end justify-center p-4 outline-none sm:items-center" role="dialog" aria-modal="true" aria-labelledby="report-title">
       <button type="button" className="absolute inset-0 bg-black/60" aria-label={t("composer.close")} onClick={onClose} />
       <div className="relative w-full max-w-md space-y-3 rounded-2xl border border-border bg-card p-4">
         <h2 id="report-title" className="text-lg font-semibold">{t("reports.title")}</h2>
@@ -94,7 +97,7 @@ export default function ReportDialog({
               {stillOpen
                 ? t("reports.already", { what: t(`reports.alreadyWhat.${targetType}`) })
                 : t("reports.alreadyHandled", {
-                    date: already.created_at ? new Date(already.created_at).toLocaleDateString("he-IL") : "",
+                    date: already.created_at ? new Date(already.created_at).toLocaleDateString(dateLocale(i18n.language)) : "",
                   })}
             </p>
             {isPost && already.hidden && <p className="text-sm text-muted-foreground">{t("reports.hiddenAlready")}</p>}

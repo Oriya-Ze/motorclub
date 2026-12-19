@@ -6,13 +6,15 @@ import { Link } from "react-router-dom";
 import Avatar from "@/components/Avatar";
 import BusinessCard from "@/components/BusinessCard";
 import EmptyState from "@/components/EmptyState";
+import LoadError from "@/components/LoadError";
 import ProductCard from "@/components/ProductCard";
 import VerifiedBadge from "@/components/VerifiedBadge";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClassName } from "@/components/ui/Button";
 import ExploreVehicleGrid from "@/components/explore/ExploreVehicleGrid";
 import { api, type ExploreSearchPost } from "@/lib/api";
 import { getUserProfilePath } from "@/lib/businessProfile";
 import { mediaUrl } from "@/lib/media";
+import { isFailure } from "@/lib/pagedQueries";
 import { pickStoredImageUrl } from "@/lib/postMedia";
 import { cn, displayName, formatHandle } from "@/lib/utils";
 
@@ -46,10 +48,15 @@ export default function ExploreSearchResults({ query }: { query: string }) {
     products: products.data?.items ?? [],
     vehicles: vehicles.data ?? [],
   };
-  const pending = [users, businesses, content, products, vehicles].some((q) => q.isPending);
+  const searches = [users, businesses, content, products, vehicles];
+  const pending = searches.some((q) => q.isPending);
+  const failed = searches.filter((q) => isFailure(q.error) && !q.data);
+  const retry = () => failed.forEach((q) => void q.refetch());
   const total = GROUPS.reduce((sum, group) => sum + lists[group].length, 0);
   const withResults = GROUPS.filter((group) => lists[group].length > 0);
   const shown = filter === "all" ? withResults : withResults.filter((group) => group === filter);
+
+  if (!pending && total === 0 && failed.length > 0) return <LoadError onRetry={retry} />;
 
   if (!pending && total === 0) {
     return (
@@ -84,7 +91,7 @@ export default function ExploreSearchResults({ query }: { query: string }) {
       </ul>
     ),
     businesses: () => (
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {slice("businesses", lists.businesses).map((business) => (
           <BusinessCard key={business.id} service={business} />
         ))}
@@ -113,6 +120,7 @@ export default function ExploreSearchResults({ query }: { query: string }) {
       </div>
     ),
     products: () => (
+      <>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {slice("products", lists.products).map((product) => (
           <Link
@@ -124,6 +132,13 @@ export default function ExploreSearchResults({ query }: { query: string }) {
           </Link>
         ))}
       </div>
+      {/* This search brings the first products only; the shop pages through all of them. */}
+      {filter === "products" && (products.data?.total ?? 0) > lists.products.length && (
+        <Link to={`/shop?q=${encodeURIComponent(query)}`} className={buttonClassName({ variant: "outline", size: "sm", className: "mt-3 w-full" })}>
+          {t("loadMore.button")}
+        </Link>
+      )}
+      </>
     ),
     vehicles: () => (
       <ExploreVehicleGrid

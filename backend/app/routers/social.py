@@ -7,12 +7,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.deps import get_current_user, get_optional_user, get_optional_user_model, get_user_model, load_users, user_to_public
-from app.services.visibility import can_view_profile_content, viewable_owner_ids
+from app.services.visibility import can_view_profile_content, viewable_owner, viewable_owner_ids
 from app.media.image_assets import build_image_media_map, public_image_key
 from app.models import Notification, Post, Story, User, Vehicle
 from app.schemas import NotificationResponse, StoryCreate, StoryResponse
 from app.services.post_moderation import publicly_visible
 from app.services.vehicle_brands import canonical_make
+from app.text_search import escape_like
 
 notifications_router = APIRouter(prefix="/notifications", tags=["notifications"])
 stories_router = APIRouter(prefix="/stories", tags=["stories"])
@@ -101,12 +102,12 @@ async def create_notification(
 
 
 @stories_router.get("", response_model=list[StoryResponse])
-async def list_stories(db: AsyncSession = Depends(get_db), _=Depends(get_current_user)):
+async def list_stories(db: AsyncSession = Depends(get_db), viewer=Depends(get_current_user)):
     now = datetime.now(UTC)
     result = await db.execute(
         select(Story, User)
         .join(User, Story.user_id == User.id)
-        .where(Story.expires_at > now)
+        .where(Story.expires_at > now, viewable_owner(Story.user_id, viewer.id))
         .order_by(Story.created_at.desc())
     )
     seen_users: set[uuid.UUID] = set()
@@ -226,10 +227,6 @@ SEARCH_POST_LIMIT = 30
 SEARCH_TAG_LIMIT = 12
 
 
-def _escape_like(text: str) -> str:
-    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-
-
 @explore_router.get("/search")
 async def explore_search(
     q: str = Query(min_length=1, max_length=80),
@@ -246,8 +243,8 @@ async def explore_search(
     tag = stem.lstrip("#").strip().lower()
     if not tag:
         return {"posts": [], "hashtags": []}
-    text_pattern = f"%{_escape_like(stem)}%"
-    tag_pattern = f"%{_escape_like(tag)}%"
+    text_pattern = f"%{escape_like(stem)}%"
+    tag_pattern = f"%{escape_like(tag)}%"
     tags_text = func.array_to_string(Post.hashtags, " ")
     viewer_id = viewer.id if viewer else None
     hidden_filter = [not_hidden_by(viewer_id)] if viewer_id else []

@@ -12,6 +12,7 @@ import EventScheduleField, {
   type EventScheduleValue,
 } from "@/components/EventDateTimePicker";
 import { useAuth } from "@/contexts/AuthContext";
+import { useDialog } from "@/hooks/useDialog";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { digitsOnly } from "@/lib/numericInput";
@@ -67,6 +68,8 @@ export default function CreateEventModal({ open, onClose, onCreated }: CreateEve
     onError: (err: Error) => toast.error(err.message),
   });
 
+  const dialogRef = useDialog(open, onClose);
+
   if (!open) return null;
 
   const valid = title.trim().length >= 2 && schedule.date.length > 0;
@@ -74,11 +77,18 @@ export default function CreateEventModal({ open, onClose, onCreated }: CreateEve
   return (
     <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-card border border-border rounded-t-3xl sm:rounded-2xl shadow-glow">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-event-title"
+        className="relative w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-card border border-border rounded-t-3xl sm:rounded-2xl shadow-glow outline-none"
+      >
         <div className="sticky top-0 z-10 flex items-center justify-between p-4 border-b border-border/50 bg-card/95 backdrop-blur">
-          <h2 className="text-lg font-bold">{t("eventForm.createTitle")}</h2>
-          <button type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground">
-            <X className="w-5 h-5" />
+          <h2 id="create-event-title" className="text-lg font-bold">{t("eventForm.createTitle")}</h2>
+          <button type="button" onClick={onClose} aria-label={t("close")} className="-me-2 flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground">
+            <X className="w-5 h-5" aria-hidden />
           </button>
         </div>
 

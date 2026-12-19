@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Calendar, ChevronLeft, ChevronRight, Hash, MessageSquare, Search, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,9 +8,13 @@ import ExplorePhotoGrid from "@/components/explore/ExplorePhotoGrid";
 import ExploreTabs from "@/components/explore/ExploreTabs";
 import ExploreVehicleGrid from "@/components/explore/ExploreVehicleGrid";
 import { parseExploreTab, shopRedirectFor, type ExploreTab } from "@/components/explore/types";
+import LoadError from "@/components/LoadError";
+import LoadMore from "@/components/LoadMore";
 import PageHeading from "@/components/PageHeading";
 import { Input } from "@/components/ui/Input";
 import { api } from "@/lib/api";
+import { allPosts, hashtagPosts } from "@/lib/pagedQueries";
+import { usePageTitle } from "@/lib/pageTitle";
 import { pickStoredImageUrl } from "@/lib/postMedia";
 
 /** Groups, forums and events: the community, reached from Explore. */
@@ -70,23 +74,22 @@ export default function ExplorePage() {
   }, [searchText]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
-  const { data: searchedVehicles = [], isLoading: searchLoading } = useQuery({
+  const { data: searchedVehicles = [], isLoading: searchLoading, isError: searchFailed, refetch: refetchSearch } = useQuery({
     queryKey: ["garage-search", vehicleSearch],
     queryFn: () => api.searchVehicles(vehicleSearch),
     enabled: tab === "vehicles" && vehicleSearch.length >= 2,
   });
 
-  const { data: vehicles = [], isLoading: vehiclesLoading } = useQuery({
+  const { data: vehicles = [], isLoading: vehiclesLoading, isError: vehiclesFailed, refetch: refetchVehicles } = useQuery({
     queryKey: ["explore-vehicles"],
     queryFn: () => api.exploreVehicles(),
     enabled: tab === "vehicles" && !searching,
   });
 
-  const { data: tagPosts = [], isLoading: tagPostsLoading } = useQuery({
-    queryKey: ["posts", "tag", tag],
-    queryFn: () => api.getPosts({ hashtag: tag }),
-    enabled: !!tag,
-  });
+  const tagList = useInfiniteQuery({ ...hashtagPosts(tag), enabled: !!tag });
+  const tagPosts = allPosts(tagList.data);
+  const tagPostsLoading = tagList.isLoading;
+  usePageTitle(tag && `#${tag}`);
 
   const setTab = (next: ExploreTab) => {
     const nextParams = new URLSearchParams(params);
@@ -127,16 +130,24 @@ export default function ExplorePage() {
             <Hash className="w-6 h-6 text-primary shrink-0" />
             #{tag}
           </h1>
-          {!tagPostsLoading && <p className="text-sm text-muted-foreground">{postCountLabel}</p>}
+          {/* While there is more to load the number is not known yet. */}
+          {tagList.isSuccess && !tagList.hasNextPage && <p className="text-sm text-muted-foreground">{postCountLabel}</p>}
         </header>
 
-        <ExplorePhotoGrid
-          posts={imagePosts}
-          isLoading={tagPostsLoading}
-          emptyAction="none"
-          emptyTitle={t("exploreTagEmpty", { tag })}
-          emptyDescription={undefined}
-        />
+        {tagList.isError && tagPosts.length === 0 ? (
+          <LoadError onRetry={() => void tagList.refetch()} />
+        ) : (
+          <>
+            <ExplorePhotoGrid
+              posts={imagePosts}
+              isLoading={tagPostsLoading}
+              emptyAction="none"
+              emptyTitle={t("exploreTagEmpty", { tag })}
+              emptyDescription={undefined}
+            />
+            <LoadMore list={tagList} />
+          </>
+        )}
       </div>
     );
   }
@@ -201,6 +212,11 @@ export default function ExplorePage() {
                 : vehicles
             }
             isLoading={vehicleSearch.length >= 2 ? searchLoading : vehiclesLoading}
+            onRetry={
+              vehicleSearch.length >= 2
+                ? searchFailed ? () => void refetchSearch() : undefined
+                : vehiclesFailed ? () => void refetchVehicles() : undefined
+            }
           />
         </section>
       )}

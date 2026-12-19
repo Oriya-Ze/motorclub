@@ -2,6 +2,11 @@ import i18n, { resolveAppLanguage } from "@/i18n";
 
 const EXACT_ERROR_KEYS: Record<string, string> = {
   Unauthorized: "apiErrors.unauthorized",
+  connection_failed: "apiErrors.connectionFailed",
+  sign_in_unavailable: "apiErrors.connectionFailed",
+  invalid_characters: "apiErrors.invalidCharacters",
+  business_phone_invalid: "apiErrors.businessPhoneInvalid",
+  content_unavailable: "contentUnavailable",
   video_uploads_disabled: "apiErrors.videoUploadsDisabled",
   confirmation_mismatch: "apiErrors.confirmationMismatch",
   account_deletion_failed: "apiErrors.accountDeletionFailed",
@@ -186,10 +191,6 @@ function translatePart(message: string): string {
   }
 
   return tError("error");
-}
-
-export function translateRateLimitError(): string {
-  return tError("apiErrors.tooManyRequests");
 }
 
 export function translateApiError(message: string): string {

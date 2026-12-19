@@ -70,7 +70,6 @@ def business_public_dict(u: User, *, rating_avg: float | None = None, review_cou
         "business_phone": u.business_phone,
         "business_address": u.business_address,
         "business_website": u.business_website,
-        "business_registration_id": u.business_registration_id,
         "business_hours": u.business_hours,
         "gallery_urls": u.gallery_urls or [],
         "certifications": u.certifications or [],

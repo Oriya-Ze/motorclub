@@ -8,6 +8,7 @@ import { dateLocale } from "@/i18n";
 import { toast } from "sonner";
 import CreateEventModal from "@/components/CreateEventModal";
 import GeneratedCover from "@/components/GeneratedCover";
+import LoadError from "@/components/LoadError";
 import OverflowMenu from "@/components/OverflowMenu";
 import PageHeading from "@/components/PageHeading";
 import { Button } from "@/components/ui/Button";
@@ -18,18 +19,19 @@ import { useRequireAccount } from "@/components/GuestPrompt";
 import { api } from "@/lib/api";
 import { eventHasEnded } from "@/lib/formatLabels";
 
-function formatEventWhen(start: string, end?: string | null, nextDayLabel = "(+1)") {
+function formatEventWhen(start: string, end: string | null | undefined, language: string, nextDayLabel: string) {
+  const locale = dateLocale(language);
   const startDate = new Date(start);
-  const datePart = startDate.toLocaleDateString("he-IL", {
+  const datePart = startDate.toLocaleDateString(locale, {
     weekday: "long",
     year: "numeric",
     month: "long",
     day: "numeric",
   });
-  const startTime = startDate.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
+  const startTime = startDate.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
   if (!end) return `${datePart}, ${startTime}`;
   const endDate = new Date(end);
-  const endTime = endDate.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
+  const endTime = endDate.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
   const overnight =
     endDate.toDateString() !== startDate.toDateString() ? ` ${nextDayLabel}` : "";
   return `${datePart}, ${startTime}–${endTime}${overnight}`;
@@ -53,7 +55,7 @@ export default function EventsPage() {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams, isBusiness]);
 
-  const { data: events = [], isLoading } = useQuery({
+  const { data: events = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["events"],
     queryFn: () => api.getEvents(),
   });
@@ -147,7 +149,7 @@ export default function EventsPage() {
           <div className="flex flex-col gap-1 text-sm text-muted-foreground">
             <span className="flex items-center gap-1.5">
               <Calendar className="w-4 h-4" />
-              {formatEventWhen(event.event_date, event.event_end_date, t("eventForm.nextDayShort"))}
+              {formatEventWhen(event.event_date, event.event_end_date, i18n.language, t("eventForm.nextDayShort"))}
             </span>
             {event.location && (
               <span className="flex items-center gap-1.5">
@@ -190,7 +192,7 @@ export default function EventsPage() {
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-base font-extrabold">{event.title}</h3>
           <p className="truncate text-xs text-muted-foreground">
-            {formatEventWhen(event.event_date, event.event_end_date, t("eventForm.nextDayShort"))}
+            {formatEventWhen(event.event_date, event.event_end_date, i18n.language, t("eventForm.nextDayShort"))}
             {event.location ? ` · ${event.location}` : ""}
             {" · "}
             {t("participantsCount", { count: event.participants_count })}
@@ -238,7 +240,9 @@ export default function EventsPage() {
         )}
       </div>
 
-      {events.length === 0 ? (
+      {isError && events.length === 0 ? (
+        <LoadError onRetry={() => void refetch()} />
+      ) : events.length === 0 ? (
         <div className="text-center py-12 space-y-4">
           <p className="text-muted-foreground">{t("noEvents")}</p>
           {isBusiness && (
@@ -256,14 +260,14 @@ export default function EventsPage() {
             ) : (
               <>
                 {featured && renderEvent(featured, false)}
-                {laterEvents.length > 0 && <ul className="grid gap-2 sm:grid-cols-2">{laterEvents.map((event) => renderRow(event, false))}</ul>}
+                {laterEvents.length > 0 && <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">{laterEvents.map((event) => renderRow(event, false))}</ul>}
               </>
             )}
           </section>
           {past.length > 0 && (
             <section className="space-y-3">
               <h2 className="text-base font-black">{t("pastEvents")}</h2>
-              <ul className="grid gap-2 sm:grid-cols-2">{past.map((event) => renderRow(event, true))}</ul>
+              <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">{past.map((event) => renderRow(event, true))}</ul>
             </section>
           )}
         </>

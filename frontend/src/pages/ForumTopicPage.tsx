@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import Avatar from "@/components/Avatar";
+import LoadError from "@/components/LoadError";
+import NotFound from "@/components/NotFound";
 import { Button } from "@/components/ui/Button";
 import OverflowMenu from "@/components/OverflowMenu";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -14,6 +16,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useRequireAccount } from "@/components/GuestPrompt";
 import { api, type ForumTopic } from "@/lib/api";
 import { forumName } from "@/lib/forum";
+import { isNotFound } from "@/lib/pagedQueries";
+import { usePageTitle } from "@/lib/pageTitle";
 import { cn } from "@/lib/utils";
 import { dateLocale } from "@/i18n";
 
@@ -51,7 +55,7 @@ export default function ForumTopicPage() {
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const { data: topic, isLoading: topicLoading, isError } = useQuery({
+  const { data: topic, isLoading: topicLoading, error: topicError, refetch } = useQuery({
     queryKey: ["forum-topic", topicId],
     queryFn: () => api.getForumTopic(topicId!),
     enabled: Boolean(topicId),
@@ -64,8 +68,9 @@ export default function ForumTopicPage() {
   });
 
   const forum = forums.find((f) => f.id === topic?.forum_id);
+  usePageTitle(topic?.title);
 
-  const { data: replies = [], isLoading: repliesLoading } = useQuery({
+  const { data: replies = [], isLoading: repliesLoading, isError: repliesFailed, refetch: refetchReplies } = useQuery({
     queryKey: ["topic-replies", topicId],
     queryFn: () => api.getTopicReplies(topicId!),
     enabled: Boolean(topicId),
@@ -86,8 +91,13 @@ export default function ForumTopicPage() {
     return <ListPageSkeleton rows={3} />;
   }
 
-  if (isError || !topic) {
-    return <div className="text-center py-12 text-muted-foreground">{t("topicNotFound")}</div>;
+  if (topicError || !topic) {
+    if (topicError && !isNotFound(topicError)) return <LoadError page onRetry={() => void refetch()} />;
+    return (
+      <NotFound message={t("topicNotFound")}>
+        <Link to="/forums" className="text-sm font-semibold text-primary hover:underline">{t("forums")}</Link>
+      </NotFound>
+    );
   }
 
   return (
@@ -139,7 +149,11 @@ export default function ForumTopicPage() {
       </Card>
 
       <div>
-        <h2 className="font-semibold mb-4">{replies.length} {t("replies")}</h2>
+        {repliesFailed && replies.length === 0 ? (
+          <LoadError onRetry={() => void refetchReplies()} />
+        ) : (
+          <h2 className="font-semibold mb-4">{replies.length} {t("replies")}</h2>
+        )}
         <div className="space-y-3">
           {replies.map((r) => (
             <Card key={r.id} className={cn(r.is_best_answer && "border-primary/50")}>

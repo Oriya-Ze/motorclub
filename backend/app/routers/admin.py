@@ -13,6 +13,7 @@ from app.schemas import (
     BusinessUpgradeRequestAdminResponse,
 )
 from app.services.business_upgrade import approve_business_upgrade_request, reject_business_upgrade_request
+from app.text_search import escape_like
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -162,7 +163,7 @@ async def list_reports(
     if status:
         filters.append(ContentReport.status == status)
     if q and q.strip():
-        filters.append(ContentReport.reason.ilike(f"%{q.strip()}%"))
+        filters.append(ContentReport.reason.ilike(f"%{escape_like(q.strip())}%"))
     base = select(ContentReport)
     if filters:
         base = base.where(*filters)
@@ -713,7 +714,7 @@ async def search_users(
     staff: User = Depends(require_staff),
 ):
     """Members by username, name or email. Only platform admins see email addresses."""
-    term = f"%{q.strip()}%"
+    term = f"%{escape_like(q.strip())}%"
     query = select(User).order_by(User.created_at.desc()).limit(30)
     if q.strip():
         query = (

@@ -138,6 +138,29 @@ def _resolve_username_from_claims(payload: dict, email: str) -> str:
     return claim_username or "user"
 
 
+# Cognito answers that say "try again", as opposed to a verdict on the session itself.
+_TRANSIENT_COGNITO_ERRORS = frozenset(
+    {
+        "InternalErrorException",
+        "InternalFailure",
+        "LimitExceededException",
+        "RequestTimeout",
+        "ServiceUnavailable",
+        "ServiceUnavailableException",
+        "ThrottlingException",
+        "TooManyRequestsException",
+    }
+)
+
+
+def _aws_error_code(exc: Exception) -> str | None:
+    """The code AWS answered with, or None when there was no answer (timeout, no connection)."""
+    response = getattr(exc, "response", None)
+    if not isinstance(response, dict):
+        return None
+    return (response.get("Error") or {}).get("Code")
+
+
 class CognitoAuthProvider(AuthProvider):
     """AWS Cognito auth provider — activate with AUTH_PROVIDER=cognito."""
 
@@ -852,10 +875,16 @@ class CognitoAuthProvider(AuthProvider):
                 AuthFlow="REFRESH_TOKEN_AUTH",
                 AuthParameters=params,
             )
-        except client.exceptions.NotAuthorizedException:
+        except (client.exceptions.NotAuthorizedException, client.exceptions.UserNotFoundException):
             raise HTTPException(status_code=401, detail="Invalid refresh token") from None
         except Exception as exc:
-            raise HTTPException(status_code=401, detail="Invalid refresh token") from exc
+            code = _aws_error_code(exc)
+            logger.warning("Cognito refresh failed: %s", code or type(exc).__name__)
+            # Busy or unreachable is not a refused session: 401 here would sign the member out. Any other answer
+            # will not change by trying again, so the member has to sign in.
+            if code and code not in _TRANSIENT_COGNITO_ERRORS:
+                raise HTTPException(status_code=401, detail="Invalid refresh token") from exc
+            raise HTTPException(status_code=503, detail="sign_in_unavailable") from exc
 
         result = response.get("AuthenticationResult") or {}
         access = result.get("AccessToken")

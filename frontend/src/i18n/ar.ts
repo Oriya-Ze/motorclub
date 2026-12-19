@@ -172,6 +172,8 @@ const ar = {
     "followApproved": "تمت الموافقة على طلب المتابعة",
     "followDeclined": "تم رفض طلب المتابعة",
     "privateAccount": "حساب خاص",
+    "privateNote": "هذا الحساب خاص. المنشورات والمرآب مرئية فقط للمتابعين الموافق عليهم.",
+    "privateFollowList": "هذا الحساب خاص. هذه القائمة مرئية فقط للمتابعين الموافق عليهم.",
     "verified": "موثّق",
     "personalAccount": "حساب شخصي",
     "notPublished": "لم يُنشر",
@@ -495,6 +497,7 @@ const ar = {
   },
   "postDeleted": "تم حذف المنشور",
   "postOptions": "خيارات المنشور",
+  "forumNotFound": "المنتدى غير موجود",
   "postNotFound": "المنشور غير موجود",
   "contentUnavailable": "هذا المحتوى غير متاح",
   "locationPlaceholder": "أضف موقعاً...",
@@ -1330,7 +1333,7 @@ const ar = {
   },
   "settingsEventNotificationsDesc": "تنبيهات للفعاليات القادمة والتحديثات",
   "settingsEmailNotificationsDesc": "استلم التحديثات المهمة عبر البريد الإلكتروني",
-  "settingsProfilePrivateDesc": "سيحتاج الآخرون إلى موافقتك لمتابعتك.",
+  "settingsProfilePrivateDesc": "سيحتاج الآخرون إلى موافقتك لمتابعتك، ولن يرى منشوراتك وقصصك ومرآبك إلا المتابعون الذين وافقت عليهم.",
   "eventNotifications": "إشعارات الفعاليات",
   "emailNotifications": "إشعارات البريد الإلكتروني",
   "loading": "جارٍ التحميل...",
@@ -1549,7 +1552,34 @@ const ar = {
   "resetPasswordBtn": "تحديث كلمة المرور",
   "resetPasswordSuccess": "تم تحديث كلمة المرور بنجاح",
   "enterResetCode": "أدخل رمز إعادة التعيين",
+  "loadError": {
+    "title": "تعذّر تحميل الصفحة",
+    "body": "قد لا يكون هناك اتصال بالإنترنت، أو أن الخادم غير متاح حالياً.",
+    "retry": "محاولة أخرى",
+    "inline": "تعذّر التحميل حالياً."
+  },
+  "loadMore": {
+    "button": "عرض المزيد",
+    "failed": "تعذّر تحميل المزيد."
+  },
+  "shopSearch": {
+    "noResults": "لم يتم العثور على منتجات لـ«{{query}}»",
+    "noResultsHint": "جرّب كلمة أخرى أو تحقق من الإملاء.",
+    "noMatches": "لا توجد منتجات تطابق التصفية",
+    "noMatchesHint": "أزل بعض عوامل التصفية لرؤية المزيد من المنتجات.",
+    "clearAll": "عرض كل المنتجات"
+  },
+  "pageTitle": {
+    "auth": "تسجيل الدخول",
+    "forgotPassword": "إعادة تعيين كلمة المرور",
+    "welcome": "إكمال التسجيل",
+    "admin": "الإدارة",
+    "story": "قصة"
+  },
   "apiErrors": {
+    "connectionFailed": "تعذّر الاتصال بالخادم. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.",
+    "invalidCharacters": "يحتوي النص على رموز لا يمكن حفظها",
+    "businessPhoneInvalid": "رقم الهاتف غير صالح. أدخل رقماً يمكن الاتصال به.",
     "replyToReply": "يمكن الرد على التعليق الرئيسي فقط",
     "commentNotFound": "هذا التعليق لم يعد موجوداً",
     "unauthorized": "يلزم تسجيل الدخول",

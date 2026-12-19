@@ -29,6 +29,7 @@ workshops_router = APIRouter(prefix="/workshops", tags=["workshops"])
 
 
 from app.services.business_public import business_public_dict, review_stats
+from app.text_search import escape_like
 
 
 def _aware(value: datetime) -> datetime:
@@ -394,7 +395,7 @@ async def list_products(
     if max_price is not None:
         filters.append(Product.price <= max_price)
     if q and q.strip():
-        term = f"%{q.strip()}%"
+        term = f"%{escape_like(q.strip())}%"
         filters.append(
             or_(
                 Product.name.ilike(term),
@@ -412,7 +413,8 @@ async def list_products(
         order = Product.price.asc()
     elif sort == "price_desc":
         order = Product.price.desc()
-    result = await db.execute(base.order_by(order).offset(max(skip, 0)).limit(min(max(limit, 1), 48)))
+    # The id settles ties (one price, one import run), so no product repeats or goes missing between pages.
+    result = await db.execute(base.order_by(order, Product.id).offset(min(max(skip, 0), 100_000)).limit(min(max(limit, 1), 48)))
     products = result.scalars().all()
     vehicles = await _listing_vehicles(db, products)
     return ProductPage(items=[await _product_response(db, p, vehicles) for p in products], total=int(total))
@@ -644,7 +646,7 @@ def _list_businesses_query(
     if business_type:
         query = query.where(or_(User.business_type == business_type, User.business_types.any(business_type)))
     if q:
-        stem = q.strip()
+        stem = escape_like(q.strip())
         term = f"%{stem}%"
         prefix = f"{stem}%"
         query = query.where(

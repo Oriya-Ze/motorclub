@@ -7,7 +7,8 @@ from app.schemas_media import VideoMediaResponse, ImageMediaResponse
 
 
 class UserPublic(BaseModel):
-    """A member as other members see them. Never includes the email address."""
+    """A member as other members see them. Never includes the email address, the business registration number
+    (a self-employed person's is their ID number) or who is on the team."""
 
     id: UUID
     username: str
@@ -23,23 +24,23 @@ class UserPublic(BaseModel):
     business_address: str | None = None
     cover_image_url: str | None = None
     business_website: str | None = None
-    business_registration_id: str | None = None
     business_hours: dict | None = None
     gallery_urls: list[str] | None = None
     certifications: list[str] | None = None
     service_area: dict | None = None
     is_verified: bool = False
-    is_admin: bool = False
-    is_moderator: bool = False
     profile_public: bool = True
 
     model_config = {"from_attributes": True}
 
 
 class UserPrivate(UserPublic):
-    """The signed-in member's own profile. Only this shape carries their email."""
+    """The signed-in member's own profile. Only this shape carries their email, registration number and role."""
 
     email: str
+    business_registration_id: str | None = None
+    is_admin: bool = False
+    is_moderator: bool = False
     account_setup_pending: bool = False
 
 

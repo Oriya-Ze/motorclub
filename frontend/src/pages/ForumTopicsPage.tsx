@@ -6,13 +6,18 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import Avatar from "@/components/Avatar";
 import EmptyState from "@/components/EmptyState";
+import LoadError from "@/components/LoadError";
+import NotFound from "@/components/NotFound";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { ListPageSkeleton } from "@/components/Skeleton";
 import { Input } from "@/components/ui/Input";
+import { useDialog } from "@/hooks/useDialog";
 import { api } from "@/lib/api";
 import { useRequireAccount } from "@/components/GuestPrompt";
 import { forumDescription, forumName } from "@/lib/forum";
+import { isNotFound } from "@/lib/pagedQueries";
+import { usePageTitle } from "@/lib/pageTitle";
 import { dateLocale } from "@/i18n";
 
 export default function ForumTopicsPage() {
@@ -25,14 +30,18 @@ export default function ForumTopicsPage() {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
 
-  const { data: forums = [] } = useQuery({
+  const dialogRef = useDialog(showCreate, () => setShowCreate(false));
+
+  const { data: forums = [], isSuccess: forumsLoaded } = useQuery({
     queryKey: ["forums"],
     queryFn: () => api.getForums(),
   });
 
   const forum = forums.find((f) => f.id === forumId);
 
-  const { data: topics = [], isLoading } = useQuery({
+  usePageTitle(forum && forumName(forum, i18n.language));
+
+  const { data: topics = [], isLoading, error, refetch } = useQuery({
     queryKey: ["forum-topics", forumId],
     queryFn: () => api.getForumTopics(forumId!),
     enabled: Boolean(forumId),
@@ -55,6 +64,16 @@ export default function ForumTopicsPage() {
   if (isLoading) {
     return <ListPageSkeleton rows={4} />;
   }
+
+  // The topics of an unknown forum come back empty, so the list of forums is what says it does not exist.
+  if (isNotFound(error) || (forumsLoaded && !forum)) {
+    return (
+      <NotFound message={t("forumNotFound")}>
+        <Link to="/forums" className="text-sm font-semibold text-primary hover:underline">{t("forums")}</Link>
+      </NotFound>
+    );
+  }
+  if (error && topics.length === 0) return <LoadError page onRetry={() => void refetch()} />;
 
   return (
     <div className="space-y-4 pb-20 md:pb-6">
@@ -120,23 +139,32 @@ export default function ForumTopicsPage() {
       {showCreate && (
         <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowCreate(false)} />
-          <div className="relative w-full sm:max-w-md bg-card border border-border rounded-t-3xl sm:rounded-2xl p-6 space-y-4">
+          <div
+            ref={dialogRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="create-topic-title"
+            className="relative w-full sm:max-w-md bg-card border border-border rounded-t-3xl sm:rounded-2xl p-6 space-y-4 outline-none"
+          >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold">{t("createTopic")}</h2>
-              <button type="button" onClick={() => setShowCreate(false)} className="text-muted-foreground hover:text-foreground">
-                <X className="w-5 h-5" />
+              <h2 id="create-topic-title" className="text-lg font-bold">{t("createTopic")}</h2>
+              <button type="button" onClick={() => setShowCreate(false)} aria-label={t("close")} className="-me-2 flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground">
+                <X className="w-5 h-5" aria-hidden />
               </button>
             </div>
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={t("topicTitle")}
+              aria-label={t("topicTitle")}
               className="h-11"
             />
             <textarea
               value={content}
               onChange={(e) => setContent(e.target.value)}
               placeholder={t("topicContent")}
+              aria-label={t("topicContent")}
               rows={4}
               className="w-full bg-muted/30 border border-border rounded-xl px-4 py-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/50"
             />

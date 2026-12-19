@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
   Clock,
@@ -22,7 +22,11 @@ import AddVehicleForm from "@/components/AddVehicleForm";
 import CreateProductModal from "@/components/CreateProductModal";
 import CreateServiceDialog from "@/components/CreateServiceDialog";
 import FollowButton from "@/components/FollowButton";
+import LoadError from "@/components/LoadError";
+import LoadMore from "@/components/LoadMore";
+import NotFound from "@/components/NotFound";
 import PostCard from "@/components/PostCard";
+import SavedProducts from "@/components/SavedProducts";
 import MyProducts from "@/components/MyProducts";
 import OverflowMenu from "@/components/OverflowMenu";
 import ProductCard, { formatIls } from "@/components/ProductCard";
@@ -47,9 +51,12 @@ import {
   whatsappUrl,
 } from "@/lib/businessProfile";
 import { businessTypesOf } from "@/lib/businessTypes";
+import { allPosts, allProducts, isNotFound, shopProducts, userPosts } from "@/lib/pagedQueries";
+import { usePageTitle } from "@/lib/pageTitle";
 import { safeReturnTo } from "@/lib/returnTo";
 import ReportDialog from "@/components/ReportDialog";
 import { mediaUrl } from "@/lib/media";
+import { isDialable } from "@/lib/numericInput";
 import { cn } from "@/lib/utils";
 
 type Tab = "posts" | "products" | "services" | "works" | "reviews" | "garage" | "saved";
@@ -126,7 +133,7 @@ export default function BusinessProfilePage() {
   const [showMap, setShowMap] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
 
-  const { data: business, isLoading, error } = useQuery({
+  const { data: business, isLoading, error, refetch: refetchBusiness } = useQuery({
     queryKey: ["business", userId],
     queryFn: () => api.getBusiness(userId!),
     enabled: Boolean(userId),
@@ -138,23 +145,20 @@ export default function BusinessProfilePage() {
     }
   }, [userId, business?.id, authUser?.id]);
 
-  const { data: services = [], isLoading: servicesLoading } = useQuery({
+  const { data: services = [], isLoading: servicesLoading, isError: servicesFailed, refetch: refetchServices } = useQuery({
     queryKey: ["business-services", userId],
     queryFn: () => api.getBusinessServices(userId!),
     enabled: Boolean(userId) && tab === "services",
   });
 
-  const { data: works = [], isLoading: worksLoading } = useQuery({
+  const { data: works = [], isLoading: worksLoading, isError: worksFailed, refetch: refetchWorks } = useQuery({
     queryKey: ["business-works", userId],
     queryFn: () => api.getBusinessWorks(userId!),
     enabled: Boolean(userId) && tab === "works",
   });
 
-  const { data: posts = [], isLoading: postsLoading } = useQuery({
-    queryKey: ["user-posts", userId],
-    queryFn: () => api.getPosts({ userId: userId! }),
-    enabled: Boolean(userId) && tab === "posts",
-  });
+  const postList = useInfiniteQuery({ ...userPosts(userId ?? ""), enabled: Boolean(userId) && tab === "posts" });
+  const posts = allPosts(postList.data);
 
   const isOwn = Boolean(authUser && userId && authUser.id === userId);
 
@@ -168,19 +172,18 @@ export default function BusinessProfilePage() {
     if (requested === "saved" && isOwn) setTab("saved");
   }, [searchParams, isOwn]);
 
-  const { data: garage = [], isLoading: garageLoading } = useQuery({
+  const { data: garage = [], isLoading: garageLoading, isError: garageFailed, refetch: refetchGarage } = useQuery({
     queryKey: ["garage", userId],
     queryFn: () => (isOwn ? api.getMyGarage() : api.getUserGarage(userId!)),
     enabled: Boolean(userId) && tab === "works",
   });
 
   // The same published products the shop shows for this business.
-  const { data: productPage, isLoading: productsLoading } = useQuery({
-    queryKey: ["business-products", userId],
-    queryFn: () => api.getProducts({ businessId: userId!, limit: 50 }),
+  const productList = useInfiniteQuery({
+    ...shopProducts({ businessId: userId }),
     enabled: Boolean(userId) && tab === "products" && !isOwn,
   });
-  const businessProducts = productPage?.items ?? [];
+  const businessProducts = allProducts(productList.data);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [creatingProduct, setCreatingProduct] = useState(false);
   const [creatingService, setCreatingService] = useState(false);
@@ -189,13 +192,20 @@ export default function BusinessProfilePage() {
   const tabBarRef = useRef<HTMLDivElement>(null);
   const [jumpToReview, setJumpToReview] = useState(false);
 
-  const { data: savedPosts = [], isLoading: savedLoading } = useQuery({
+  const { data: savedPosts = [], isLoading: savedLoading, isError: savedPostsFailed, refetch: refetchSavedPosts } = useQuery({
     queryKey: ["saved-posts"],
     queryFn: () => api.getSavedPosts(),
     enabled: isOwn && tab === "saved",
   });
 
-  const { data: reviews = [], isLoading: reviewsLoading } = useQuery({
+  // Saved posts and saved products, as in a member's profile.
+  const { data: savedProducts = [], isLoading: savedProductsLoading, isError: savedProductsFailed, refetch: refetchSavedProducts } = useQuery({
+    queryKey: ["saved-products"],
+    queryFn: () => api.getSavedProducts(),
+    enabled: isOwn && tab === "saved",
+  });
+
+  const { data: reviews = [], isLoading: reviewsLoading, isError: reviewsFailed, refetch: refetchReviews } = useQuery({
     queryKey: ["business-reviews", userId],
     queryFn: () => api.getBusinessReviews(userId!),
     enabled: Boolean(userId),
@@ -306,16 +316,15 @@ export default function BusinessProfilePage() {
     setJumpToReview(false);
   }, [jumpToReview, tab, reviewsLoading]);
 
+  usePageTitle(business?.full_name);
+
   if (isLoading) return <ProfileSkeleton />;
-  if (error || !business) {
-    const backPath = getBusinessListPath();
+  if (!business) {
+    if (error && !isNotFound(error)) return <LoadError page onRetry={() => void refetchBusiness()} />;
     return (
-      <div className="text-center py-16 space-y-4">
-        <p className="text-muted-foreground">{t("businessProfile.notFound")}</p>
-        <Link to={backPath}>
-          <Button variant="outline" size="sm">{t("businessProfile.backToList")}</Button>
-        </Link>
-      </div>
+      <NotFound message={t("businessProfile.notFound")}>
+        <Link to={getBusinessListPath()} className="text-sm font-semibold text-primary hover:underline">{t("businessProfile.backToList")}</Link>
+      </NotFound>
     );
   }
 
@@ -344,12 +353,24 @@ export default function BusinessProfilePage() {
   ];
 
   const loading =
-    tab === "posts" ? postsLoading
-    : tab === "products" ? productsLoading && !isOwn
+    tab === "posts" ? postList.isPending
+    : tab === "products" ? productList.isPending && !isOwn
     : tab === "services" ? servicesLoading
     : tab === "works" ? worksLoading || garageLoading
-    : tab === "saved" ? savedLoading
+    : tab === "saved" ? savedLoading || savedProductsLoading
     : reviewsLoading;
+
+  // No call or WhatsApp button for a number nobody can call (some were entered as zeros).
+  const phone = isDialable(business.business_phone) ? business.business_phone : null;
+
+  // What to load again when the open tab failed and has nothing to show. A failure is not an empty tab.
+  const failed: (() => unknown)[] =
+    tab === "posts" ? (postList.isError && posts.length === 0 ? [postList.refetch] : [])
+    : tab === "products" ? (!isOwn && productList.isError && businessProducts.length === 0 ? [productList.refetch] : [])
+    : tab === "services" ? (servicesFailed && services.length === 0 ? [refetchServices] : [])
+    : tab === "works" ? [...(worksFailed && works.length === 0 ? [refetchWorks] : []), ...(garageFailed && garage.length === 0 ? [refetchGarage] : [])]
+    : tab === "saved" ? [...(savedPostsFailed ? [refetchSavedPosts] : []), ...(savedProductsFailed ? [refetchSavedProducts] : [])]
+    : reviewsFailed && reviews.length === 0 ? [refetchReviews] : [];
 
   // Today's hours for the one-line summary; the full week opens below it.
   const todayHours = business.business_hours?.[String(new Date().getDay())];
@@ -377,7 +398,7 @@ export default function BusinessProfilePage() {
         <ProductDetailModal
           product={selectedProduct}
           onClose={() => setSelectedProduct(null)}
-          onChanged={() => queryClient.invalidateQueries({ queryKey: ["business-products", userId] })}
+          onChanged={() => queryClient.invalidateQueries({ queryKey: ["product-page"] })}
         />
       )}
       {isOwn && (
@@ -386,7 +407,7 @@ export default function BusinessProfilePage() {
           onClose={() => setCreatingProduct(false)}
           onCreated={() => {
             // A new product shows here once it passes review; until then it is under "my products".
-            for (const key of [["business-products", userId], ["product-page"], ["products"], ["my-products"]]) {
+            for (const key of [["product-page"], ["products"], ["my-products"]]) {
               void queryClient.invalidateQueries({ queryKey: key });
             }
           }}
@@ -465,9 +486,9 @@ export default function BusinessProfilePage() {
                 <MessageCircle className="h-4 w-4" aria-hidden />
                 {t("workshops.message")}
               </Button>
-              {business.business_phone ? (
+              {phone ? (
                 <a
-                  href={`tel:${business.business_phone}`}
+                  href={`tel:${phone}`}
                   onClick={() => trackEvent("call_click")}
                   className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-foreground/[0.14] bg-foreground/[0.05] px-4 font-bold hover:bg-foreground/[0.1]"
                 >
@@ -482,13 +503,13 @@ export default function BusinessProfilePage() {
             </div>
           )}
           <div className="flex gap-2">
-            {!isOwn && business.business_phone && (
+            {!isOwn && phone && (
               <div className="flex flex-1 [&>*]:w-full [&>*]:whitespace-nowrap">
                 <FollowButton userId={userId!} size="default" />
               </div>
             )}
-            {business.business_phone && (
-              <ActionIcon href={whatsappUrl(business.business_phone)} onClick={() => trackEvent("whatsapp_click")} label="WhatsApp">
+            {phone && (
+              <ActionIcon href={whatsappUrl(phone)} onClick={() => trackEvent("whatsapp_click")} label="WhatsApp">
                 <MessageCircle className="h-4 w-4" />
               </ActionIcon>
             )}
@@ -626,21 +647,29 @@ export default function BusinessProfilePage() {
           <PostSkeleton />
           <PostSkeleton />
         </div>
+      ) : failed.length > 0 ? (
+        <LoadError onRetry={() => failed.forEach((again) => void again())} />
       ) : tab === "posts" ? (
         posts.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground rounded-2xl border border-dashed border-border/60">
             {t("workshops.noPosts")}
           </div>
         ) : (
-          <div className="space-y-4">{posts.map((post) => <PostCard key={post.id} post={post} />)}</div>
+          <div className="space-y-4">
+            {posts.map((post) => <PostCard key={post.id} post={post} />)}
+            <LoadMore list={postList} />
+          </div>
         )
       ) : tab === "saved" && isOwn ? (
-        savedPosts.length === 0 ? (
+        savedPosts.length === 0 && savedProducts.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground rounded-2xl border border-dashed border-border/60">
-            {t("profile.noPosts")}
+            {t("profilePage.nothingSaved")}
           </div>
         ) : (
-          <div className="space-y-4">{savedPosts.map((post: Post) => <PostCard key={post.id} post={post} />)}</div>
+          <div className="space-y-5">
+            {savedPosts.length > 0 && <div className="space-y-4">{savedPosts.map((post: Post) => <PostCard key={post.id} post={post} />)}</div>}
+            <SavedProducts products={savedProducts} onOpen={setSelectedProduct} />
+          </div>
         )
       ) : tab === "products" ? (
         <div className="space-y-3">
@@ -660,7 +689,8 @@ export default function BusinessProfilePage() {
             <p>{t("businessProfile.noProducts")}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {businessProducts.map((product) => (
               <button
                 key={product.id}
@@ -673,7 +703,9 @@ export default function BusinessProfilePage() {
                 <ProductCard product={product} className="h-full" />
               </button>
             ))}
-          </div>
+            </div>
+            <LoadMore list={productList} />
+          </>
         )}
         </div>
       ) : tab === "works" ? (
@@ -706,7 +738,7 @@ export default function BusinessProfilePage() {
                 <AddVehicleForm existingCount={garage.length} onCreated={() => setShowAddVehicle(false)} onClose={() => setShowAddVehicle(false)} />
               )}
               {garage.length > 0 ? (
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {garage.map((vehicle: Vehicle) => (
                     <VehicleCard key={vehicle.id} vehicle={vehicle} showPrimary={isOwn} />
                   ))}

@@ -1,6 +1,6 @@
-import { ShoppingBag, SlidersHorizontal, X } from "lucide-react";
+import { SearchX, ShoppingBag, SlidersHorizontal, X } from "lucide-react";
 import { createPortal } from "react-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -8,13 +8,17 @@ import { toast } from "sonner";
 import ProductCard from "@/components/ProductCard";
 import CreateProductModal from "@/components/CreateProductModal";
 import EmptyState from "@/components/EmptyState";
+import LoadError from "@/components/LoadError";
+import LoadMore from "@/components/LoadMore";
 import PageHeading from "@/components/PageHeading";
 import ProductDetailModal from "@/components/ProductDetailModal";
 import { CardGridSkeleton } from "@/components/Skeleton";
 import { Button } from "@/components/ui/Button";
 import { api, Product } from "@/lib/api";
+import { allProducts, shopProducts } from "@/lib/pagedQueries";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
+import { useDialog } from "@/hooks/useDialog";
 
 const CATEGORIES = ["vehicles", "spareParts", "accessories", "other"] as const;
 
@@ -37,21 +41,13 @@ export default function MarketplacePage({ embedded = false, query }: { embedded?
   const [sort, setSort] = useState("newest");
   const [condition, setCondition] = useState("");
   const [seller, setSeller] = useState("");
-  const page = useQuery({
-    queryKey: ["product-page", category, queryText, sort, condition, seller],
-    queryFn: () => api.getProducts({
-      category: category || undefined,
-      q: queryText || undefined,
-      sort,
-      condition: condition || undefined,
-      seller: seller || undefined,
-      limit: 24,
-    }),
+  const list = useInfiniteQuery({
+    ...shopProducts({ category, q: queryText.trim(), sort: sort === "newest" ? "" : sort, condition, seller }),
     // Keep the current products on screen while a new filter loads, so the page (and the open sheet) stays put.
-    placeholderData: (previous) => previous,
+    placeholderData: keepPreviousData,
   });
-  const products = page.data?.items ?? [];
-  const isLoading = page.isLoading;
+  const products = allProducts(list.data);
+  const total = list.data?.pages[list.data.pages.length - 1]?.total ?? 0;
   const { user } = useAuth();
   // A visitor reads the shop; their own listings and the publish form need an account.
   const mine = Boolean(user) && searchParams.get("mine") === "1";
@@ -59,6 +55,17 @@ export default function MarketplacePage({ embedded = false, query }: { embedded?
 
   const [showFilters, setShowFilters] = useState(false);
   const activeFilters = (condition ? 1 : 0) + (seller ? 1 : 0) + (sort !== "newest" ? 1 : 0);
+  const filtered = Boolean(category || condition || seller);
+  const showAll = () => {
+    setCategory("");
+    setCondition("");
+    setSeller("");
+    setQueryText("");
+    if (!searchParams.has("q")) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete("q");
+    setSearchParams(next, { replace: true });
+  };
 
   // "My products" moved to the profile; old links (notifications, bookmarks) land there.
   useEffect(() => {
@@ -85,7 +92,7 @@ export default function MarketplacePage({ embedded = false, query }: { embedded?
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  if (isLoading && !mine) {
+  if (list.isPending && !mine) {
     return <CardGridSkeleton count={8} className="grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" />;
   }
 
@@ -141,9 +148,21 @@ export default function MarketplacePage({ embedded = false, query }: { embedded?
           className="h-10 w-full rounded-xl glass-card px-3 text-sm"
         />
       )}
-      <p className="text-xs text-muted-foreground" aria-live="polite">{t("productEditor.resultCount", { count: page.data?.total ?? 0 })}</p>
+      {!(list.isError && products.length === 0) && (
+        <p className="text-xs text-muted-foreground" aria-live="polite">{t("productEditor.resultCount", { count: total })}</p>
+      )}
 
-      {products.length === 0 ? (
+      {products.length === 0 && list.isError ? (
+        <LoadError onRetry={() => void list.refetch()} />
+      ) : products.length === 0 && (queryText.trim() || filtered) ? (
+        // The shop is not empty; this search or filter just found nothing.
+        <EmptyState
+          icon={SearchX}
+          title={queryText.trim() ? t("shopSearch.noResults", { query: queryText.trim() }) : t("shopSearch.noMatches")}
+          description={filtered ? t("shopSearch.noMatchesHint") : t("shopSearch.noResultsHint")}
+          action={<Button variant="outline" size="sm" onClick={showAll}>{t("shopSearch.clearAll")}</Button>}
+        />
+      ) : products.length === 0 ? (
         <EmptyState
           icon={ShoppingBag}
           title={t("noProducts")}
@@ -157,6 +176,7 @@ export default function MarketplacePage({ embedded = false, query }: { embedded?
           }
         />
       ) : (
+        <>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {products.map((product) => (
             <button
@@ -170,6 +190,8 @@ export default function MarketplacePage({ embedded = false, query }: { embedded?
             </button>
           ))}
         </div>
+        <LoadMore list={list} />
+        </>
       )}
 
       {showFilters && (
@@ -181,7 +203,7 @@ export default function MarketplacePage({ embedded = false, query }: { embedded?
           setSeller={setSeller}
           sort={sort}
           setSort={setSort}
-          total={page.data?.total ?? 0}
+          total={total}
         />
       )}
 
@@ -268,11 +290,7 @@ function FilterSheet({
   total: number;
 }) {
   const { t } = useTranslation();
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const dialogRef = useDialog(true, onClose);
   const reset = () => {
     setCondition("");
     setSeller("");
@@ -282,10 +300,12 @@ function FilterSheet({
     <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="shop-filters-title"
-        className="relative w-full max-w-md space-y-5 rounded-t-3xl glass-card !bg-card/95 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl"
+        className="relative outline-none w-full max-w-md space-y-5 rounded-t-3xl glass-card !bg-card/95 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl"
       >
         <div className="flex items-center justify-between">
           <h2 id="shop-filters-title" className="text-lg font-black">{t("shopFilters.title")}</h2>

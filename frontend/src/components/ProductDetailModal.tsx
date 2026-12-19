@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bookmark, ChevronLeft, Flag, Mail, Pencil, Share2, Trash2, X } from "lucide-react";
 import OverflowMenu from "@/components/OverflowMenu";
-import { useState } from "react";
+import { useId, useState } from "react";
 import ReportDialog from "@/components/ReportDialog";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -15,9 +15,11 @@ import MediaLightbox from "@/components/MediaLightbox";
 import VehiclePlaceholder from "@/components/VehiclePlaceholder";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/contexts/AuthContext";
+import { useDialog } from "@/hooks/useDialog";
 import { useRequireAccount } from "@/components/GuestPrompt";
 import { api, Product } from "@/lib/api";
 import { getUserProfilePath } from "@/lib/businessProfile";
+import { usePageTitle } from "@/lib/pageTitle";
 import { withReturnTo } from "@/lib/returnTo";
 import StoredImage from "@/components/StoredImage";
 import { mediaUrl } from "@/lib/media";
@@ -60,10 +62,13 @@ export default function ProductDetailModal({ product, onClose, onChanged }: Prod
   const { user } = useAuth();
   const requireAccount = useRequireAccount();
   const messagesPanel = useMessagesPanelOptional();
+  const titleId = useId();
   const [photoOpen, setPhotoOpen] = useState(false);
   const [photoIdx, setPhotoIdx] = useState(0);
   const [editing, setEditing] = useState(false);
   const details = productDetails(product, t);
+  const dialogRef = useDialog(true, onClose);
+  usePageTitle(product.name);
   const [reporting, setReporting] = useState(false);
   const photos = product.image_urls ?? [];
   const isOwner = user?.id === product.business_id;
@@ -128,9 +133,16 @@ export default function ProductDetailModal({ product, onClose, onChanged }: Prod
     <>
     <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-card border border-border rounded-t-3xl sm:rounded-2xl shadow-glow">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="relative w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-card border border-border rounded-t-3xl sm:rounded-2xl shadow-glow outline-none"
+      >
         <div className="sticky top-0 z-10 flex items-center justify-between gap-1 border-b border-border/50 bg-card/95 py-1.5 pe-1.5 ps-4 backdrop-blur">
-          <h2 className="min-w-0 flex-1 truncate pe-2 text-lg font-bold">{product.name}</h2>
+          <h2 id={titleId} className="min-w-0 flex-1 truncate pe-2 text-lg font-bold">{product.name}</h2>
           <div className="flex shrink-0 items-center">
             {!isOwner && (
               <button

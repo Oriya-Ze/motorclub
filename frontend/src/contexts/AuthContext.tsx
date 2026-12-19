@@ -1,13 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { clearPendingGoogleSignup, readPendingGoogleSignup, savePendingGoogleSignup } from "@/lib/googleSignup";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { api, type AuthResponse, type OAuthConfig, type User } from "@/lib/api";
+import { api, ApiError, type AuthResponse, type OAuthConfig, type User } from "@/lib/api";
 import { buildCognitoLogoutUrl, markGoogleStart } from "@/lib/cognitoOAuth";
 import { prefetchAppData } from "@/lib/prefetch";
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
+  /** This device holds a session, but the server could not be reached to open it. It is retried by itself. */
+  unreachable: boolean;
+  retrySession: () => void;
   login: (email: string, password: string, captchaToken?: string) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
   completeOAuthLogin: (data: { code: string; redirect_uri: string }) => Promise<{ user: User | null; signupPending: boolean }>;
@@ -45,6 +48,13 @@ function cacheUser(user: User | null) {
   else sessionStorage.removeItem(USER_CACHE_KEY);
 }
 
+/** The server refused this session: signed out, suspended or deleted. A failure to answer is not a refusal. */
+function sessionRefused(err: unknown): boolean {
+  return err instanceof ApiError && [401, 403, 404].includes(err.status);
+}
+
+const RETRY_SECONDS = [2, 5, 10, 30];
+
 function applyAuthResponse(res: AuthResponse, setUser: (user: User | null) => void) {
   api.applyAuthResponse(res);
   if (res.user) {
@@ -54,9 +64,11 @@ function applyAuthResponse(res: AuthResponse, setUser: (user: User | null) => vo
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const cachedUser = readCachedUser();
-  const [user, setUser] = useState<User | null>(cachedUser);
-  const [loading, setLoading] = useState(() => Boolean(api.getToken()) && !cachedUser);
+  // The cached member counts only while this device still holds a session.
+  const [user, setUser] = useState<User | null>(() => (api.getToken() ? readCachedUser() : null));
+  const [loading, setLoading] = useState(() => Boolean(api.getToken()) && !user);
+  const [unreachable, setUnreachable] = useState(false);
+  const checkSession = useRef<() => void>(() => {});
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -69,17 +81,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     prefetchAppData(queryClient);
-    api.me()
-      .then((u) => {
+    let stopped = false;
+    let attempt = 0;
+    let timer: number | undefined;
+    const check = async () => {
+      window.clearTimeout(timer);
+      timer = undefined;
+      // Signed out while a retry was waiting: nothing left to check.
+      if (!api.getToken()) return setUnreachable(false);
+      try {
+        const u = await api.me();
+        if (stopped) return;
         setUser(u);
         cacheUser(u);
-      })
-      .catch(() => {
-        api.setToken(null);
-        setUser(null);
-        cacheUser(null);
-      })
-      .finally(() => setLoading(false));
+        setUnreachable(false);
+      } catch (err) {
+        if (stopped) return;
+        if (sessionRefused(err)) {
+          api.setToken(null);
+          setUser(null);
+          cacheUser(null);
+          setUnreachable(false);
+        } else {
+          // No network, or the server is down or busy. The member stays signed in and the check runs again.
+          setUnreachable(true);
+          timer = window.setTimeout(() => void check(), RETRY_SECONDS[Math.min(attempt, RETRY_SECONDS.length - 1)] * 1000);
+          attempt += 1;
+        }
+      } finally {
+        if (!stopped) setLoading(false);
+      }
+    };
+    checkSession.current = () => void check();
+    const onOnline = () => timer !== undefined && void check();
+    window.addEventListener("online", onOnline);
+    void check();
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+      window.removeEventListener("online", onOnline);
+    };
   }, [queryClient]);
 
   // A visitor who signs in (or a member who signs out) must not keep pages loaded for the other: likes,
@@ -173,6 +214,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         loading,
+        unreachable,
+        retrySession: () => checkSession.current(),
         login,
         loginWithGoogle,
         completeOAuthLogin,

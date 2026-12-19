@@ -7,6 +7,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
+import LoadError from "@/components/LoadError";
 import BusinessSettingsSection from "@/components/BusinessSettingsSection";
 import BusinessUpgradeModal from "@/components/BusinessUpgradeModal";
 import Avatar from "@/components/Avatar";
@@ -121,7 +122,7 @@ export default function SettingsPage() {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams, user]);
 
-  const { data: settings, isLoading } = useQuery({
+  const { data: settings, isError: settingsFailed, refetch: refetchSettings } = useQuery({
     queryKey: ["settings"],
     queryFn: () => api.getSettings(),
   });
@@ -199,8 +200,7 @@ export default function SettingsPage() {
   const accountTypeLabel =
     user?.account_type === "business" ? t("profile.businessAccount") : t("profile.personalAccount");
 
-  if (isLoading && !settings) return <SettingsSkeleton />;
-  if (!settings) return <SettingsSkeleton />;
+  if (!settings) return settingsFailed ? <LoadError page onRetry={() => void refetchSettings()} /> : <SettingsSkeleton />;
 
   return (
     <>

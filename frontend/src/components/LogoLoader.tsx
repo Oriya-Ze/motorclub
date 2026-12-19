@@ -31,3 +31,12 @@ export default function LogoLoader({
   if (!fullScreen) return loader;
   return <div className="min-h-screen gradient-bg flex items-center justify-center">{loader}</div>;
 }
+
+/** The loader inside the site's layout, for a page that cannot show anything yet. */
+export function PageLoader() {
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center">
+      <LogoLoader delayed />
+    </div>
+  );
+}

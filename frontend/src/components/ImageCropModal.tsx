@@ -2,6 +2,7 @@ import Cropper, { Area } from "react-easy-crop";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/Button";
+import { useDialog } from "@/hooks/useDialog";
 import { cropImageToFile } from "@/lib/cropImage";
 import { CROP_PRESETS, type CropPurpose } from "@/lib/cropPresets";
 import type { MediaPurpose } from "@/lib/mediaUpload";
@@ -57,10 +58,13 @@ export default function ImageCropModal({
   };
 
   const busy = processing || uploading;
+  const dialogRef = useDialog(true, () => {
+    if (!busy) onCancel();
+  });
   const totalRemaining = queueRemaining + 1;
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-black/90 sm:p-4">
+    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t(preset.titleKey)} className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-black/90 outline-none sm:p-4">
       <div className="flex flex-col w-full h-[100dvh] sm:h-auto sm:max-h-[min(88vh,640px)] sm:max-w-2xl sm:rounded-2xl overflow-hidden bg-black sm:border sm:border-white/10 sm:shadow-2xl">
         <div className="shrink-0 flex items-center justify-between px-4 py-3 border-b border-white/10">
           <button

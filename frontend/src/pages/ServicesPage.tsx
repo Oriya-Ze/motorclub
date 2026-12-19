@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import BusinessCard from "@/components/BusinessCard";
 import CreateServiceDialog from "@/components/CreateServiceDialog";
 import EmptyState from "@/components/EmptyState";
+import LoadError from "@/components/LoadError";
 import ServicesSearchBar from "@/components/ServicesSearchBar";
 import { Button } from "@/components/ui/Button";
 import { ListPageSkeleton } from "@/components/Skeleton";
@@ -30,7 +31,7 @@ export default function ServicesPage({ embedded = false, query }: { embedded?: b
 
   const queryKey = useMemo(() => ["services", category, debouncedSearch], [category, debouncedSearch]);
 
-  const { data, isPending, isFetching, isError, error } = useQuery({
+  const { data, isPending, isFetching, isError, refetch } = useQuery({
     queryKey,
     queryFn: () =>
       api.getServices({
@@ -90,12 +91,8 @@ export default function ServicesPage({ embedded = false, query }: { embedded?: b
         ))}
       </div>
 
-      {isError ? (
-        <EmptyState
-          icon={Wrench}
-          title={t("servicesLoadError")}
-          description={error instanceof Error ? error.message : t("tryAgainLater")}
-        />
+      {isError && services.length === 0 ? (
+        <LoadError onRetry={() => void refetch()} />
       ) : services.length === 0 ? (
         <EmptyState
           icon={Wrench}
@@ -110,7 +107,7 @@ export default function ServicesPage({ embedded = false, query }: { embedded?: b
           }
         />
       ) : (
-        <div className={cn("grid gap-4 sm:grid-cols-2 transition-opacity", isFetching && "opacity-60")}>
+        <div className={cn("grid grid-cols-1 gap-4 sm:grid-cols-2 transition-opacity", isFetching && "opacity-60")}>
           {services.map((service) => (
             <BusinessCard key={service.id} service={service} />
           ))}

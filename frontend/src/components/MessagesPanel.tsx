@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, MessageSquare, Send, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
@@ -33,7 +34,7 @@ function dayKey(iso: string) {
   return dayKeyFromDate(new Date(iso));
 }
 
-function formatDayLabel(iso: string, language: string, t: (key: string, opts?: Record<string, string>) => string) {
+function formatDayLabel(iso: string, language: string, t: TFunction) {
   const date = new Date(iso);
   const today = new Date();
   const yesterday = new Date();

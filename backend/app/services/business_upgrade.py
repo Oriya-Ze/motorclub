@@ -15,6 +15,7 @@ from app.deps import is_platform_admin
 from app.models import BusinessUpgradeRequest, User
 from app.routers.social import create_notification
 from app.schemas import BusinessUpgradeRequestCreate
+from app.services.phone import require_dialable_phone
 
 
 def _request_to_dict(req: BusinessUpgradeRequest) -> dict:
@@ -63,6 +64,10 @@ async def submit_business_upgrade_request(
     address = (body.business_address or "").strip()
     if not address and business_entity != "self_employed":
         raise HTTPException(status_code=400, detail="Business address is required")
+
+    require_dialable_phone(body.business_phone)
+    if body.contact_phone and body.contact_phone.strip():
+        require_dialable_phone(body.contact_phone)
 
     existing = await db.scalar(
         select(BusinessUpgradeRequest).where(

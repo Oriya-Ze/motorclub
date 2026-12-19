@@ -1,7 +1,7 @@
 import uuid
 from collections.abc import Iterable
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Follower, ProfileSettings
@@ -14,6 +14,17 @@ async def profile_is_public(db: AsyncSession, user_id: uuid.UUID) -> bool:
     if settings is None:
         return True
     return settings.profile_public
+
+
+def viewable_owner(owner_column, viewer_id: uuid.UUID | None):
+    """SQL form of can_view_profile_content: rows whose owner is public, is the viewer, or approved the viewer."""
+    private = select(ProfileSettings.user_id).where(ProfileSettings.profile_public.is_not(True))
+    if viewer_id is None:
+        return owner_column.not_in(private)
+    approved = select(Follower.following_id).where(
+        Follower.follower_id == viewer_id, Follower.status == FOLLOW_ACCEPTED
+    )
+    return or_(owner_column.not_in(private), owner_column == viewer_id, owner_column.in_(approved))
 
 
 async def can_view_profile_content(

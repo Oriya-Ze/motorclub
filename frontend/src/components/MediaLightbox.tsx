@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { useDialog } from "@/hooks/useDialog";
 import { cn } from "@/lib/utils";
 
 export type FullMediaItem =
@@ -24,10 +25,11 @@ export default function MediaLightbox({ open, items, index, onClose, onIndexChan
   const PrevIcon = rtl ? ChevronRight : ChevronLeft;
   const NextIcon = rtl ? ChevronLeft : ChevronRight;
 
+  const dialogRef = useDialog(open && Boolean(item), onClose);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
       const delta = e.key === "ArrowLeft" ? (rtl ? 1 : -1) : e.key === "ArrowRight" ? (rtl ? -1 : 1) : 0;
       if (!delta) return;
       const next = index + delta;
@@ -66,7 +68,9 @@ export default function MediaLightbox({ open, items, index, onClose, onIndexChan
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-black outline-none"
       role="dialog"
       aria-modal="true"
       aria-label={t("viewFullMedia")}

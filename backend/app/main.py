@@ -1,9 +1,11 @@
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import DBAPIError
 
 from app.config import settings
 from app.database import check_db_connection, close_db
@@ -41,6 +43,18 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# PostgreSQL refuses a NUL character in text (22021) and in JSON (22P05).
+_INVALID_TEXT_SQLSTATES = frozenset({"22021", "22P05"})
+
+
+@app.exception_handler(DBAPIError)
+async def invalid_text_is_a_bad_request(_request: Request, exc: DBAPIError):
+    """Text the database cannot hold is a bad request. Any other database error stays a 500."""
+    if getattr(exc.orig, "sqlstate", None) in _INVALID_TEXT_SQLSTATES:
+        return JSONResponse(status_code=400, content={"detail": "invalid_characters"})
+    raise exc
+
 
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(posts.router, prefix="/api/v1")

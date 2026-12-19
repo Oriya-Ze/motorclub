@@ -2,6 +2,7 @@ import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/Button";
+import { useDialog } from "@/hooks/useDialog";
 import { cn } from "@/lib/utils";
 import { dateLocale } from "@/i18n";
 
@@ -315,6 +316,7 @@ export default function EventScheduleField({ value, onChange }: EventScheduleFie
   const locale = i18n.language;
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
+  const dialogRef = useDialog(open, () => setOpen(false));
 
   useEffect(() => {
     if (open) setDraft(value);
@@ -350,7 +352,14 @@ export default function EventScheduleField({ value, onChange }: EventScheduleFie
       {open && (
         <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
-          <div className="relative w-full max-w-sm max-h-[min(88vh,560px)] overflow-y-auto rounded-2xl border border-border bg-card shadow-glow">
+          <div
+            ref={dialogRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("eventForm.pickDateTime")}
+            className="relative w-full max-w-sm max-h-[min(88vh,560px)] overflow-y-auto rounded-2xl border border-border bg-card shadow-glow outline-none"
+          >
             <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-border/50 bg-card/95 px-4 py-3 backdrop-blur">
               <h3 className="text-sm font-semibold">{t("eventForm.pickDateTime")}</h3>
               <button

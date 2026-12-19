@@ -31,9 +31,9 @@ export default function VehicleSaleSection({ vehicle, isOwner }: { vehicle: Vehi
 
   const setListing = (next: VehicleSaleListing | null) => {
     queryClient.setQueryData<Vehicle>(["vehicle", vehicle.id], (prev) => (prev ? { ...prev, sale_listing: next } : prev));
+    queryClient.invalidateQueries({ queryKey: ["product-page"] });
     queryClient.invalidateQueries({ queryKey: ["products"] });
     queryClient.invalidateQueries({ queryKey: ["my-products"] });
-    queryClient.invalidateQueries({ queryKey: ["business-products"] });
   };
 
   const save = useMutation({

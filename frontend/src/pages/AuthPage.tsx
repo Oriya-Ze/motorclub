@@ -67,7 +67,8 @@ export default function AuthPage() {
   const intent = authIntent(nextPath);
 
   useEffect(() => {
-    if (user && nextPath) navigate(nextPath, { replace: true });
+    // A signed-in member has nothing to do here, wherever the link to this page came from.
+    if (user) navigate(nextPath ?? "/", { replace: true });
   }, [user, nextPath, navigate]);
 
   const finishAuth = () => {

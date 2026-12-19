@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import EmptyState from "@/components/EmptyState";
 import FitImage from "@/components/FitImage";
+import LoadError from "@/components/LoadError";
 import VehiclePlaceholder from "@/components/VehiclePlaceholder";
 import VerifiedVehicleBadge from "@/components/VerifiedVehicleBadge";
 import VerifiedBadge from "@/components/VerifiedBadge";
@@ -36,16 +37,20 @@ function VehicleThumb({ thumbnail, alt }: { thumbnail?: string | null; alt: stri
 interface ExploreVehicleGridProps {
   vehicles: ExploreVehicleItem[];
   isLoading?: boolean;
+  /** Set when the vehicles could not be loaded; asks for them again. */
+  onRetry?: () => void;
 }
 
 /** Vehicles in a grid of cards: a 16:9 photo, like every vehicle frame on the site, then the name and owner. */
-export default function ExploreVehicleGrid({ vehicles, isLoading }: ExploreVehicleGridProps) {
+export default function ExploreVehicleGrid({ vehicles, isLoading, onRetry }: ExploreVehicleGridProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
   if (isLoading) {
     return <CardGridSkeleton count={6} className="grid-cols-2 sm:grid-cols-3" />;
   }
+
+  if (vehicles.length === 0 && onRetry) return <LoadError onRetry={onRetry} />;
 
   if (vehicles.length === 0) {
     return (

@@ -56,8 +56,8 @@ export default function FeedSidebar() {
   });
 
   const { data: newProducts } = useQuery({
-    queryKey: ["product-page", "", "", "newest", "", ""],
-    queryFn: () => api.getProducts({ sort: "newest", limit: 24 }),
+    queryKey: ["product-page", "newest"],
+    queryFn: () => api.getProducts({ sort: "newest", limit: 12 }),
     staleTime: 120_000,
     enabled,
   });

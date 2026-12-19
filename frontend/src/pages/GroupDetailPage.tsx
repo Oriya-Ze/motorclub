@@ -8,6 +8,8 @@ import Avatar from "@/components/Avatar";
 import EmojiPicker, { insertEmoji } from "@/components/EmojiPicker";
 import GeneratedCover from "@/components/GeneratedCover";
 import { GroupMark } from "@/components/GroupCard";
+import LoadError from "@/components/LoadError";
+import NotFound from "@/components/NotFound";
 import ShareSheet from "@/components/ShareSheet";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -15,6 +17,8 @@ import { ListPageSkeleton } from "@/components/Skeleton";
 import { Input } from "@/components/ui/Input";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, User } from "@/lib/api";
+import { isNotFound } from "@/lib/pagedQueries";
+import { usePageTitle } from "@/lib/pageTitle";
 import { cn, displayName } from "@/lib/utils";
 import { dateLocale } from "@/i18n";
 
@@ -72,11 +76,13 @@ export default function GroupDetailPage() {
     setSearchParams(next === "chat" ? {} : { tab: next }, { replace: true });
   };
 
-  const { data: group, isLoading: groupLoading } = useQuery({
+  const { data: group, isLoading: groupLoading, error: groupError, refetch: refetchGroup } = useQuery({
     queryKey: ["group", groupId],
     queryFn: () => api.getGroup(groupId!),
     enabled: Boolean(groupId),
   });
+
+  usePageTitle(group?.name);
 
   const { data: members = [] } = useQuery({
     queryKey: ["group-members", groupId],
@@ -198,7 +204,12 @@ export default function GroupDetailPage() {
   }
 
   if (!group) {
-    return <div className="text-center py-12 text-muted-foreground">{t("groupNotFound")}</div>;
+    if (groupError && !isNotFound(groupError)) return <LoadError page onRetry={() => void refetchGroup()} />;
+    return (
+      <NotFound message={t("groupNotFound")}>
+        <Link to="/groups" className="text-sm font-semibold text-primary hover:underline">{t("groups")}</Link>
+      </NotFound>
+    );
   }
 
   const isOwner = group.my_role === "owner";

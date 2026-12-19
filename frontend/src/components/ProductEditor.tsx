@@ -13,6 +13,7 @@ import ProductCard from "@/components/ProductCard";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useAuth } from "@/contexts/AuthContext";
+import { useDialog } from "@/hooks/useDialog";
 import { api, Product } from "@/lib/api";
 import { MAX_IMAGE_BYTES, MediaUploadError } from "@/lib/mediaUpload";
 import { decimalOnly, digitsOnly, YEAR_DIGITS } from "@/lib/numericInput";
@@ -241,6 +242,8 @@ export default function ProductEditor({ open, onClose, onSaved, product }: Produ
     setAdjust(null);
   };
 
+  const dialogRef = useDialog(open, onClose);
+
   if (!open) return null;
   const previewProduct: Product = {
     id: product?.id || "preview",
@@ -259,7 +262,7 @@ export default function ProductEditor({ open, onClose, onSaved, product }: Produ
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-stretch justify-center md:items-center md:p-4">
       <button type="button" className="absolute inset-0 bg-black/60" aria-label={t("composer.close")} onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative flex h-[100dvh] w-full max-w-[1100px] flex-col bg-card md:h-[min(88vh,860px)] md:rounded-2xl md:border md:border-border">
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative flex outline-none h-[100dvh] w-full max-w-[1100px] flex-col bg-card md:h-[min(88vh,860px)] md:rounded-2xl md:border md:border-border">
         <header className="flex items-center justify-between border-b border-border px-4 py-3">
           <h2 id={titleId} className="text-lg font-semibold">{product ? t("businessSettings.editProduct") : t("productEditor.create")}</h2>
           <button type="button" className="min-h-10 rounded-lg px-3 text-sm" onClick={onClose} aria-label={t("composer.close")}>{t("composer.close")}</button>

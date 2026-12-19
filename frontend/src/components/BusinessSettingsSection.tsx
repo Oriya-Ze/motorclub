@@ -22,7 +22,7 @@ import {
   mapsEmbedUrl,
 } from "@/lib/businessProfile";
 import { mediaUrl } from "@/lib/media";
-import { digitsOnly, PHONE_MAX_DIGITS, REGISTRATION_DIGITS } from "@/lib/numericInput";
+import { digitsOnly, isDialable, PHONE_MAX_DIGITS, REGISTRATION_DIGITS } from "@/lib/numericInput";
 
 export default function BusinessSettingsSection() {
   const { t } = useTranslation();
@@ -86,6 +86,8 @@ export default function BusinessSettingsSection() {
     queryFn: () => api.getBusinessAnalytics(),
     enabled: user?.account_type === "business",
   });
+
+  const phoneInvalid = businessPhone.length > 0 && !isDialable(businessPhone);
 
   const updateBusiness = useMutation({
     mutationFn: () =>
@@ -210,7 +212,17 @@ export default function BusinessSettingsSection() {
         />
         <div className="space-y-2">
           <label className="text-sm font-medium">{t("businessUpgradeForm.businessPhone")}</label>
-          <Input value={businessPhone} onChange={(e) => setBusinessPhone(digitsOnly(e.target.value, PHONE_MAX_DIGITS))} dir="ltr" inputMode="tel" autoComplete="tel" />
+          <Input
+            value={businessPhone}
+            onChange={(e) => setBusinessPhone(digitsOnly(e.target.value, PHONE_MAX_DIGITS))}
+            dir="ltr"
+            inputMode="tel"
+            autoComplete="tel"
+            aria-label={t("businessUpgradeForm.businessPhone")}
+            aria-invalid={phoneInvalid}
+            aria-describedby={phoneInvalid ? "business-phone-error" : undefined}
+          />
+          {phoneInvalid && <p id="business-phone-error" className="text-xs text-destructive">{t("apiErrors.businessPhoneInvalid")}</p>}
         </div>
       </div>
 

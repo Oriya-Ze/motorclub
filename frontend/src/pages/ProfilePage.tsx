@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import { Bookmark, Car, ChevronLeft, Flag, Mail, Package, Plus, User as UserIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -6,10 +6,13 @@ import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useMessagesPanelOptional } from "@/components/MessagesPanel";
 import { toast } from "sonner";
 import AddVehicleForm from "@/components/AddVehicleForm";
+import LoadError from "@/components/LoadError";
+import LoadMore from "@/components/LoadMore";
 import MyProducts from "@/components/MyProducts";
+import NotFound from "@/components/NotFound";
 import OverflowMenu from "@/components/OverflowMenu";
-import ProductCard from "@/components/ProductCard";
 import ProductDetailModal from "@/components/ProductDetailModal";
+import SavedProducts from "@/components/SavedProducts";
 import ProfilePostGrid from "@/components/ProfilePostGrid";
 import StoredImage from "@/components/StoredImage";
 import VehiclePlaceholder from "@/components/VehiclePlaceholder";
@@ -27,6 +30,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useRequireAccount } from "@/components/GuestPrompt";
 import { api, Post, Product, Vehicle } from "@/lib/api";
 import { getBusinessProfilePath } from "@/lib/businessProfile";
+import { allPosts, isNotFound, postCount, userPosts } from "@/lib/pagedQueries";
+import { usePageTitle } from "@/lib/pageTitle";
 import { cn, displayName, formatHandle } from "@/lib/utils";
 
 type Tab = "posts" | "saved" | "garage" | "products";
@@ -56,37 +61,42 @@ export default function ProfilePage() {
   const isOwnProfile = Boolean(authUser && profileUserId === authUser.id);
   const [reporting, setReporting] = useState(false);
 
-  const { data: profile, isLoading: profileLoading, error: profileError } = useQuery({
+  const { data: profile, isLoading: profileLoading, error: profileError, refetch: refetchProfile } = useQuery({
     queryKey: ["user", profileUserId],
     queryFn: () => api.getUser(profileUserId!),
     enabled: Boolean(profileUserId),
   });
 
-  const { data: posts = [], isLoading: postsLoading } = useQuery({
-    queryKey: ["user-posts", profileUserId],
-    queryFn: () => api.getPosts({ userId: profileUserId! }),
-    enabled: Boolean(profileUserId),
-  });
+  const postList = useInfiniteQuery({ ...userPosts(profileUserId ?? ""), enabled: Boolean(profileUserId) });
+  const posts = allPosts(postList.data);
+  const { data: countData } = useQuery({ ...postCount(profileUserId ?? ""), enabled: Boolean(profileUserId) });
 
-  const postCount = posts.length;
-
-  const { data: savedPosts = [], isLoading: savedLoading } = useQuery({
+  const { data: savedPosts = [], isLoading: savedLoading, isError: savedPostsFailed, refetch: refetchSavedPosts } = useQuery({
     queryKey: ["saved-posts"],
     queryFn: () => api.getSavedPosts(),
     enabled: isOwnProfile && tab === "saved",
   });
 
-  const { data: savedProducts = [] } = useQuery({
+  const { data: savedProducts = [], isError: savedProductsFailed, refetch: refetchSavedProducts } = useQuery({
     queryKey: ["saved-products"],
     queryFn: () => api.getSavedProducts(),
     enabled: isOwnProfile && tab === "saved",
   });
 
-  const { data: garage = [], isLoading: garageLoading } = useQuery({
+  const { data: garage = [], isLoading: garageLoading, isError: garageFailed, refetch: refetchGarage } = useQuery({
     queryKey: ["garage", profileUserId],
     queryFn: () => (isOwnProfile ? api.getMyGarage() : api.getUserGarage(profileUserId!)),
     enabled: Boolean(profileUserId),
   });
+
+  // A private profile's posts and garage are for approved followers; everyone else is told so, not shown an empty page.
+  const isPrivate = !isOwnProfile && profile?.profile_public === false;
+  const { data: follow } = useQuery({
+    queryKey: ["follow-status", profileUserId],
+    queryFn: () => api.getFollowStatus(profileUserId!),
+    enabled: Boolean(isPrivate && authUser),
+  });
+  const closedToViewer = isPrivate && !follow?.following;
 
   const { data: followersData } = useQuery({
     queryKey: ["followers-count", profileUserId],
@@ -106,10 +116,18 @@ export default function ProfilePage() {
     onError: (err: Error) => toast.error(err.message),
   });
 
+  usePageTitle(!isOwnProfile && profile ? displayName(profile) : undefined);
+
   if (!authUser && !userId) return null;
-  if (!profileUserId) return <div className="text-center py-12 text-muted-foreground">{t("profile.notFound")}</div>;
   if (profileLoading && !profile) return <ProfileSkeleton />;
-  if (profileError || !profile) return <div className="text-center py-12 text-muted-foreground">{t("profile.notFound")}</div>;
+  if (!profile) {
+    if (profileError && !isNotFound(profileError)) return <LoadError page onRetry={() => void refetchProfile()} />;
+    return (
+      <NotFound message={t("profile.notFound")}>
+        <Link to="/explore" className="text-sm font-semibold text-primary hover:underline">{t("explore")}</Link>
+      </NotFound>
+    );
+  }
 
   if (profile.account_type === "business") {
     const requested = searchParams.get("tab");
@@ -127,7 +145,7 @@ export default function ProfilePage() {
     ...(isOwnProfile ? [{ id: "products" as Tab, label: t("profilePage.products") }] : []),
   ];
 
-  const loading = tab === "posts" ? postsLoading : tab === "saved" ? savedLoading : tab === "garage" ? garageLoading : false;
+  const loading = tab === "posts" ? postList.isPending : tab === "saved" ? savedLoading : tab === "garage" ? garageLoading : false;
 
   return (
     <div className="mx-auto max-w-lg space-y-4 lg:grid lg:max-w-5xl lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
@@ -167,7 +185,7 @@ export default function ProfilePage() {
           )}
 
           <div className="flex items-center gap-5 text-sm text-muted-foreground">
-            <span><b className="text-base font-extrabold text-foreground">{postCount}</b> {t("profile.posts")}</span>
+            <span><b className="text-base font-extrabold text-foreground">{countData?.count ?? posts.length}</b> {t("profile.posts")}</span>
             <button type="button" onClick={() => setFollowList("followers")} className="min-h-[44px] hover:text-foreground">
               <b className="text-base font-extrabold text-foreground">{followersData?.count ?? 0}</b> {t("profile.followers")}
             </button>
@@ -288,12 +306,14 @@ export default function ProfilePage() {
               onClose={() => setShowAddVehicle(false)}
             />
           )}
-          {garage.length === 0 && !showAddVehicle ? (
+          {garageFailed && garage.length === 0 && !closedToViewer ? (
+            <LoadError onRetry={() => void refetchGarage()} />
+          ) : garage.length === 0 && !showAddVehicle ? (
             <div className="text-center py-12 text-muted-foreground">
-              {isOwnProfile ? t("garage.emptyDesc") : t("garage.empty")}
+              {isOwnProfile ? t("garage.emptyDesc") : closedToViewer ? t("profile.privateNote") : t("garage.empty")}
             </div>
           ) : garage.length > 0 ? (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {garage.map((v: Vehicle) => (
                 <VehicleCard key={v.id} vehicle={v} showPrimary={isOwnProfile} />
               ))}
@@ -314,29 +334,31 @@ export default function ProfilePage() {
         <MyProducts />
       ) : tab === "saved" ? (
         <div className="space-y-5">
-          {savedPosts.length === 0 && savedProducts.length === 0 ? (
+          {(savedPostsFailed || savedProductsFailed) && (
+            <LoadError
+              onRetry={() => {
+                if (savedPostsFailed) void refetchSavedPosts();
+                if (savedProductsFailed) void refetchSavedProducts();
+              }}
+            />
+          )}
+          {savedPosts.length === 0 && savedProducts.length === 0 && !savedPostsFailed && !savedProductsFailed ? (
             <div className="text-center py-12 text-muted-foreground">{t("profilePage.nothingSaved")}</div>
           ) : null}
           {savedPosts.length > 0 && <ProfilePostGrid posts={savedPosts} />}
-          {savedProducts.length > 0 && (
-            <section aria-labelledby="saved-products-title" className="space-y-2">
-              <h2 id="saved-products-title" className="text-base font-black">{t("profilePage.savedProducts")}</h2>
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {savedProducts.map((product) => (
-                  <li key={product.id}>
-                    <button type="button" onClick={() => setOpenProduct(product)} className="h-full w-full rounded-2xl text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                      <ProductCard product={product} className="h-full" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          <SavedProducts products={savedProducts} onOpen={setOpenProduct} />
         </div>
+      ) : postList.isError && posts.length === 0 ? (
+        <LoadError onRetry={() => void postList.refetch()} />
       ) : posts.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground">{t("profile.noPosts")}</div>
+        <div className="text-center py-12 text-muted-foreground">
+          {t(closedToViewer ? "profile.privateNote" : "profile.noPosts")}
+        </div>
       ) : (
-        <ProfilePostGrid posts={posts} />
+        <>
+          <ProfilePostGrid posts={posts} />
+          <LoadMore list={postList} />
+        </>
       )}
       </div>
 

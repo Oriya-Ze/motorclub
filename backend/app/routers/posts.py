@@ -24,15 +24,6 @@ def _unavailable_if_hidden(post: Post, viewer_id: uuid.UUID | None) -> None:
         raise HTTPException(status_code=404, detail="content_unavailable")
 
 
-def _from_public_profiles():
-    """Guests see posts of public profiles only; a private profile shares with its approved followers."""
-    from app.models import ProfileSettings
-
-    return Post.user_id.not_in(
-        select(ProfileSettings.user_id).where(ProfileSettings.profile_public.is_not(True))
-    )
-
-
 async def _mentioned_viewers(db: AsyncSession, post: Post, content: str) -> list[User]:
     """Active members mentioned by @username who can open the post; a private profile's post is not
     announced to someone who does not follow it."""
@@ -67,10 +58,14 @@ async def _mentions_by_comment(db: AsyncSession, comments) -> dict[uuid.UUID, li
     return {cid: [by_name[n] for n in found if n in by_name] for cid, found in wanted.items()}
 
 
-async def _guest_may_view(db: AsyncSession, post: Post) -> None:
-    from app.services.visibility import profile_is_public
+async def _require_viewable(db: AsyncSession, post: Post, viewer: User | None) -> None:
+    """A private profile shares its posts with approved followers only. Staff can open one to handle a report."""
+    from app.deps import is_staff
+    from app.services.visibility import can_view_profile_content
 
-    if not await profile_is_public(db, post.user_id):
+    if viewer is not None and is_staff(viewer):
+        return
+    if not await can_view_profile_content(db, post.user_id, viewer.id if viewer else None):
         raise HTTPException(status_code=404, detail="content_unavailable")
 
 
@@ -245,6 +240,23 @@ async def _post_to_response(db: AsyncSession, post: Post, current_user_id: uuid.
     )
 
 
+def visible_posts(viewer_id: uuid.UUID | None, *, user_id: uuid.UUID | None = None):
+    """Posts this viewer may list: published ones from public profiles and from private ones that approved them,
+    without those they hid. On their own profile a member also sees their unpublished posts."""
+    from app.services.post_moderation import not_hidden_by, publicly_visible
+    from app.services.visibility import viewable_owner
+
+    own_profile = user_id is not None and user_id == viewer_id
+    query = select(Post)
+    if not own_profile:
+        query = query.where(publicly_visible(), viewable_owner(Post.user_id, viewer_id))
+        if viewer_id is not None:
+            query = query.where(not_hidden_by(viewer_id))
+    if user_id:
+        query = query.where(Post.user_id == user_id)
+    return query
+
+
 @router.get("", response_model=list[PostResponse])
 async def list_posts(
     skip: int = 0,
@@ -256,25 +268,12 @@ async def list_posts(
     current_user=Depends(get_optional_user),
 ):
     viewer_id = current_user.id if current_user else None
-    own_profile = user_id is not None and user_id == viewer_id
-    from app.services.post_moderation import publicly_visible
-
-    from app.services.post_moderation import not_hidden_by
-
-    query = select(Post).order_by(Post.created_at.desc())
-    if not own_profile:
-        query = query.where(publicly_visible())
-    if viewer_id is None:
-        query = query.where(_from_public_profiles())
-    elif not own_profile:
-        query = query.where(not_hidden_by(viewer_id))
+    query = visible_posts(viewer_id, user_id=user_id).order_by(Post.created_at.desc(), Post.id)
     if hashtag:
         query = query.where(Post.hashtags.contains([hashtag.lower()]))
-    if user_id:
-        query = query.where(Post.user_id == user_id)
     if vehicle_id:
         query = query.where(Post.vehicle_id == vehicle_id)
-    result = await db.execute(query.offset(skip).limit(limit))
+    result = await db.execute(query.offset(min(max(skip, 0), 100_000)).limit(min(max(limit, 1), 50)))
     posts = result.scalars().all()
     return await _batch_post_responses(db, posts, viewer_id)
 
@@ -282,11 +281,12 @@ async def list_posts(
 @router.get("/saved", response_model=list[PostResponse])
 async def saved_posts(db: AsyncSession = Depends(get_db), user: User = Depends(get_user_model)):
     from app.services.post_moderation import publicly_visible
+    from app.services.visibility import viewable_owner
 
     result = await db.execute(
         select(Post)
         .join(SavedPost, SavedPost.post_id == Post.id)
-        .where(SavedPost.user_id == user.id, publicly_visible())
+        .where(SavedPost.user_id == user.id, publicly_visible(), viewable_owner(Post.user_id, user.id))
         .order_by(SavedPost.created_at.desc())
     )
     posts = result.scalars().all()
@@ -303,14 +303,13 @@ async def get_post(
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
     viewer_id = current_user.id if current_user else None
-    if post.hidden_at is not None and post.user_id != viewer_id:
+    if post.user_id != viewer_id:
         viewer = await db.get(User, viewer_id) if viewer_id else None
         from app.deps import is_staff
 
-        if not viewer or not is_staff(viewer):
+        if post.hidden_at is not None and (not viewer or not is_staff(viewer)):
             raise HTTPException(status_code=404, detail="content_unavailable")
-    if viewer_id is None:
-        await _guest_may_view(db, post)
+        await _require_viewable(db, post, viewer)
     return await _post_to_response(db, post, viewer_id)
 
 
@@ -462,6 +461,7 @@ async def toggle_like(
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
     _unavailable_if_hidden(post, user.id)
+    await _require_viewable(db, post, user)
 
     existing = await db.scalar(
         select(PostLike).where(PostLike.post_id == post_id, PostLike.user_id == user.id)
@@ -499,6 +499,7 @@ async def toggle_save(
         await db.commit()
         return {"saved": False}
 
+    await _require_viewable(db, post, user)
     db.add(SavedPost(post_id=post_id, user_id=user.id))
     await db.commit()
     return {"saved": True}
@@ -514,8 +515,7 @@ async def list_comments(
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
     _unavailable_if_hidden(post, user.id if user else None)
-    if user is None:
-        await _guest_may_view(db, post)
+    await _require_viewable(db, post, user)
     result = await db.execute(
         select(Comment).where(Comment.post_id == post_id).order_by(Comment.created_at.asc())
     )
@@ -551,6 +551,7 @@ async def create_comment(
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
     _unavailable_if_hidden(post, user.id)
+    await _require_viewable(db, post, user)
 
     parent_author_id: uuid.UUID | None = None
     if body.parent_id is not None:

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, HelpCircle, Lightbulb, MessageSquare, ShoppingCart, Star, Wrench } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import LoadError from "@/components/LoadError";
 import PageHeading from "@/components/PageHeading";
 import { ListPageSkeleton } from "@/components/Skeleton";
 import { api } from "@/lib/api";
@@ -13,7 +14,7 @@ const iconMap: Record<string, React.ElementType> = {
 
 export default function ForumsPage() {
   const { t, i18n } = useTranslation();
-  const { data: forums = [], isLoading } = useQuery({
+  const { data: forums = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["forums"],
     queryFn: () => api.getForums(),
   });
@@ -23,7 +24,9 @@ export default function ForumsPage() {
   return (
     <div className="space-y-4">
       <PageHeading subtitle={t("forumsSubtitle")}>{t("forums")}</PageHeading>
-      <ul className="grid gap-2 sm:grid-cols-2">
+      {isError && forums.length === 0 && <LoadError onRetry={() => void refetch()} />}
+      {/* grid-cols-1 lets a long description be cut short; without it the column grows past the screen. */}
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {forums.map((forum) => {
           const Icon = iconMap[forum.icon || "MessageSquare"] || MessageSquare;
           const description = forumDescription(forum, i18n.language);

@@ -3,15 +3,10 @@ import { api } from "@/lib/api";
 import { startBootGate, whenBootSettled } from "@/lib/bootGate";
 import { preloadPage } from "@/lib/pageLoaders";
 import { conversationsQuery, unreadCountQuery } from "@/lib/liveQueries";
-
-const PAGE_SIZE = 10;
+import { feedPosts, shopProducts } from "@/lib/pagedQueries";
 
 function prefetchFeed(queryClient: QueryClient) {
-  void queryClient.prefetchInfiniteQuery({
-    queryKey: ["posts"],
-    queryFn: ({ pageParam }) => api.getPosts({ skip: pageParam, limit: PAGE_SIZE }),
-    initialPageParam: 0,
-  });
+  void queryClient.prefetchInfiniteQuery(feedPosts());
   void queryClient.prefetchQuery({
     queryKey: ["stories"],
     queryFn: () => api.getStories(),
@@ -42,8 +37,7 @@ const routePrefetch: Record<string, (qc: QueryClient) => void> = {
     void qc.prefetchQuery({ queryKey: ["explore-vehicles"], queryFn: () => api.exploreVehicles() });
   },
   "/shop": (qc) => {
-    // Same key and request as the products tab with no filters.
-    void qc.prefetchQuery({ queryKey: ["product-page", "", "", "newest", "", ""], queryFn: () => api.getProducts({ sort: "newest", limit: 24 }) });
+    void qc.prefetchInfiniteQuery(shopProducts());
   },
   "/groups": (qc) => {
     void qc.prefetchQuery({ queryKey: ["groups"], queryFn: () => api.getGroups() });

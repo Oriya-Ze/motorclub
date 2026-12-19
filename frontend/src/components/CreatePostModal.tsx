@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp, ImagePlus, MapPin, Replace, ShieldAlert, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -175,7 +176,7 @@ function vehicleLabel(vehicle: Vehicle): string {
 
 function fileError(
   err: unknown,
-  t: (key: string, opts?: Record<string, unknown>) => string,
+  t: TFunction,
 ): string {
   if (err instanceof MediaUploadError) {
     if (err.code === "unsupported_type") return t("composer.unsupported");

@@ -6,6 +6,8 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import { toast } from "sonner";
 import Avatar from "@/components/Avatar";
 import FollowButton from "@/components/FollowButton";
+import LoadError from "@/components/LoadError";
+import NotFound from "@/components/NotFound";
 import OverflowMenu from "@/components/OverflowMenu";
 import PostCard from "@/components/PostCard";
 import ReportDialog from "@/components/ReportDialog";
@@ -28,6 +30,8 @@ import { getBusinessProfilePath, getUserProfilePath } from "@/lib/businessProfil
 import { mediaUrl } from "@/lib/media";
 import { VIDEO_UPLOADS_ENABLED } from "@/lib/mediaUpload";
 import { formatEngineLabel } from "@/lib/formatLabels";
+import { isFailure, isNotFound } from "@/lib/pagedQueries";
+import { usePageTitle } from "@/lib/pageTitle";
 import { cn, displayName, formatHandle } from "@/lib/utils";
 import { digitsOnly, YEAR_DIGITS } from "@/lib/numericInput";
 import { dateLocale } from "@/i18n";
@@ -65,13 +69,13 @@ export default function VehiclePage() {
   const [photosBusy, setPhotosBusy] = useState(false);
   const [uploadingClip, setUploadingClip] = useState<"walkaround" | "sound" | null>(null);
 
-  const { data: vehicle, isLoading, error } = useQuery({
+  const { data: vehicle, isLoading, error, refetch } = useQuery({
     queryKey: ["vehicle", vehicleId],
     queryFn: () => api.getVehicle(vehicleId!),
     enabled: Boolean(vehicleId),
   });
 
-  const { data: posts = [], isLoading: postsLoading } = useQuery({
+  const { data: posts = [], isLoading: postsLoading, error: postsError, refetch: refetchPosts } = useQuery({
     queryKey: ["vehicle-posts", vehicleId],
     queryFn: () => api.getVehiclePosts(vehicleId!),
     enabled: Boolean(vehicleId),
@@ -168,17 +172,17 @@ export default function VehiclePage() {
     ? { readOnly: true, "aria-readonly": true, className: "cursor-not-allowed bg-muted/40 text-muted-foreground" }
     : {};
 
+  usePageTitle(vehicle && [vehicle.nickname, vehicle.make, vehicle.model, vehicle.year].filter(Boolean).join(" "));
+
   if (isLoading) return <ProfileSkeleton />;
-  if (error || !vehicle) {
+  if (!vehicle) {
+    if (error && !isNotFound(error)) return <LoadError page onRetry={() => void refetch()} />;
     return (
-      <div className="text-center py-12 space-y-3">
-        <p className="text-muted-foreground">{t("garage.notFound")}</p>
-        {!user && (
-          <Link to="/auth" className="text-sm text-primary hover:underline">
-            {t("login")}
-          </Link>
-        )}
-      </div>
+      <NotFound message={t("garage.notFound")}>
+        <Link to={user ? "/explore" : "/auth"} className="text-sm font-semibold text-primary hover:underline">
+          {user ? t("explore") : t("login")}
+        </Link>
+      </NotFound>
     );
   }
 
@@ -442,7 +446,7 @@ export default function VehiclePage() {
               ) : null}
 
               {(vehicle.walkaround_url || vehicle.sound_url) && (
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {vehicle.walkaround_url && (
                     <div className="space-y-1.5">
                       <h2 className="text-base font-black">{t("garage.walkaround")}</h2>
@@ -467,7 +471,7 @@ export default function VehiclePage() {
       {similar.length > 0 && (
         <div className="order-10">
           <h2 className="text-sm font-semibold mb-3">{t("garage.similarVehicles")}</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {similar.map((item) => (
               <VehicleCard key={item.id} vehicle={item} />
             ))}
@@ -482,6 +486,8 @@ export default function VehiclePage() {
             <PostSkeleton />
             <PostSkeleton />
           </>
+        ) : isFailure(postsError) && posts.length === 0 ? (
+          <LoadError onRetry={() => void refetchPosts()} />
         ) : posts.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("garage.noPostsYet")}</p>
         ) : (

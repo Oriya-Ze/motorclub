@@ -20,13 +20,15 @@ import { Button, buttonClassName } from "@/components/ui/Button";
 import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/api";
 import { pageLoaders } from "@/lib/pageLoaders";
+import { sectionTitleKey } from "@/lib/pageTitle";
 import { prefetchAppData, prefetchRoute } from "@/lib/prefetch";
 import { useBootSettled } from "@/lib/bootGate";
 
 // The composer and its cropper load with the first tap on "create", not with every page.
 const CreatePostModal = lazy(pageLoaders.createPost);
 import { cn } from "@/lib/utils";
-import LogoLoader from "@/components/LogoLoader";
+import LoadError from "@/components/LoadError";
+import { PageLoader } from "@/components/LogoLoader";
 
 /** The desktop side rail. On phones the bottom bar and the header carry the same places. */
 const sideItems = [
@@ -151,21 +153,8 @@ function SideRail({ onCreate, unread }: { onCreate: () => void; unread: number }
   );
 }
 
-/** On phones the floating header names the page, as in the design; the page's own large heading shows from md up. */
-const headerTitles: [string, string][] = [
-  ["/explore", "explore"],
-  ["/shop", "marketplace"],
-  ["/profile", "profile.nav"],
-  ["/notifications", "notifications.title"],
-  ["/events", "events"],
-  ["/forums", "forums"],
-  ["/groups", "groups"],
-  ["/settings", "settingsTitle"],
-];
-
-function headerTitleKey(pathname: string) {
-  return headerTitles.find(([path]) => pathname === path || pathname.startsWith(`${path}/`))?.[1];
-}
+/** On phones the floating header names these pages, as in the design; their own large heading shows from md up. */
+const HEADER_TITLES = new Set(["explore", "marketplace", "profile.nav", "notifications.title", "events", "forums", "groups", "settingsTitle"]);
 
 function AuthenticatedLayout() {
   const { t } = useTranslation();
@@ -180,7 +169,8 @@ function AuthenticatedLayout() {
   if (showCreate && !createMounted) setCreateMounted(true);
   const [createVehicleId, setCreateVehicleId] = useState<string | undefined>();
   const [createReturnTo, setCreateReturnTo] = useState<string | undefined>();
-  const titleKey = headerTitleKey(location.pathname);
+  const sectionKey = sectionTitleKey(location.pathname);
+  const titleKey = sectionKey && HEADER_TITLES.has(sectionKey) ? sectionKey : undefined;
 
   useEffect(() => {
     const state = location.state as { openCreatePost?: boolean; vehicleId?: string; returnTo?: string } | null;
@@ -237,7 +227,7 @@ function AuthenticatedLayout() {
             edgeToEdge ? "px-0 md:px-4" : "px-4",
           )}
         >
-          <Suspense fallback={<div className="flex min-h-[50vh] items-center justify-center"><LogoLoader delayed /></div>}>
+          <Suspense fallback={<PageLoader />}>
             <Outlet />
           </Suspense>
         </main>
@@ -266,7 +256,7 @@ function AuthenticatedLayout() {
 }
 
 export default function Layout() {
-  const { user } = useAuth();
+  const { user, loading, unreachable, retrySession } = useAuth();
 
   if (user) {
     return (
@@ -274,6 +264,17 @@ export default function Layout() {
         <MessagesPanelProvider>
           <AuthenticatedLayout />
         </MessagesPanelProvider>
+      </div>
+    );
+  }
+
+  // A member whose session is still being opened is not a guest: no join buttons, no sign-in links.
+  if (loading || unreachable) {
+    return (
+      <div className="min-h-screen gradient-bg">
+        <main className="max-w-7xl mx-auto px-4 py-4 md:py-6">
+          {loading ? <PageLoader /> : <LoadError page onRetry={retrySession} />}
+        </main>
       </div>
     );
   }
@@ -322,10 +323,11 @@ function GuestLayout() {
             <div className="hidden md:block flex-1 min-w-0 max-w-sm lg:max-w-md mx-2">
               <UserSearch />
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            {/* The smallest phones: tighter buttons, because the Arabic labels are longer than the Hebrew ones. */}
+            <div className="flex items-center gap-2 shrink-0 max-[359px]:gap-1">
               <LanguageSwitcher className="hidden sm:inline-flex" />
-              <Link to="/auth" className={buttonClassName({ variant: "outline", size: "sm" })}>{t("login")}</Link>
-              <Link to="/auth?register=1" className={buttonClassName({ size: "sm" })}>{t("register")}</Link>
+              <Link to="/auth" className={buttonClassName({ variant: "outline", size: "sm", className: "max-[359px]:px-2 max-[359px]:text-xs" })}>{t("login")}</Link>
+              <Link to="/auth?register=1" className={buttonClassName({ size: "sm", className: "max-[359px]:px-2 max-[359px]:text-xs" })}>{t("register")}</Link>
               <Button
                 variant="ghost"
                 size="icon"
@@ -376,7 +378,7 @@ function GuestLayout() {
           !onLanding && "pb-32",
         )}
       >
-        <Suspense fallback={<div className="flex min-h-[50vh] items-center justify-center"><LogoLoader delayed /></div>}>
+        <Suspense fallback={<PageLoader />}>
           <Outlet />
         </Suspense>
       </main>

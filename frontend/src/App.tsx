@@ -8,7 +8,9 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import HomePage from "@/pages/HomePage";
 import FeedPage from "@/pages/FeedPage";
 import { pageLoaders, preloadAllPagesWhenIdle } from "@/lib/pageLoaders";
-import LogoLoader from "@/components/LogoLoader";
+import LogoLoader, { PageLoader } from "@/components/LogoLoader";
+import RouteTitle from "@/components/RouteTitle";
+import ScrollToTop from "@/components/ScrollToTop";
 import { GuestPromptProvider } from "@/components/GuestPrompt";
 
 const AuthPage = lazy(pageLoaders.auth);
@@ -65,7 +67,7 @@ function CommunityRedirect() {
 /** The feed for visitors; a member's feed is the home page. */
 function GuestFeedRoute() {
   const { user, loading } = useAuth();
-  if (loading) return <LogoLoader fullScreen />;
+  if (loading) return <PageLoader />;
   return user ? <Navigate to="/" replace /> : <FeedPage />;
 }
 
@@ -105,6 +107,8 @@ export default function App() {
       <GuestPromptProvider>
       <Suspense fallback={<LogoLoader fullScreen />}>
       <AccountSetupGate />
+      <RouteTitle />
+      <ScrollToTop />
       <Routes>
         <Route path="/auth" element={<AuthPage />} />
         <Route path="/auth/callback" element={<OAuthCallbackPage />} />
@@ -133,19 +137,10 @@ export default function App() {
           <Route path="forums" element={<ForumsPage />} />
           <Route path="forums/:forumId" element={<ForumTopicsPage />} />
           <Route path="forums/topic/:topicId" element={<ForumTopicPage />} />
-        </Route>
 
-        <Route element={<ProtectedRoute />}>
-          <Route
-            path="admin/*"
-            element={
-              <Suspense fallback={<LogoLoader fullScreen />}>
-                <AdminConsole />
-              </Suspense>
-            }
-          />
-          <Route path="stories/:storyId" element={<StoryViewerPage />} />
-          <Route element={<Layout />}>
+          {/* Members only, under the same layout as the rest: with a layout of their own, going between the two would
+              rebuild it and close whatever is open in it, such as the messages panel. */}
+          <Route element={<ProtectedRoute />}>
             <Route path="garage" element={<Navigate to="/profile?tab=garage" replace />} />
             <Route path="notifications" element={<NotificationsPage />} />
             <Route path="stories/create" element={<CreateStoryPage />} />
@@ -158,6 +153,19 @@ export default function App() {
             <Route path="settings" element={<SettingsPage />} />
             <Route path="settings/delete-account" element={<DeleteAccountPage />} />
           </Route>
+        </Route>
+
+        {/* Their own full-screen pages, outside the site's layout. */}
+        <Route element={<ProtectedRoute />}>
+          <Route
+            path="admin/*"
+            element={
+              <Suspense fallback={<LogoLoader fullScreen />}>
+                <AdminConsole />
+              </Suspense>
+            }
+          />
+          <Route path="stories/:storyId" element={<StoryViewerPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

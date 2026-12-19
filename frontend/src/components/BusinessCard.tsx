@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { BusinessPublic, getBusinessProfilePath } from "@/lib/businessProfile";
 import { businessTypesOf } from "@/lib/businessTypes";
 import { withReturnTo } from "@/lib/returnTo";
+import { isDialable } from "@/lib/numericInput";
 import { cn } from "@/lib/utils";
 
 /** A business in a directory: the services page and the businesses tab in Explore. */
@@ -60,7 +61,7 @@ export default function BusinessCard({ service }: { service: BusinessPublic }) {
               {service.business_description && (
                 <p className="text-sm text-muted-foreground mt-2 line-clamp-2">{service.business_description}</p>
               )}
-              {service.business_phone && (
+              {isDialable(service.business_phone) && (
                 <p className="text-sm flex items-center gap-1 mt-2 text-muted-foreground" dir="ltr">
                   <Phone className="w-3 h-3 shrink-0" />
                   {service.business_phone}

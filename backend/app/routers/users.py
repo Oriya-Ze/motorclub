@@ -22,7 +22,9 @@ from app.schemas import (
     UserPublic,
 )
 from app.services.business_upgrade import get_latest_request, submit_business_upgrade_request
+from app.services.phone import require_dialable_phone
 from app.services.visibility import can_view_profile_content
+from app.text_search import escape_like
 
 FOLLOW_ACCEPTED = "accepted"
 FOLLOW_PENDING = "pending"
@@ -56,7 +58,7 @@ async def search_users(
     db: AsyncSession = Depends(get_db),
     _=Depends(get_optional_user),
 ):
-    stem = q.strip()
+    stem = escape_like(q.strip())
     pattern = f"%{stem}%"
     prefix = f"{stem}%"
     query = select(User).where(
@@ -126,6 +128,9 @@ async def update_profile(
         data["business_types"] = [data["business_type"], *rest]
     if "business_entity" in data:
         check_business_entity(data["business_entity"])
+    # Only a number being changed is checked, so an old one does not block saving the rest of the form.
+    if data.get("business_phone") and data["business_phone"] != user.business_phone:
+        require_dialable_phone(data["business_phone"])
     if "bio" in data:
         data["bio"] = " ".join((data["bio"] or "").split()) or None
     from app.services.media_cleanup import delete_media_files, removed_media, unreferenced_media
@@ -399,6 +404,17 @@ async def following_count(user_id: uuid.UUID, db: AsyncSession = Depends(get_db)
         )
     )
     return {"count": count or 0}
+
+
+@router.get("/{user_id}/posts/count")
+async def posts_count(
+    user_id: uuid.UUID, db: AsyncSession = Depends(get_db), viewer=Depends(get_optional_user)
+):
+    """How many posts the viewer can open on this profile, by the same rules as the list (GET /posts?user_id=)."""
+    from app.routers.posts import visible_posts
+
+    query = visible_posts(viewer.id if viewer else None, user_id=user_id)
+    return {"count": await db.scalar(select(func.count()).select_from(query.subquery())) or 0}
 
 
 async def _require_follow_list(db: AsyncSession, user_id: uuid.UUID, viewer: User | None) -> None:

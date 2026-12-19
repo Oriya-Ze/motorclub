@@ -4,6 +4,7 @@ import Avatar from "@/components/Avatar";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
+import LoadError from "@/components/LoadError";
 import PageHeading from "@/components/PageHeading";
 import { Button } from "@/components/ui/Button";
 import { ListPageSkeleton } from "@/components/Skeleton";
@@ -70,7 +71,7 @@ export default function NotificationsPage() {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
 
-  const { data: notifications = [], isLoading } = useQuery({
+  const { data: notifications = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["notifications"],
     queryFn: () => api.getNotifications(),
     refetchInterval: 30000,
@@ -200,6 +201,8 @@ export default function NotificationsPage() {
 
       {isLoading ? (
         <ListPageSkeleton rows={5} />
+      ) : isError && notifications.length === 0 ? (
+        <LoadError onRetry={() => void refetch()} />
       ) : feed.length === 0 && followRequests.length === 0 ? (
         <div className="text-center py-16 space-y-3">
           <Bell className="w-12 h-12 text-muted-foreground mx-auto opacity-40" />

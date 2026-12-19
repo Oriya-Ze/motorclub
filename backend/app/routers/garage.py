@@ -22,7 +22,8 @@ from app.schemas import (
     VehicleUpdate,
 )
 from app.services.vehicle_brands import canonical_make, make_match_names, make_search_terms
-from app.services.visibility import can_view_profile_content, viewable_owner_ids
+from app.services.visibility import can_view_profile_content, viewable_owner, viewable_owner_ids
+from app.text_search import escape_like
 
 logger = get_logger(__name__)
 
@@ -425,14 +426,15 @@ async def search_vehicles(
 ):
     q = q.strip()
     terms = make_search_terms(q)
-    make_filters = [Vehicle.make.ilike(f"%{term}%") for term in terms]
+    make_filters = [Vehicle.make.ilike(f"%{escape_like(term)}%") for term in terms]
+    pattern = f"%{escape_like(q)}%"
     result = await db.execute(
         select(Vehicle).where(
             or_(
                 *make_filters,
-                Vehicle.model.ilike(f"%{q}%"),
-                Vehicle.trim.ilike(f"%{q}%"),
-                Vehicle.nickname.ilike(f"%{q}%"),
+                Vehicle.model.ilike(pattern),
+                Vehicle.trim.ilike(pattern),
+                Vehicle.nickname.ilike(pattern),
             )
         ).limit(40)
     )
@@ -463,7 +465,11 @@ async def get_vehicle_posts(
 
     result = await db.execute(
         select(Post)
-        .where(Post.vehicle_id == vehicle_id, publicly_visible(viewer.id if viewer else None))
+        .where(
+            Post.vehicle_id == vehicle_id,
+            publicly_visible(viewer.id if viewer else None),
+            viewable_owner(Post.user_id, viewer.id if viewer else None),
+        )
         .order_by(Post.created_at.desc()).limit(limit)
     )
     posts = result.scalars().all()

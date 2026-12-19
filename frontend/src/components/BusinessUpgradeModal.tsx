@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/Input";
 import BusinessCategoryFields from "@/components/BusinessCategoryFields";
 import { legalContent } from "@/content/legal";
 import type { BusinessEntity, BusinessType, BusinessUpgradeFormData } from "@/lib/businessTypes";
-import { digitsOnly, PHONE_MAX_DIGITS, REGISTRATION_DIGITS } from "@/lib/numericInput";
+import { digitsOnly, isDialable, PHONE_MAX_DIGITS, REGISTRATION_DIGITS } from "@/lib/numericInput";
 
 interface BusinessUpgradeModalProps {
   open: boolean;
@@ -37,7 +37,7 @@ export default function BusinessUpgradeModal({
   });
   const [types, setTypes] = useState<BusinessType[]>([]);
   const [entity, setEntity] = useState<BusinessEntity | "">("");
-  const [errors, setErrors] = useState<{ types?: string; entity?: string; terms?: string }>({});
+  const [errors, setErrors] = useState<{ types?: string; entity?: string; terms?: string; phone?: string; contactPhone?: string }>({});
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const businessTerms = legalContent[i18n.language === "en" ? "en" : "he"].terms.sections.find((section) => section.id === "business-terms");
   const id = useId();
@@ -70,9 +70,11 @@ export default function BusinessUpgradeModal({
       types: types.length ? undefined : t("businessUpgradeForm.needCategory"),
       entity: entity ? undefined : t("businessUpgradeForm.needEntity"),
       terms: acceptedTerms ? undefined : t("businessUpgradeForm.needTerms"),
+      phone: isDialable(form.business_phone) ? undefined : t("apiErrors.businessPhoneInvalid"),
+      contactPhone: !form.contact_phone || isDialable(form.contact_phone) ? undefined : t("apiErrors.businessPhoneInvalid"),
     };
     setErrors(missing);
-    if (missing.types || missing.entity || missing.terms || !entity) return;
+    if (Object.values(missing).some(Boolean) || !entity) return;
     onSubmit({
       business_name: form.business_name.trim(),
       business_type: types[0],
@@ -127,7 +129,8 @@ export default function BusinessUpgradeModal({
             />
             <div className="space-y-2">
               <label className="text-sm font-medium" htmlFor={`${id}-business_phone`}>{t("businessUpgradeForm.businessPhone")}</label>
-              <Input id={`${id}-business_phone`} value={form.business_phone} onChange={(e) => set("business_phone", digitsOnly(e.target.value, PHONE_MAX_DIGITS))} required minLength={7} dir="ltr" inputMode="tel" autoComplete="tel" />
+              <Input id={`${id}-business_phone`} value={form.business_phone} onChange={(e) => set("business_phone", digitsOnly(e.target.value, PHONE_MAX_DIGITS))} required minLength={7} dir="ltr" inputMode="tel" autoComplete="tel" aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? `${id}-phone-error` : undefined} />
+              {errors.phone && <p id={`${id}-phone-error`} role="alert" className="text-xs text-destructive">{errors.phone}</p>}
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium" htmlFor={`${id}-business_address`}>
@@ -179,7 +182,8 @@ export default function BusinessUpgradeModal({
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium" htmlFor={`${id}-contact_phone`}>{t("businessUpgradeForm.contactPhone")}</label>
-              <Input id={`${id}-contact_phone`} value={form.contact_phone} onChange={(e) => set("contact_phone", digitsOnly(e.target.value, PHONE_MAX_DIGITS))} dir="ltr" inputMode="tel" autoComplete="tel" />
+              <Input id={`${id}-contact_phone`} value={form.contact_phone} onChange={(e) => set("contact_phone", digitsOnly(e.target.value, PHONE_MAX_DIGITS))} dir="ltr" inputMode="tel" autoComplete="tel" aria-invalid={Boolean(errors.contactPhone)} aria-describedby={errors.contactPhone ? `${id}-contact-error` : undefined} />
+              {errors.contactPhone && <p id={`${id}-contact-error`} role="alert" className="text-xs text-destructive">{errors.contactPhone}</p>}
             </div>
           </section>
 

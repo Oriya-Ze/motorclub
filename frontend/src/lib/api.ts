@@ -1,5 +1,5 @@
 import type { MediaPurpose } from "@/lib/mediaUpload";
-import { translateApiError, translateRateLimitError } from "@/lib/apiErrors";
+import { translateApiError } from "@/lib/apiErrors";
 import {
   uploadMedia as uploadMediaImpl,
   uploadMediaFiles as uploadMediaFilesImpl,
@@ -489,12 +489,29 @@ export interface Story {
 
 export class ApiError extends Error {
   detail: string;
+  /** The HTTP status, or 0 when no answer came back (no network, or the server could not be reached). */
+  status: number;
 
-  constructor(detail: string) {
+  constructor(detail: string, status = 0) {
     super(translateApiError(detail));
     this.detail = detail;
+    this.status = status;
   }
 }
+
+/** fetch, with "no answer" as an ApiError of its own (status 0) instead of the browser's English "Failed to fetch". */
+async function fetchOrOffline(url: string, options: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, options);
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") throw err;
+    throw new ApiError("connection_failed");
+  }
+}
+
+/** Answers to a refresh that mean the session is over. Anything else (busy, down, no network) says nothing about it. */
+const SESSION_REFUSED = new Set([400, 401, 403, 422]);
+type RefreshResult = "renewed" | "refused" | "unavailable";
 
 /** Auth endpoints answer for themselves: a 401 there is the answer, not a sign that the session needs refreshing. */
 const NO_REFRESH_PATHS = new Set([
@@ -529,7 +546,7 @@ function tokenExpiry(token: string): number | null {
 class ApiClient {
   private token: string | null = localStorage.getItem("access_token");
   private refreshToken: string | null = localStorage.getItem("refresh_token");
-  private refreshInFlight: Promise<boolean> | null = null;
+  private refreshInFlight: Promise<RefreshResult> | null = null;
 
   setToken(token: string | null) {
     this.token = token;
@@ -567,11 +584,11 @@ class ApiClient {
     return fallback;
   }
 
-  private async refreshAccess(): Promise<boolean> {
-    if (!this.refreshToken) return false;
+  private async refreshAccess(): Promise<RefreshResult> {
+    if (!this.refreshToken) return "refused";
     if (this.refreshInFlight) return this.refreshInFlight;
 
-    this.refreshInFlight = (async () => {
+    this.refreshInFlight = (async (): Promise<RefreshResult> => {
       try {
         const response = await fetch(`${API_URL}/auth/refresh`, {
           method: "POST",
@@ -581,15 +598,15 @@ class ApiClient {
             access_token: this.token,
           }),
         });
-        if (!response.ok) return false;
+        if (!response.ok) return SESSION_REFUSED.has(response.status) ? "refused" : "unavailable";
         const data = (await response.json()) as AuthResponse;
-        if (!data.access_token) return false;
+        if (!data.access_token) return "refused";
         this.token = data.access_token;
         localStorage.setItem("access_token", data.access_token);
         if (data.refresh_token) this.setRefreshToken(data.refresh_token);
-        return true;
+        return "renewed";
       } catch {
-        return false;
+        return "unavailable";
       }
     })();
 
@@ -613,16 +630,23 @@ class ApiClient {
     // refresh, and send it again. Refreshing first (once, shared by all requests) saves that round trip.
     if (canRefresh && this.token) {
       const exp = tokenExpiry(this.token);
-      if (exp !== null && exp - Date.now() / 1000 < REFRESH_MARGIN_SECONDS) await this.refreshAccess();
+      const secondsLeft = exp === null ? Infinity : exp - Date.now() / 1000;
+      if (secondsLeft < REFRESH_MARGIN_SECONDS) {
+        const result = await this.refreshAccess();
+        // Sending an expired token would be answered as if a guest had asked, so say there is no connection instead.
+        if (result === "unavailable" && secondsLeft <= 0) throw new ApiError("connection_failed");
+      }
     }
     if (this.token) headers.Authorization = `Bearer ${this.token}`;
 
-    const response = await fetch(`${API_URL}${path}`, { ...options, headers });
+    const response = await fetchOrOffline(`${API_URL}${path}`, { ...options, headers });
 
     if (response.status === 401) {
       if (canRefresh) {
-        const refreshed = await this.refreshAccess();
-        if (refreshed) return this.request<T>(path, options, true);
+        const result = await this.refreshAccess();
+        if (result === "renewed") return this.request<T>(path, options, true);
+        // The session was not refused, only not renewed yet. The member stays signed in and can try again.
+        if (result === "unavailable") throw new ApiError("connection_failed");
       }
       const errorBody = await response.json().catch(() => null);
       const message = this.errorMessageFromBody(errorBody, "Unauthorized");
@@ -632,17 +656,17 @@ class ApiClient {
       if (hadSession && !window.location.pathname.startsWith("/auth")) {
         window.location.href = "/auth";
       }
-      throw new Error(translateApiError(message));
+      throw new ApiError(message, 401);
     }
 
     if (response.status === 429) {
       await response.json().catch(() => null);
-      throw new Error(translateRateLimitError());
+      throw new ApiError("Too many requests. Please try again later.", 429);
     }
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({ detail: "Request failed" }));
-      throw new ApiError(this.errorMessageFromBody(error, "Request failed"));
+      throw new ApiError(this.errorMessageFromBody(error, "Request failed"), response.status);
     }
 
     if (response.status === 204) return {} as T;
@@ -911,8 +935,8 @@ class ApiClient {
       },
     );
     const target = created.upload_url.startsWith("/") ? `${API_ORIGIN}${created.upload_url}` : created.upload_url;
-    const uploaded = await fetch(target, { method: "PUT", headers: created.headers, body: file });
-    if (!uploaded.ok) throw new ApiError(translateApiError("document_upload_failed"));
+    const uploaded = await fetchOrOffline(target, { method: "PUT", headers: created.headers, body: file });
+    if (!uploaded.ok) throw new ApiError("document_upload_failed", uploaded.status);
     return this.request<VehicleDocument>(`/garage/${vehicleId}/documents/${created.document.id}/complete`, { method: "POST" });
   }
 
@@ -1675,6 +1699,11 @@ class ApiClient {
 
   getFollowersCount(userId: string) {
     return this.request<{ count: number }>(`/users/${userId}/followers/count`);
+  }
+
+  /** Posts the viewer can open on this profile. */
+  getPostsCount(userId: string) {
+    return this.request<{ count: number }>(`/users/${userId}/posts/count`);
   }
 
   getFollowingCount(userId: string) {

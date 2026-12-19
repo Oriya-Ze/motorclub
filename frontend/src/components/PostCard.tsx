@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { memo, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bookmark, Flag, Heart, MapPin, MessageCircle, MoreHorizontal, Share2, Trash2, X } from "lucide-react";
@@ -80,7 +81,7 @@ function tagsNotInText(tags: string[] | null | undefined, text: string | null | 
   return (tags ?? []).filter((tag) => !inText.has(tag.toLowerCase()));
 }
 
-function ownerModerationText(post: Post, t: (key: string, opts?: Record<string, unknown>) => string): string {
+function ownerModerationText(post: Post, t: TFunction): string {
   if (post.moderation_status === "removed") return t("composer.moderation.removedBody");
   if (post.moderation_status === "needs_review") return t("composer.moderation.reviewBody");
   if (post.moderation_status === "error") return t("composer.moderation.errorBody");
@@ -214,14 +215,17 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
       queryClient.invalidateQueries({ queryKey: ["posts"] });
       queryClient.invalidateQueries({ queryKey: ["post", post.id] });
     },
+    onError: (err: Error) => toast.error(err.message),
   });
 
   const savePost = useMutation({
     mutationFn: () => api.toggleSave(post.id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["posts"] });
+      queryClient.invalidateQueries({ queryKey: ["saved-posts"] });
       queryClient.invalidateQueries({ queryKey: ["post", post.id] });
     },
+    onError: (err: Error) => toast.error(err.message),
   });
 
   const deletePost = useMutation({
