@@ -14,6 +14,18 @@ def _run(cmd: list[str]) -> None:
         raise TranscodeError(result.stderr[-2000:] or "ffmpeg failed")
 
 
+def _scale(short_side: int) -> str:
+    """Fit the shorter side, so a video filmed upright keeps the same detail as one filmed sideways.
+    A smaller video keeps its size."""
+    width = f"if(gt(iw,ih),-2,min({short_side},trunc(iw/2)*2))"
+    height = f"if(gt(iw,ih),min({short_side},trunc(ih/2)*2),-2)"
+    return f"scale=w='{width}':h='{height}',format=yuv420p"
+
+
+# A phone writes where and when a video was filmed into the file. None of it belongs in a public copy.
+_NO_METADATA = ["-map_metadata", "-1", "-map_chapters", "-1"]
+
+
 def transcode_video(input_path: Path, output_dir: Path) -> dict[str, Path]:
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {
@@ -32,9 +44,9 @@ def transcode_video(input_path: Path, output_dir: Path) -> dict[str, Path]:
             str(input_path),
             "-filter_complex",
             "[0:v:0]split=3[v1][v2][v3];"
-            "[v1]scale=-2:1080,format=yuv420p[v1out];"
-            "[v2]scale=-2:720,format=yuv420p[v2out];"
-            "[v3]scale=-2:480,format=yuv420p[v3out]",
+            f"[v1]{_scale(1080)}[v1out];"
+            f"[v2]{_scale(720)}[v2out];"
+            f"[v3]{_scale(480)}[v3out]",
             "-map",
             "[v1out]",
             "-map",
@@ -55,6 +67,7 @@ def transcode_video(input_path: Path, output_dir: Path) -> dict[str, Path]:
             "128k",
             "-movflags",
             "+faststart",
+            *_NO_METADATA,
             str(outputs["1080p"]),
             "-map",
             "[v2out]",
@@ -76,6 +89,7 @@ def transcode_video(input_path: Path, output_dir: Path) -> dict[str, Path]:
             "128k",
             "-movflags",
             "+faststart",
+            *_NO_METADATA,
             str(outputs["720p"]),
             "-map",
             "[v3out]",
@@ -97,6 +111,7 @@ def transcode_video(input_path: Path, output_dir: Path) -> dict[str, Path]:
             "96k",
             "-movflags",
             "+faststart",
+            *_NO_METADATA,
             str(outputs["480p"]),
         ]
     )

@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import get_auth_provider
 from app.models import User, VehicleDocument
-from app.services.media_cleanup import delete_user_media_files, user_media
+from app.services.media_cleanup import delete_user_media_files, forget_open_scans_of, user_media
 from app.services.vehicle_documents import delete_document_objects
 
 
@@ -26,6 +26,7 @@ async def delete_account(db: AsyncSession, user: User) -> None:
     if user in db:
         db.expunge(user)
     await db.execute(sql_delete(User).where(User.id == user_id))
+    await forget_open_scans_of(db, user_id)
     try:
         await get_auth_provider(db).delete_identity(email, cognito_sub)
     except Exception as exc:

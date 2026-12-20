@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.media.keys import is_private_storage_key, is_video_storage_key, parse_storage_key, public_storage_key
@@ -23,6 +23,7 @@ from app.models import (
     Event,
     GroupMessage,
     MediaAsset,
+    MediaScan,
     Post,
     Product,
     Story,
@@ -105,8 +106,26 @@ async def _is_referenced(db: AsyncSession, storage_key: str) -> bool:
     return False
 
 
+# Scans still waiting for a person. Decided ones stay as the record of what was decided.
+_OPEN_DECISIONS = ("needs_review", "pending", "error")
+
+
+async def forget_open_scans(db: AsyncSession, keys: Iterable[str]) -> None:
+    """Take uploads that are gone out of the staff review queue: there is nothing left to look at."""
+    forms = {form for key in keys for form in key_forms(key)}
+    if forms:
+        await db.execute(delete(MediaScan).where(MediaScan.storage_key.in_(forms), MediaScan.decision.in_(_OPEN_DECISIONS)))
+
+
+async def forget_open_scans_of(db: AsyncSession, user_id) -> None:
+    """The same for a whole account that is being deleted, including uploads it never published."""
+    await db.execute(
+        delete(MediaScan).where(MediaScan.storage_key.like(f"users/{user_id}/%"), MediaScan.decision.in_(_OPEN_DECISIONS))
+    )
+
+
 async def unreferenced_media(db: AsyncSession, keys: Iterable[str | None]) -> list[str]:
-    """Keys from `keys` that no row points at any more. Also drops their media_assets rows."""
+    """Keys from `keys` that no row points at any more. Also drops their media_assets rows and open scans."""
     candidates: list[str] = []
     seen: set[str] = set()
     for key in keys:
@@ -130,6 +149,7 @@ async def unreferenced_media(db: AsyncSession, keys: Iterable[str | None]) -> li
             asset = None
         if asset is not None:
             await db.delete(asset)
+    await forget_open_scans(db, orphaned)
     return orphaned
 
 

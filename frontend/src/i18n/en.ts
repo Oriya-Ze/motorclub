@@ -432,6 +432,8 @@ const en = {
   storyNotFound: "Story not found or expired",
   previousStory: "Previous story",
   nextStory: "Next story",
+  storyPosition: "Story {{n}} of {{total}}",
+  storyRingMany: "{{name}}, {{count}} stories",
   backToFeed: "Back",
   close: "Close",
   linkCopied: "Link copied",

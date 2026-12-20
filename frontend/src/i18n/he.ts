@@ -432,6 +432,8 @@ const he = {
   storyNotFound: "הסטורי לא נמצא או שפג תוקפו",
   previousStory: "סטורי קודם",
   nextStory: "סטורי הבא",
+  storyPosition: "סטורי {{n}} מתוך {{total}}",
+  storyRingMany: "{{name}}, {{count}} סטוריז",
   backToFeed: "חזרה",
   close: "סגור",
   linkCopied: "הקישור הועתק",

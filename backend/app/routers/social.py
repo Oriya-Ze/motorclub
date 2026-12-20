@@ -9,6 +9,7 @@ from app.database import get_db
 from app.deps import get_current_user, get_optional_user, get_optional_user_model, get_user_model, load_users, user_to_public
 from app.services.visibility import can_view_profile_content, viewable_owner, viewable_owner_ids
 from app.media.image_assets import build_image_media_map, public_image_key
+from app.media.video_assets import build_video_media_map
 from app.models import Notification, Post, Story, User, Vehicle
 from app.schemas import NotificationResponse, StoryCreate, StoryResponse
 from app.services.post_moderation import publicly_visible
@@ -101,8 +102,33 @@ async def create_notification(
     db.add(Notification(user_id=user_id, actor_id=actor_id, type=ntype, title=title, body=body, link=link))
 
 
+async def _story_responses(db: AsyncSession, rows: list[tuple[Story, User]]) -> list[StoryResponse]:
+    """Processing a video deletes the uploaded file, so a video story plays one of its processed copies."""
+    videos = await build_video_media_map(db, [story.media_url for story, _ in rows if story.media_type == "video"])
+    responses = []
+    for story, user in rows:
+        video = videos.get(story.media_url)
+        playable = (video.url_720p or video.url_1080p or video.url_480p) if video else None
+        responses.append(
+            StoryResponse(
+                id=story.id,
+                user_id=story.user_id,
+                media_url=playable or story.media_url,
+                media_type=story.media_type,
+                video_media=video,
+                caption=story.caption,
+                expires_at=story.expires_at,
+                created_at=story.created_at,
+                author=user_to_public(user),
+            )
+        )
+    return responses
+
+
 @stories_router.get("", response_model=list[StoryResponse])
 async def list_stories(db: AsyncSession = Depends(get_db), viewer=Depends(get_current_user)):
+    """Every live story the viewer may see, one member after another: the member who posted last comes first,
+    and each member's stories run from the oldest to the newest, the order they are watched in."""
     now = datetime.now(UTC)
     result = await db.execute(
         select(Story, User)
@@ -110,25 +136,10 @@ async def list_stories(db: AsyncSession = Depends(get_db), viewer=Depends(get_cu
         .where(Story.expires_at > now, viewable_owner(Story.user_id, viewer.id))
         .order_by(Story.created_at.desc())
     )
-    seen_users: set[uuid.UUID] = set()
-    stories = []
+    by_member: dict[uuid.UUID, list[tuple[Story, User]]] = {}
     for story, user in result.all():
-        if user.id in seen_users:
-            continue
-        seen_users.add(user.id)
-        stories.append(
-            StoryResponse(
-                id=story.id,
-                user_id=story.user_id,
-                media_url=story.media_url,
-                media_type=story.media_type,
-                caption=story.caption,
-                expires_at=story.expires_at,
-                created_at=story.created_at,
-                author=user_to_public(user),
-            )
-        )
-    return stories
+        by_member.setdefault(user.id, []).append((story, user))
+    return await _story_responses(db, [row for rows in by_member.values() for row in reversed(rows)])
 
 
 @stories_router.delete("/{story_id}")
@@ -167,16 +178,7 @@ async def create_story(
     db.add(story)
     await db.commit()
     await db.refresh(story)
-    return StoryResponse(
-        id=story.id,
-        user_id=story.user_id,
-        media_url=story.media_url,
-        media_type=story.media_type,
-        caption=story.caption,
-        expires_at=story.expires_at,
-        created_at=story.created_at,
-        author=user_to_public(user),
-    )
+    return (await _story_responses(db, [(story, user)]))[0]
 
 
 @explore_router.get("/posts")

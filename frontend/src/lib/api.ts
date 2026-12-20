@@ -352,6 +352,7 @@ export interface Vehicle {
   nickname?: string | null;
   walkaround_url?: string | null;
   sound_url?: string | null;
+  video_media?: VideoMedia[] | null;
   mod_items?: VehicleModItem[] | null;
   image_urls?: string[] | null;
   image_media?: ImageMedia[] | null;
@@ -481,6 +482,7 @@ export interface Story {
   user_id: string;
   media_url: string;
   media_type: string;
+  video_media?: VideoMedia | null;
   caption?: string | null;
   expires_at: string;
   created_at: string;

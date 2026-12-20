@@ -8,8 +8,9 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/api";
 import { mediaUrl } from "@/lib/media";
-import { displayName, formatHandle } from "@/lib/utils";
+import { cn, displayName, formatHandle } from "@/lib/utils";
 import LogoLoader from "@/components/LogoLoader";
+import ProcessedVideo from "@/components/ProcessedVideo";
 
 export default function StoryViewerPage() {
   const { t } = useTranslation();
@@ -19,7 +20,7 @@ export default function StoryViewerPage() {
   const queryClient = useQueryClient();
   const [reporting, setReporting] = useState(false);
 
-  const { data: stories = [], isLoading } = useQuery({
+  const { data: stories = [], isLoading, refetch } = useQuery({
     queryKey: ["stories"],
     queryFn: () => api.getStories(),
   });
@@ -28,6 +29,10 @@ export default function StoryViewerPage() {
   const story = index >= 0 ? stories[index] : null;
   const prev = index > 0 ? stories[index - 1] : null;
   const next = index >= 0 && index < stories.length - 1 ? stories[index + 1] : null;
+
+  // The same member's stories follow one another, so the viewer can tell how many there are and which one is open.
+  const ofMember = story ? stories.filter((s) => s.user_id === story.user_id) : [];
+  const position = story ? ofMember.indexOf(story) : -1;
 
   const deleteStory = useMutation({
     mutationFn: (id: string) => api.deleteStory(id),
@@ -52,6 +57,13 @@ export default function StoryViewerPage() {
 
   return (
     <div className="fixed inset-0 z-[200] bg-black flex flex-col">
+      {ofMember.length > 1 && (
+        <div className="flex shrink-0 gap-1 px-4 pt-3" role="img" aria-label={t("storyPosition", { n: position + 1, total: ofMember.length })}>
+          {ofMember.map((s, i) => (
+            <span key={s.id} className={cn("h-1 flex-1 rounded-full", i <= position ? "bg-white" : "bg-white/30")} />
+          ))}
+        </div>
+      )}
       <div className="flex items-center justify-between px-4 py-3 text-white shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           {story && (
@@ -100,12 +112,13 @@ export default function StoryViewerPage() {
         {isLoading || !story ? (
           <LogoLoader />
         ) : story.media_type === "video" ? (
-          <video
-            src={mediaUrl(story.media_url)}
-            className="max-h-full max-w-full object-contain"
-            controls
+          <ProcessedVideo
+            key={story.id}
+            sourceKey={story.media_url}
+            video={story.video_media}
+            refresh={refetch}
             autoPlay
-            playsInline
+            className="max-h-full max-w-full object-contain"
           />
         ) : (
           <img
@@ -121,7 +134,7 @@ export default function StoryViewerPage() {
             className="absolute start-2 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/40 text-white hover:bg-black/60"
             aria-label={t("previousStory")}
           >
-            <ChevronLeft className="w-8 h-8" />
+            <ChevronLeft className="w-8 h-8 rtl:rotate-180" />
           </Link>
         )}
         {next && (
@@ -130,7 +143,7 @@ export default function StoryViewerPage() {
             className="absolute end-2 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/40 text-white hover:bg-black/60"
             aria-label={t("nextStory")}
           >
-            <ChevronRight className="w-8 h-8" />
+            <ChevronRight className="w-8 h-8 rtl:rotate-180" />
           </Link>
         )}
       </div>

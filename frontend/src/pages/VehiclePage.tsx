@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Flag, ImagePlus, Lock, Pencil, PenLine, Share2, Star, Trash2, Upload, Volume2, Wrench } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -10,6 +10,7 @@ import LoadError from "@/components/LoadError";
 import NotFound from "@/components/NotFound";
 import OverflowMenu from "@/components/OverflowMenu";
 import PostCard from "@/components/PostCard";
+import ProcessedVideo from "@/components/ProcessedVideo";
 import ReportDialog from "@/components/ReportDialog";
 import ShareSheet from "@/components/ShareSheet";
 import VehicleCard from "@/components/VehicleCard";
@@ -25,9 +26,8 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRequireAccount } from "@/components/GuestPrompt";
-import { api, Vehicle, VehicleModItem } from "@/lib/api";
+import { api, Vehicle, VehicleModItem, type VideoMedia } from "@/lib/api";
 import { getBusinessProfilePath, getUserProfilePath } from "@/lib/businessProfile";
-import { mediaUrl } from "@/lib/media";
 import { VIDEO_UPLOADS_ENABLED } from "@/lib/mediaUpload";
 import { formatEngineLabel } from "@/lib/formatLabels";
 import { isFailure, isNotFound } from "@/lib/pagedQueries";
@@ -68,6 +68,9 @@ export default function VehiclePage() {
   const [draft, setDraft] = useState<Partial<Vehicle>>({});
   const [photosBusy, setPhotosBusy] = useState(false);
   const [uploadingClip, setUploadingClip] = useState<"walkaround" | "sound" | null>(null);
+  const [clipPreviews, setClipPreviews] = useState<Record<string, string>>({});
+  const clipUrls = useRef<string[]>([]);
+  useEffect(() => () => clipUrls.current.forEach((url) => URL.revokeObjectURL(url)), []);
 
   const { data: vehicle, isLoading, error, refetch } = useQuery({
     queryKey: ["vehicle", vehicleId],
@@ -150,6 +153,8 @@ export default function VehiclePage() {
     onError: (err: Error) => toast.error(err.message),
   });
 
+  const clipMedia = (key: string | null | undefined) => vehicle?.video_media?.find((item) => item.source_key === key);
+
   const uploadClip = async (kind: "walkaround" | "sound", file: File | undefined) => {
     if (!file) return;
     setUploadingClip(kind);
@@ -160,6 +165,9 @@ export default function VehiclePage() {
         return;
       }
       const field = kind === "walkaround" ? "walkaround_url" : "sound_url";
+      const preview = URL.createObjectURL(file);
+      clipUrls.current.push(preview);
+      setClipPreviews((prev) => ({ ...prev, [result.reference]: preview }));
       setDraft((prev) => ({ ...prev, [field]: result.reference }));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("error"));
@@ -287,6 +295,9 @@ export default function VehiclePage() {
             <ClipField
               label={t("garage.walkaround")}
               url={draft.walkaround_url}
+              previewUrl={clipPreviews[draft.walkaround_url ?? ""]}
+              video={clipMedia(draft.walkaround_url)}
+              refresh={refetch}
               uploading={uploadingClip === "walkaround"}
               disabled={saveEdit.isPending}
               onUpload={(file) => void uploadClip("walkaround", file)}
@@ -295,6 +306,9 @@ export default function VehiclePage() {
             <ClipField
               label={t("garage.soundClip")}
               url={draft.sound_url}
+              previewUrl={clipPreviews[draft.sound_url ?? ""]}
+              video={clipMedia(draft.sound_url)}
+              refresh={refetch}
               uploading={uploadingClip === "sound"}
               disabled={saveEdit.isPending}
               onUpload={(file) => void uploadClip("sound", file)}
@@ -450,7 +464,13 @@ export default function VehiclePage() {
                   {vehicle.walkaround_url && (
                     <div className="space-y-1.5">
                       <h2 className="text-base font-black">{t("garage.walkaround")}</h2>
-                      <video src={mediaUrl(vehicle.walkaround_url)} controls playsInline className="w-full rounded-xl bg-black" />
+                      <ProcessedVideo
+                        key={vehicle.walkaround_url}
+                        sourceKey={vehicle.walkaround_url}
+                        video={clipMedia(vehicle.walkaround_url)}
+                        refresh={refetch}
+                        className="max-h-[70vh] w-full rounded-xl bg-black"
+                      />
                     </div>
                   )}
                   {vehicle.sound_url && (
@@ -459,7 +479,13 @@ export default function VehiclePage() {
                         <Volume2 className="w-4 h-4" />
                         {t("garage.soundClip")}
                       </h2>
-                      <video src={mediaUrl(vehicle.sound_url)} controls playsInline className="w-full rounded-xl bg-black" />
+                      <ProcessedVideo
+                        key={vehicle.sound_url}
+                        sourceKey={vehicle.sound_url}
+                        video={clipMedia(vehicle.sound_url)}
+                        refresh={refetch}
+                        className="max-h-[70vh] w-full rounded-xl bg-black"
+                      />
                     </div>
                   )}
                 </div>
@@ -583,6 +609,9 @@ export default function VehiclePage() {
 function ClipField({
   label,
   url,
+  previewUrl,
+  video,
+  refresh,
   uploading,
   disabled,
   onUpload,
@@ -590,6 +619,10 @@ function ClipField({
 }: {
   label: string;
   url?: string | null;
+  /** A clip added in this visit, from the device: its upload is being processed and may not load yet. */
+  previewUrl?: string;
+  video?: VideoMedia | null;
+  refresh: () => unknown;
   uploading: boolean;
   disabled?: boolean;
   onUpload: (file: File | undefined) => void;
@@ -601,7 +634,11 @@ function ClipField({
       <p className="text-sm font-medium">{label}</p>
       {url ? (
         <div className="space-y-2">
-          <video src={mediaUrl(url)} controls playsInline className="w-full rounded-xl bg-black max-h-48" />
+          {previewUrl ? (
+            <video src={previewUrl} controls playsInline className="w-full rounded-xl bg-black max-h-48" />
+          ) : (
+            <ProcessedVideo key={url} sourceKey={url} video={video} refresh={refresh} className="max-h-48 w-full rounded-xl bg-black" />
+          )}
           <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={onRemove}>
             {t("garage.removeClip")}
           </Button>

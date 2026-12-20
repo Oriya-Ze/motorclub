@@ -431,6 +431,8 @@ const ar = {
   "storyNotFound": "القصة غير موجودة أو انتهت صلاحيتها",
   "previousStory": "القصة السابقة",
   "nextStory": "القصة التالية",
+  "storyPosition": "القصة {{n}} من {{total}}",
+  "storyRingMany": "{{name}}، عدد القصص: {{count}}",
   "backToFeed": "رجوع",
   "close": "إغلاق",
   "linkCopied": "تم نسخ الرابط",

@@ -606,6 +606,8 @@ class VehicleResponse(BaseModel):
     mod_items: list[VehicleModItem] | None = None
     image_urls: list[str] | None
     image_media: list[ImageMediaResponse] | None = None
+    # The processed copies of walkaround_url and sound_url, matched by source_key.
+    video_media: list[VideoMediaResponse] | None = None
     is_primary: bool
     registry_verified: bool = False
     created_at: datetime
@@ -670,8 +672,10 @@ class StoryCreate(BaseModel):
 class StoryResponse(BaseModel):
     id: UUID
     user_id: UUID
+    # What to load now: processing a video deletes the uploaded file, so this is not always the stored key.
     media_url: str
     media_type: str
+    video_media: VideoMediaResponse | None = None
     caption: str | None
     expires_at: datetime
     created_at: datetime

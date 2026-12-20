@@ -8,6 +8,7 @@ from app.database import get_db
 from app.logging_config import get_logger
 from app.deps import get_optional_user_model, get_user_model, load_users, user_to_public
 from app.media.image_assets import image_media_for_keys
+from app.media.video_assets import build_video_media_map
 from app.models import Post, Product, User, Vehicle, VehicleFollower
 from app.routers.social import create_notification
 from app.schemas import (
@@ -150,6 +151,7 @@ async def _hydrate_mod_items(db: AsyncSession, items: list[dict]) -> list[Vehicl
 
 async def _vehicle_response(db: AsyncSession, v: Vehicle, *, with_shops: bool = False) -> VehicleResponse:
     items = _raw_mod_items(v)
+    clips = [key for key in (v.walkaround_url, v.sound_url) if key]
     return VehicleResponse(
         id=v.id,
         user_id=v.user_id,
@@ -177,6 +179,7 @@ async def _vehicle_response(db: AsyncSession, v: Vehicle, *, with_shops: bool = 
         ],
         image_urls=v.image_urls,
         image_media=await image_media_for_keys(db, v.image_urls),
+        video_media=list((await build_video_media_map(db, clips)).values()) if clips else None,
         is_primary=v.is_primary,
         registry_verified=bool(v.registry_verified),
         created_at=v.created_at,

@@ -19,7 +19,7 @@ s3 = boto3.client("s3")
 
 VIDEO_SUFFIXES = (".mp4", ".mov", ".webm")
 IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp", ".gif")
-VIDEO_SEGMENTS = {"posts", "stories"}
+VIDEO_SEGMENTS = {"posts", "stories", "vehicles"}
 IMAGE_SEGMENTS = {"posts", "stories", "vehicles", "products"}
 SKIP_SEGMENTS = {"videos", "images"}
 CACHE_CONTROL = "public, max-age=31536000, immutable"
