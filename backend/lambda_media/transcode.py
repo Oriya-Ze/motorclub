@@ -26,6 +26,34 @@ def _scale(short_side: int) -> str:
 _NO_METADATA = ["-map_metadata", "-1", "-map_chapters", "-1"]
 
 
+def _still(input_path: Path, output: Path, width: int) -> None:
+    """A frame from one second in, past a black start. A shorter video gives its first frame."""
+    for start in ("1", "0"):
+        _run(
+            [
+                "ffmpeg",
+                "-y",
+                "-ss",
+                start,
+                "-i",
+                str(input_path),
+                "-frames:v",
+                "1",
+                "-vf",
+                f"scale={width}:-1",
+                "-c:v",
+                "libwebp",
+                "-quality",
+                "80",
+                *_NO_METADATA,
+                str(output),
+            ]
+        )
+        if output.is_file() and output.stat().st_size:
+            return
+    raise TranscodeError("no picture in the video")
+
+
 def transcode_video(input_path: Path, output_dir: Path) -> dict[str, Path]:
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {
@@ -116,44 +144,7 @@ def transcode_video(input_path: Path, output_dir: Path) -> dict[str, Path]:
         ]
     )
 
-    _run(
-        [
-            "ffmpeg",
-            "-y",
-            "-ss",
-            "1",
-            "-i",
-            str(input_path),
-            "-frames:v",
-            "1",
-            "-vf",
-            "scale=800:-1",
-            "-c:v",
-            "libwebp",
-            "-quality",
-            "80",
-            str(outputs["poster"]),
-        ]
-    )
-
-    _run(
-        [
-            "ffmpeg",
-            "-y",
-            "-ss",
-            "1",
-            "-i",
-            str(input_path),
-            "-frames:v",
-            "1",
-            "-vf",
-            "scale=400:-1",
-            "-c:v",
-            "libwebp",
-            "-quality",
-            "80",
-            str(outputs["thumb"]),
-        ]
-    )
+    _still(input_path, outputs["poster"], 800)
+    _still(input_path, outputs["thumb"], 400)
 
     return outputs

@@ -22,6 +22,8 @@ IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp", ".gif")
 VIDEO_SEGMENTS = {"posts", "stories", "vehicles"}
 IMAGE_SEGMENTS = {"posts", "stories", "vehicles", "products"}
 SKIP_SEGMENTS = {"videos", "images"}
+# A video is uploaded to the private path and only its processed copies are public. Images are scanned there first.
+PRIVATE = "private"
 CACHE_CONTROL = "public, max-age=31536000, immutable"
 
 
@@ -34,23 +36,29 @@ def _kind(key: str) -> str | None:
     return None
 
 
+def _public_parts(key: str) -> list[str]:
+    """users/{user}/private/posts/{file} and users/{user}/posts/{file} are the same upload."""
+    parts = key.split("/")
+    return parts[:2] + parts[3:] if len(parts) == 5 and parts[2] == PRIVATE else parts
+
+
 def _should_process(key: str) -> bool:
     if key.startswith("processed/") or not key.startswith("users/"):
         return False
     kind = _kind(key)
     if kind is None:
         return False
-    parts = key.split("/")
+    parts = _public_parts(key) if kind == "video" else key.split("/")
     if len(parts) < 4:
         return False
-    if "private" in parts or parts[2] in SKIP_SEGMENTS:
+    if PRIVATE in parts or parts[2] in SKIP_SEGMENTS:
         return False
     allowed = VIDEO_SEGMENTS if kind == "video" else IMAGE_SEGMENTS
     return parts[2] in allowed
 
 
 def _parse_key(key: str) -> tuple[uuid.UUID, uuid.UUID, str]:
-    parts = key.split("/")
+    parts = _public_parts(key)
     user_id = uuid.UUID(parts[1])
     purpose = parts[2]
     media_id = uuid.UUID(Path(parts[3]).stem)
@@ -157,10 +165,15 @@ def process_object(bucket: str, key: str) -> None:
     user_id, media_id, purpose = _parse_key(key)
     ensure_asset_exists(media_id, user_id, purpose, key)
     set_status(media_id, "processing")
-    if kind == "video":
-        _process_video(bucket, key, user_id, media_id)
-        return
-    _process_image(bucket, key, user_id, media_id, purpose)
+    try:
+        if kind == "video":
+            _process_video(bucket, key, user_id, media_id)
+        else:
+            _process_image(bucket, key, user_id, media_id, purpose)
+    except Exception:
+        # Nobody sees a video before it is processed, so a run that broke must say so instead of "processing".
+        set_status(media_id, "failed", error_message="processing_error")
+        raise
 
 
 def handler(event, context):
