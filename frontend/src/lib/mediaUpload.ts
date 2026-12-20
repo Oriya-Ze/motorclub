@@ -61,10 +61,6 @@ export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 /** Camera recordings on mobile are often 15–50MB before server-side transcode (Phase B2). */
 export const MAX_VIDEO_BYTES = 150 * 1024 * 1024;
 
-// TODO(orphan-cleanup): A future worker should delete storage objects that were
-// uploaded successfully but never referenced by a domain record (e.g. after a
-// failed createPost/createStory/createVehicle call). No deletion API in Phase 3.
-
 type AuthenticatedRequest = <T>(path: string, options?: RequestInit) => Promise<T>;
 
 const EXTENSION_TO_MIME: Record<string, string> = {

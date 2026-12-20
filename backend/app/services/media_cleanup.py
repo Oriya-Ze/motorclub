@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import any_, delete, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.media.keys import is_private_storage_key, is_video_storage_key, parse_storage_key, private_storage_key, public_storage_key
@@ -98,20 +98,29 @@ async def _is_referenced(db: AsyncSession, storage_key: str) -> bool:
 
 
 # Scans still waiting for a person. Decided ones stay as the record of what was decided.
-_OPEN_DECISIONS = ("needs_review", "pending", "error")
+OPEN_DECISIONS = ("needs_review", "pending", "error")
 
 
 async def forget_open_scans(db: AsyncSession, keys: Iterable[str]) -> None:
     """Take uploads that are gone out of the staff review queue: there is nothing left to look at."""
     forms = {form for key in keys for form in key_forms(key)}
     if forms:
-        await db.execute(delete(MediaScan).where(MediaScan.storage_key.in_(forms), MediaScan.decision.in_(_OPEN_DECISIONS)))
+        await db.execute(delete(MediaScan).where(MediaScan.storage_key.in_(forms), MediaScan.decision.in_(OPEN_DECISIONS)))
 
 
 async def forget_open_scans_of(db: AsyncSession, user_id) -> None:
     """The same for a whole account that is being deleted, including uploads it never published."""
     await db.execute(
-        delete(MediaScan).where(MediaScan.storage_key.like(f"users/{user_id}/%"), MediaScan.decision.in_(_OPEN_DECISIONS))
+        delete(MediaScan).where(MediaScan.storage_key.like(f"users/{user_id}/%"), MediaScan.decision.in_(OPEN_DECISIONS))
+    )
+
+
+def published_video():
+    """Condition on MediaScan: some content shows this video. One that was only uploaded has nobody to see it yet."""
+    key = MediaScan.storage_key
+    return or_(
+        *[exists().where(column == key) for column in _SCALAR_COLUMNS],
+        *[exists().where(key == any_(column)) for column in _ARRAY_COLUMNS],
     )
 
 
@@ -194,8 +203,11 @@ async def user_media(db: AsyncSession, user_id) -> tuple[list[str], list]:
             await db.execute(select(column).where(func.array_to_string(column, ",").like(f"%{prefix}%")))
         ).scalars().all()
         keys += [key for values in rows for key in (values or []) if key and key.startswith(prefix)]
-    media_ids = (await db.execute(select(MediaAsset.id).where(MediaAsset.user_id == user_id))).scalars().all()
-    return list(dict.fromkeys(keys)), list(media_ids)
+    assets = (await db.execute(select(MediaAsset.id, MediaAsset.original_key).where(MediaAsset.user_id == user_id))).all()
+    # Uploads that were never published are known only from here.
+    known = {public_storage_key(key) for key in keys}
+    keys += [original for _, original in assets if original and public_storage_key(original) not in known]
+    return list(dict.fromkeys(keys)), [media_id for media_id, _ in assets]
 
 
 def delete_user_media_files(user_id, keys: Iterable[str], media_ids: Iterable) -> list[str]:

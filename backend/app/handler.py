@@ -23,15 +23,17 @@ INTERNAL_TASKS = {
     "vehicle_hourly": "/api/v1/internal/vehicles/hourly",
     # Synced shops (app/services/product_feeds.py): hourly, for every feed an admin turned on.
     "feed_sync": "/api/v1/internal/feeds/sync",
+    # Uploads nobody published (app/services/unused_uploads.py): hourly. With "dry_run": true it only reports.
+    "unused_uploads": "/api/v1/internal/media/unused",
 }
 
 
-def _internal_event(task: str, path: str) -> dict:
+def _internal_event(task: str, path: str, query: str = "") -> dict:
     return {
         "version": "2.0",
         "routeKey": f"POST {path}",
         "rawPath": path,
-        "rawQueryString": "",
+        "rawQueryString": query,
         "headers": {"host": "internal", "content-type": "application/json"},
         "requestContext": {"http": {"method": "POST", "path": path, "protocol": "HTTP/1.1", "sourceIp": "127.0.0.1"}},
         "body": "",
@@ -43,5 +45,5 @@ def _internal_event(task: str, path: str) -> dict:
 def handler(event, context):
     task = event.get("motorclub_task") if isinstance(event, dict) else None
     if task in INTERNAL_TASKS:
-        event = _internal_event(task, INTERNAL_TASKS[task])
+        event = _internal_event(task, INTERNAL_TASKS[task], "dry_run=true" if event.get("dry_run") is True else "")
     return _asgi(event, context)

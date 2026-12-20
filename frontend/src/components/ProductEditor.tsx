@@ -15,6 +15,8 @@ import { Input } from "@/components/ui/Input";
 import { useAuth } from "@/contexts/AuthContext";
 import { useDialog } from "@/hooks/useDialog";
 import { api, Product } from "@/lib/api";
+import { keepDraftUploads } from "@/lib/draftUploads";
+import { productDraftImages, productDraftKey } from "@/lib/productDraft";
 import { MAX_IMAGE_BYTES, MediaUploadError } from "@/lib/mediaUpload";
 import { decimalOnly, digitsOnly, YEAR_DIGITS } from "@/lib/numericInput";
 
@@ -28,10 +30,6 @@ interface ProductEditorProps {
   onClose: () => void;
   onSaved: () => void;
   product?: Product | null;
-}
-
-function draftKey(userId: string) {
-  return `motorclub_product_draft_v1:${userId}`;
 }
 
 export default function ProductEditor({ open, onClose, onSaved, product }: ProductEditorProps) {
@@ -114,7 +112,7 @@ export default function ProductEditor({ open, onClose, onSaved, product }: Produ
     }
     if (!user) return;
     try {
-      const raw = localStorage.getItem(draftKey(user.id));
+      const raw = localStorage.getItem(productDraftKey(user.id));
       if (!raw) return;
       const draft = JSON.parse(raw) as Record<string, unknown>;
       setName(String(draft.name || ""));
@@ -130,6 +128,12 @@ export default function ProductEditor({ open, onClose, onSaved, product }: Produ
       setBrand(String(draft.brand || ""));
       setSku(String(draft.sku || ""));
       setPickup(String(draft.pickup || ""));
+      void keepDraftUploads(user.id).then((missing) => {
+        const gone = new Set(missing);
+        if (!productDraftImages(user.id).some((key) => gone.has(key))) return;
+        setImages((prev) => prev.filter((key) => !gone.has(key)));
+        toast.error(t("productEditor.photosExpired"));
+      }).catch(() => undefined);
     } catch {
       // ignore broken drafts
     }
@@ -163,9 +167,10 @@ export default function ProductEditor({ open, onClose, onSaved, product }: Produ
 
   const saveDraft = () => {
     if (!user || product) return;
-    localStorage.setItem(draftKey(user.id), JSON.stringify({
+    localStorage.setItem(productDraftKey(user.id), JSON.stringify({
       name, description, price, category, condition, fitMake, fitModel, brand, sku, pickup, images,
     }));
+    void keepDraftUploads(user.id).catch(() => undefined);
     setSavedAt(new Date().toLocaleTimeString());
     toast.success(t("productEditor.draftSaved"));
   };
@@ -218,7 +223,7 @@ export default function ProductEditor({ open, onClose, onSaved, product }: Produ
       const saved = product
         ? await api.updateProduct(product.id, body)
         : await api.createProduct(body);
-      if (!product && user) localStorage.removeItem(draftKey(user.id));
+      if (!product && user) localStorage.removeItem(productDraftKey(user.id));
       startFresh.current = true;
       if (saved.listing_status === "published") toast.success(t("productEditor.published"));
       // The editor closes right away, so a held product gets a longer toast that says what happens next.

@@ -341,6 +341,7 @@ const en = {
     emptyFile: "The file is empty",
     uploadFailed: "Upload failed",
     uploadInterrupted: "The upload was interrupted. Choose the file again.",
+    uploadExpired: "This file is no longer stored, because the draft waited too long. Upload it again.",
     mediaLoading: "Loading media…",
     mediaFailed: "Could not show this file",
     cropNeedsFile: "After a refresh, crop needs the photo chosen again. The uploaded photo is kept.",
@@ -1042,6 +1043,7 @@ const en = {
     needPrice: "Price is missing",
     needImage: "A photo is missing",
     draftSaved: "Draft saved",
+    photosExpired: "Some photos in the draft are no longer stored. Add them again.",
     published: "Product published",
     held: {
       title: "Saved, but not in the shop yet",
@@ -1524,6 +1526,7 @@ const en = {
     commentNotFound: "That comment no longer exists",
     unauthorized: "Sign in required",
     videoUploadsDisabled: "Video uploads are not open yet. You can post photos.",
+    uploadExpired: "One of the files is no longer stored. Remove it or choose it again.",
     confirmationMismatch: "The username you typed does not match",
     accountDeletionFailed: "We could not delete your account. Nothing changed, so you can try again.",
     removedByModerator: "The moderation team removed this content, and it cannot be published again",

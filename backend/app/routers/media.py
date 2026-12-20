@@ -1,6 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -13,10 +13,13 @@ from app.models import MediaAsset, MediaScan, User
 from app.schemas_media import MediaUploadRequestCreate, MediaUploadRequestResponse, VideoMediaResponse
 from app.services.image_moderation import content_hash, scan_bytes
 from app.services.media_gate import presigned_get_url, promote_private_image, read_media_bytes
+from app.services.unused_uploads import clean_unused_uploads, keep_for_draft
 
 VIDEO_REVIEW_POLICY = "video-manual"
 
 router = APIRouter(prefix="/media", tags=["media"])
+internal_router = APIRouter(prefix="/internal", include_in_schema=False)
+INTERNAL_TASK = "unused_uploads"
 
 
 @router.post("/upload-requests", response_model=MediaUploadRequestResponse)
@@ -129,6 +132,31 @@ async def video_state(key: str = Query(min_length=8, max_length=500), db: AsyncS
     if asset is None or not is_video_storage_key(key):
         raise HTTPException(status_code=404, detail="video_not_found")
     return video_media_response(key, asset)
+
+
+class DraftUploads(BaseModel):
+    keys: list[str] = Field(max_length=60)
+
+
+@router.put("/drafts")
+async def keep_draft_uploads(
+    body: DraftUploads,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_user_model),
+):
+    """The uploads that drafts on this device hold. `missing` lists those no longer stored, to be chosen again."""
+    missing = await keep_for_draft(db, user.id, body.keys)
+    await db.commit()
+    return {"missing": missing}
+
+
+@internal_router.post("/media/unused")
+async def unused(request: Request, dry_run: bool = False, db: AsyncSession = Depends(get_db)):
+    """Only the scheduled Lambda invocation reaches this (see app/handler.py and routers/bots.py)."""
+    event = request.scope.get("aws.event") or {}
+    if not isinstance(event, dict) or event.get("motorclub_internal") != INTERNAL_TASK:
+        raise HTTPException(status_code=404, detail="Not Found")
+    return await clean_unused_uploads(db, dry_run=dry_run)
 
 
 @router.get("/access-url")

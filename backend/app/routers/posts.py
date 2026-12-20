@@ -13,6 +13,7 @@ from app.routers.social import create_notification
 from app.media.image_assets import build_image_media_map
 from app.media.video_assets import build_video_media_map
 from app.schemas import CommentCreate, CommentResponse, PostCreate, PostResponse
+from app.services.unused_uploads import require_stored
 
 router = APIRouter(prefix="/posts", tags=["posts"])
 
@@ -317,6 +318,11 @@ async def _apply_publication(db: AsyncSession, post: Post, body: PostCreate, use
     from app.config import settings
     from app.services.post_moderation import mock_decisions_from_header, moderate_images
 
+    await require_stored(
+        db,
+        [*(body.image_urls or []), *(body.video_urls or [])],
+        already=[*(post.image_urls or []), *(post.video_urls or [])],
+    )
     mode = settings.rekognition_mode.strip().lower() or ("mock" if settings.is_local else "off")
     outcome = await moderate_images(
         db,

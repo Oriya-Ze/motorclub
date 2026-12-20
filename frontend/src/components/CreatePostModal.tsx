@@ -28,6 +28,7 @@ import {
 } from "@/lib/mediaUpload";
 import { imageViewKeys, videoPlayKeys } from "@/lib/mediaVariants";
 import { pickStoredImageUrl } from "@/lib/postMedia";
+import { keepDraftUploads } from "@/lib/draftUploads";
 import { deleteDraftOriginal, loadDraftOriginal, saveDraftOriginal } from "@/lib/postDraftFiles";
 import {
   clearPostDraft,
@@ -344,6 +345,7 @@ export default function CreatePostModal({ open, onClose, initialVehicleId, onPub
             media: draftMedia,
             moderation: holdRef.current,
           });
+          void keepDraftUploads(user.id).catch(() => undefined);
         }
         setSaveState(empty ? "idle" : "saved");
       } catch {
@@ -408,6 +410,26 @@ export default function CreatePostModal({ open, onClose, initialVehicleId, onPub
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, hydrated, user?.id]);
 
+  useEffect(() => {
+    if (!open || !hydrated || !user) return;
+    let cancelled = false;
+    void keepDraftUploads(user.id).then((missing) => {
+      if (cancelled || !missing.length) return;
+      const gone = new Set(missing);
+      setMedia((prev) => prev.map((item) => {
+        if (item.reference && gone.has(item.reference)) {
+          return { ...item, status: "failed", reference: undefined, originalReference: undefined, error: t("composer.uploadExpired") };
+        }
+        return item.originalReference && gone.has(item.originalReference) ? { ...item, originalReference: item.reference } : item;
+      }));
+    }).catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+    // Once, when the draft has been read: an old draft may hold files that are no longer stored.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, hydrated, user?.id]);
+
   const ordered = useMemo(() => feedOrder(media), [media]);
   const hasVideo = ordered.some((item) => item.kind === "video");
   const hasImage = ordered.some((item) => item.kind === "image");
@@ -452,6 +474,7 @@ export default function CreatePostModal({ open, onClose, initialVehicleId, onPub
             media: draftMedia,
             moderation: holdRef.current,
           });
+          void keepDraftUploads(user.id).catch(() => undefined);
       }
     } catch {
       setSaveState("error");

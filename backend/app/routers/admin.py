@@ -116,15 +116,16 @@ async def overview(
     )
     from app.models import ModerationAppeal
 
-    video_filter = or_(*[MediaScan.storage_key.ilike(f"%{suffix}") for suffix in (".mp4", ".mov", ".webm")])
+    from app.services.media_cleanup import published_video
+
     pending_business = await db.scalar(
         select(func.count()).select_from(BusinessUpgradeRequest).where(BusinessUpgradeRequest.status == "pending")
     )
     videos_to_review = await db.scalar(
-        select(func.count()).select_from(MediaScan).where(MediaScan.decision == "needs_review", video_filter)
+        select(func.count()).select_from(MediaScan).where(MediaScan.decision == "needs_review", _VIDEO_SCAN, published_video())
     )
     images_to_review = await db.scalar(
-        select(func.count()).select_from(MediaScan).where(MediaScan.decision == "needs_review", ~video_filter)
+        select(func.count()).select_from(MediaScan).where(MediaScan.decision == "needs_review", ~_VIDEO_SCAN)
     )
     stuck_media = await db.scalar(
         select(func.count()).select_from(MediaScan).where(MediaScan.decision.in_(["error", "pending"]))
@@ -414,6 +415,7 @@ async def set_product_visibility(
 
 
 _VIDEO_SUFFIXES = (".mp4", ".mov", ".webm")
+_VIDEO_SCAN = or_(*[MediaScan.storage_key.ilike(f"%{suffix}") for suffix in _VIDEO_SUFFIXES])
 
 
 def _is_video(storage_key: str) -> bool:
@@ -454,15 +456,17 @@ async def list_media_scans(
 ):
     """The media queue. `decision` is needs_review, error, pending, approved or rejected; `kind` is image, video or all."""
     from app.media.keys import parse_storage_key
-    from app.services.media_cleanup import media_references
+    from app.services.media_cleanup import media_references, published_video
 
     decisions = ["error", "pending"] if decision == "stuck" else [decision]
     query = select(MediaScan).where(MediaScan.decision.in_(decisions))
-    video_filter = or_(*[MediaScan.storage_key.ilike(f"%{suffix}") for suffix in _VIDEO_SUFFIXES])
     if kind == "video":
-        query = query.where(video_filter)
+        query = query.where(_VIDEO_SCAN)
     elif kind == "image":
-        query = query.where(~video_filter)
+        query = query.where(~_VIDEO_SCAN)
+    if decision == "needs_review":
+        # A video still in a composer or a draft has nobody to see it: it joins the queue once it is published.
+        query = query.where(or_(~_VIDEO_SCAN, published_video()))
     rows = (await db.execute(query.order_by(MediaScan.created_at.desc()).limit(50))).scalars().all()
     owners: dict = {}
     items = []

@@ -23,6 +23,7 @@ import { pageLoaders } from "@/lib/pageLoaders";
 import { sectionTitleKey } from "@/lib/pageTitle";
 import { prefetchAppData, prefetchRoute } from "@/lib/prefetch";
 import { useBootSettled } from "@/lib/bootGate";
+import { keepDraftUploads } from "@/lib/draftUploads";
 
 // The composer and its cropper load with the first tap on "create", not with every page.
 const CreatePostModal = lazy(pageLoaders.createPost);
@@ -186,6 +187,11 @@ function AuthenticatedLayout() {
   }, [user, queryClient]);
 
   const bootSettled = useBootSettled();
+  // Files in a draft are not deleted as unused as long as the member keeps coming back.
+  const userId = user?.id;
+  useEffect(() => {
+    if (bootSettled && userId) void keepDraftUploads(userId).catch(() => undefined);
+  }, [bootSettled, userId]);
   const { data: unread } = useQuery({ ...unreadCountQuery, refetchInterval: LIVE_POLL_MS, enabled: bootSettled });
   useQuery({ ...conversationsQuery, refetchInterval: LIVE_POLL_MS, enabled: bootSettled });
 

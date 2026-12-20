@@ -19,6 +19,7 @@ from app.schemas import (
     ProductUpdate,
     VehicleListingCreate,
 )
+from app.services.unused_uploads import require_stored
 from app.services.vehicle_brands import canonical_make
 
 events_router = APIRouter(prefix="/events", tags=["events"])
@@ -512,6 +513,7 @@ async def create_product(
 ):
     if body.category == VEHICLE_CATEGORY:
         raise HTTPException(status_code=400, detail="List a vehicle for sale from its card")
+    await require_stored(db, body.image_urls or [])
     product = Product(
         business_id=user.id,
         name=body.name.strip(),
@@ -590,6 +592,7 @@ async def update_product(
         raise HTTPException(status_code=400, detail="List a vehicle for sale from its card")
     was_published = product.listing_status == "published"
     before = [*(product.image_urls or []), *(product.pending_image_urls or [])]
+    await require_stored(db, body.image_urls or [], already=before)
     _apply_product_fields(product, body)
     if body.publish:
         if not product.image_urls:

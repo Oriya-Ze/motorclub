@@ -1340,6 +1340,10 @@ class ApiClient {
     return this.request<{ url: string }>(`/media/access-url?key=${encodeURIComponent(key)}`);
   }
 
+  keepDraftUploads(keys: string[]) {
+    return this.request<{ missing: string[] }>("/media/drafts", { method: "PUT", body: JSON.stringify({ keys }) });
+  }
+
   getVideoMedia(key: string) {
     return this.request<VideoMedia>(`/media/video?key=${encodeURIComponent(key)}`);
   }

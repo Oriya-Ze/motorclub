@@ -10,7 +10,7 @@ import { AdminCard, AdminEmpty, AdminLoading, AdminSection, FilterTabs, ReasonAc
 type Tab = "video" | "image" | "stuck" | "rejected";
 
 const TABS: Record<Tab, { decision: string; kind: "image" | "video" | "all"; help: string }> = {
-  video: { decision: "needs_review", kind: "video", help: "סרטונים מתפרסמים בסוף העיבוד ונבדקים כאן ידנית. דחייה מורידה את הקובץ ומסירה את הפוסט, את הסטורי או את הסרטון מכרטיס הרכב." },
+  video: { decision: "needs_review", kind: "video", help: "סרטונים מתפרסמים בסוף העיבוד ונבדקים כאן ידנית. סרטון שהועלה ועוד לא פורסם לא מופיע כאן. דחייה מורידה את הקובץ ומסירה את הפוסט, את הסטורי או את הסרטון מכרטיס הרכב." },
   image: { decision: "needs_review", kind: "image", help: "תמונות שהסריקה האוטומטית שלחה לבדיקה ידנית. אישור תמונת פוסט מפרסם את הפוסט אם שאר התמונות תקינות." },
   stuck: { decision: "stuck", kind: "all", help: "סריקות שנכשלו או לא הסתיימו. אפשר לנסות שוב, או להחליט ידנית." },
   rejected: { decision: "rejected", kind: "all", help: "קבצים שנדחו. מוצגים לתיעוד בלבד." },
