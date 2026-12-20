@@ -8,7 +8,6 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select, update
 
-from app import handler as lambda_handler
 from app.database import get_session_factory
 from app.main import app
 from app.media.keys import media_id_from_storage_key, private_storage_key
@@ -243,9 +242,15 @@ async def test_deleting_an_account_takes_its_unpublished_originals():
 
 
 @pytest.mark.asyncio
-async def test_only_the_schedule_reaches_the_cleanup():
+async def test_a_request_from_outside_does_not_reach_the_cleanup():
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         assert (await client.post("/api/v1/internal/media/unused")).status_code == 404
+
+
+def test_the_schedule_reaches_the_cleanup():
+    pytest.importorskip("mangum")
+    from app import handler as lambda_handler
+
     path = lambda_handler.INTERNAL_TASKS["unused_uploads"]
     seen: list[dict] = []
     original, lambda_handler._asgi = lambda_handler._asgi, lambda event, context: seen.append(event)
