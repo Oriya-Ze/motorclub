@@ -4,7 +4,7 @@ from fastapi import HTTPException
 
 import app.config as app_config
 from app.media.base import MediaPurpose, MediaStorage, UploadRequest
-from app.media.keys import generate_storage_key
+from app.media.keys import generate_storage_key, private_storage_key
 from app.media.validation import validate_upload_metadata
 
 
@@ -40,6 +40,8 @@ class S3MediaStorage(MediaStorage):
             original_filename=original_filename,
         )
         normalized_type = content_type.split(";", 1)[0].strip().lower()
+        # A video goes up to the private path, since a phone's file can say where it was filmed. Records keep the
+        # public form of the key, which never exists itself: only the processed copies are public.
         storage_key = generate_storage_key(
             user_id=user_id,
             purpose=purpose,
@@ -56,7 +58,7 @@ class S3MediaStorage(MediaStorage):
                 ClientMethod="put_object",
                 Params={
                     "Bucket": self._bucket,
-                    "Key": storage_key,
+                    "Key": private_storage_key(storage_key),
                     "ContentType": normalized_type,
                 },
                 ExpiresIn=expires_in,

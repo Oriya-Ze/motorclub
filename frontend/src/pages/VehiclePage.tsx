@@ -297,7 +297,6 @@ export default function VehiclePage() {
               url={draft.walkaround_url}
               previewUrl={clipPreviews[draft.walkaround_url ?? ""]}
               video={clipMedia(draft.walkaround_url)}
-              refresh={refetch}
               uploading={uploadingClip === "walkaround"}
               disabled={saveEdit.isPending}
               onUpload={(file) => void uploadClip("walkaround", file)}
@@ -308,7 +307,6 @@ export default function VehiclePage() {
               url={draft.sound_url}
               previewUrl={clipPreviews[draft.sound_url ?? ""]}
               video={clipMedia(draft.sound_url)}
-              refresh={refetch}
               uploading={uploadingClip === "sound"}
               disabled={saveEdit.isPending}
               onUpload={(file) => void uploadClip("sound", file)}
@@ -468,7 +466,6 @@ export default function VehiclePage() {
                         key={vehicle.walkaround_url}
                         sourceKey={vehicle.walkaround_url}
                         video={clipMedia(vehicle.walkaround_url)}
-                        refresh={refetch}
                         className="max-h-[70vh] w-full rounded-xl bg-black"
                       />
                     </div>
@@ -483,7 +480,6 @@ export default function VehiclePage() {
                         key={vehicle.sound_url}
                         sourceKey={vehicle.sound_url}
                         video={clipMedia(vehicle.sound_url)}
-                        refresh={refetch}
                         className="max-h-[70vh] w-full rounded-xl bg-black"
                       />
                     </div>
@@ -611,7 +607,6 @@ function ClipField({
   url,
   previewUrl,
   video,
-  refresh,
   uploading,
   disabled,
   onUpload,
@@ -622,7 +617,6 @@ function ClipField({
   /** A clip added in this visit, from the device: its upload is being processed and may not load yet. */
   previewUrl?: string;
   video?: VideoMedia | null;
-  refresh: () => unknown;
   uploading: boolean;
   disabled?: boolean;
   onUpload: (file: File | undefined) => void;
@@ -637,7 +631,7 @@ function ClipField({
           {previewUrl ? (
             <video src={previewUrl} controls playsInline className="w-full rounded-xl bg-black max-h-48" />
           ) : (
-            <ProcessedVideo key={url} sourceKey={url} video={video} refresh={refresh} className="max-h-48 w-full rounded-xl bg-black" />
+            <ProcessedVideo key={url} sourceKey={url} video={video} className="max-h-48 w-full rounded-xl bg-black" />
           )}
           <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={onRemove}>
             {t("garage.removeClip")}

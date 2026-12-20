@@ -2,12 +2,14 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { VideoNotice } from "@/components/ProcessedVideo";
 import { useDialog } from "@/hooks/useDialog";
 import { cn } from "@/lib/utils";
 
 export type FullMediaItem =
   | { kind: "image"; src: string; alt?: string }
-  | { kind: "video"; src: string; poster?: string };
+  | { kind: "video"; src: string; poster?: string }
+  | { kind: "video-notice"; processing: boolean };
 
 type Props = {
   open: boolean;
@@ -114,7 +116,9 @@ export default function MediaLightbox({ open, items, index, onClose, onIndexChan
       )}
 
       <div className="relative z-[1] flex h-full w-full items-center justify-center p-4 sm:p-10">
-        {item.kind === "video" ? (
+        {item.kind === "video-notice" ? (
+          <VideoNotice processing={item.processing} />
+        ) : item.kind === "video" ? (
           <video
             key={item.src}
             src={item.src}

@@ -10,7 +10,7 @@ import { AdminCard, AdminEmpty, AdminLoading, AdminSection, FilterTabs, ReasonAc
 type Tab = "video" | "image" | "stuck" | "rejected";
 
 const TABS: Record<Tab, { decision: string; kind: "image" | "video" | "all"; help: string }> = {
-  video: { decision: "needs_review", kind: "video", help: "סרטונים מתפרסמים מיד ונבדקים כאן ידנית. דחייה מורידה את הקובץ ומסירה את הפוסט." },
+  video: { decision: "needs_review", kind: "video", help: "סרטונים מתפרסמים בסוף העיבוד ונבדקים כאן ידנית. דחייה מורידה את הקובץ ומסירה את הפוסט, את הסטורי או את הסרטון מכרטיס הרכב." },
   image: { decision: "needs_review", kind: "image", help: "תמונות שהסריקה האוטומטית שלחה לבדיקה ידנית. אישור תמונת פוסט מפרסם את הפוסט אם שאר התמונות תקינות." },
   stuck: { decision: "stuck", kind: "all", help: "סריקות שנכשלו או לא הסתיימו. אפשר לנסות שוב, או להחליט ידנית." },
   rejected: { decision: "rejected", kind: "all", help: "קבצים שנדחו. מוצגים לתיעוד בלבד." },
@@ -25,9 +25,10 @@ function Preview({ item }: { item: AdminMediaItem }) {
         {src ? (
           <video controls preload="none" poster={p.poster ? mediaUrl(p.poster) : undefined} src={src} className="aspect-video w-full rounded-lg bg-black" />
         ) : (
-          <div className="flex aspect-video items-center justify-center rounded-lg bg-muted text-sm text-muted-foreground">אין תצוגה</div>
+          <div className="flex aspect-video items-center justify-center rounded-lg bg-muted px-3 text-center text-sm text-muted-foreground">
+            {p.status === "failed" ? "עיבוד הסרטון נכשל, והוא לא מוצג לאף אחד" : "הסרטון עדיין בעיבוד. רעננו בעוד כמה שניות"}
+          </div>
         )}
-        {p.status !== "ready" && <p className="mt-1 text-xs text-muted-foreground">עיבוד: {p.status}</p>}
       </div>
     );
   }

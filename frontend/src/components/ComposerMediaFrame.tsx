@@ -1,9 +1,11 @@
 import { Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { API_BASE, isPrivateMediaKey, mediaUrl } from "@/lib/media";
 import { imageViewKeys, videoPlayKeys, videoPosterKey } from "@/lib/mediaVariants";
+import { isProcessing } from "@/lib/postMedia";
 import { cn } from "@/lib/utils";
 
 function resolveUrl(value: string): string {
@@ -65,14 +67,26 @@ export default function ComposerMediaFrame({
     };
   }, [sourceKey, waitingForPrivate]);
 
+  // A video from a saved draft may still be processing, and has no file to show until it is done.
+  const storedVideo = kind === "video" && !localUrl ? sourceKey : undefined;
+  const { data: video } = useQuery({
+    queryKey: ["video-media", storedVideo],
+    queryFn: () => api.getVideoMedia(storedVideo!),
+    enabled: Boolean(storedVideo),
+    retry: false,
+    refetchInterval: (query) => (isProcessing(query.state.data) ? 3000 : false),
+  });
+  const waitingForVideo = isProcessing(video);
+
   const candidates = useMemo(() => {
+    if (waitingForVideo) return [];
     if (localUrl) return [localUrl];
     if (privateUrl) return [privateUrl];
     if (waitingForPrivate) return [];
     if (!sourceKey) return [];
     const keys = kind === "video" ? videoPlayKeys(sourceKey) : imageViewKeys(sourceKey);
     return keys.map(resolveUrl).filter(Boolean);
-  }, [kind, localUrl, privateUrl, sourceKey, waitingForPrivate]);
+  }, [kind, localUrl, privateUrl, sourceKey, waitingForPrivate, waitingForVideo]);
   const candidateKey = candidates.join("|");
   const [attempt, setAttempt] = useState(0);
   const [shown, setShown] = useState<string | null>(null);
@@ -85,10 +99,10 @@ export default function ComposerMediaFrame({
   useEffect(() => {
     attemptRef.current = 0;
     setAttempt(0);
-    if (!candidates.length) setPhase(waitingForPrivate && !privateFailed ? "loading" : "error");
+    if (!candidates.length) setPhase(waitingForVideo || (waitingForPrivate && !privateFailed) ? "loading" : "error");
     else if (candidates[0] === shownRef.current) setPhase("ready");
     else setPhase("loading");
-  }, [candidateKey, candidates, privateFailed, waitingForPrivate]);
+  }, [candidateKey, candidates, privateFailed, waitingForPrivate, waitingForVideo]);
 
   useEffect(() => {
     if (phase !== "loading" || !current) return;

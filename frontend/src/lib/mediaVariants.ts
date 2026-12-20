@@ -20,7 +20,7 @@ export function imageViewKeys(sourceKey: string): string[] {
   ]);
 }
 
-/** Processed playback first. The uploaded file is the fallback before transcode deletes it. */
+/** Processed playback first, then the key itself, for uploads that were never processed. */
 export function videoPlayKeys(sourceKey: string): string[] {
   const ids = sourceMediaIds(sourceKey);
   if (!ids) return [sourceKey];

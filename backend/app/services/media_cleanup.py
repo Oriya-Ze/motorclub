@@ -17,7 +17,7 @@ from collections.abc import Iterable
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.media.keys import is_private_storage_key, is_video_storage_key, parse_storage_key, public_storage_key
+from app.media.keys import is_private_storage_key, is_video_storage_key, parse_storage_key, private_storage_key, public_storage_key
 from app.models import (
     DirectMessage,
     Event,
@@ -59,18 +59,9 @@ _VIDEO_VARIANTS = ("1080p.mp4", "720p.mp4", "480p.mp4", "poster.webp", "thumb.we
 _IMAGE_VARIANTS = ("display.webp", "thumb.webp")
 
 
-def _private_storage_key(storage_key: str) -> str:
-    if is_private_storage_key(storage_key):
-        return storage_key
-    parts = storage_key.split("/", 2)
-    if len(parts) < 3 or parts[0] != "users":
-        return storage_key
-    return f"users/{parts[1]}/private/{parts[2]}"
-
-
 def key_forms(storage_key: str) -> set[str]:
     """The same upload before and after promotion from the private path."""
-    return {storage_key, public_storage_key(storage_key), _private_storage_key(storage_key)}
+    return {storage_key, public_storage_key(storage_key), private_storage_key(storage_key)}
 
 
 def same_upload(left: str, right: str) -> bool:
@@ -161,7 +152,7 @@ def media_objects(storage_key: str) -> list[str]:
         return [storage_key]
     user_id, media_id = parsed.user_id, parsed.media_id
     public = public_storage_key(storage_key)
-    objects = [public, _private_storage_key(storage_key)]
+    objects = [public, private_storage_key(storage_key)]
     if is_video_storage_key(storage_key):
         objects += [f"users/{user_id}/videos/{media_id}/{name}" for name in _VIDEO_VARIANTS]
     else:

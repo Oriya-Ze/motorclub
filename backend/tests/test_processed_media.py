@@ -5,17 +5,22 @@ import shutil
 import subprocess
 import uuid
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 import pytest
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import delete, select
 
 from app.database import get_session_factory
 from app.deps import get_current_user
 from app.main import app
-from app.media.keys import generate_storage_key, media_id_from_storage_key
+from app.media.keys import generate_storage_key, media_id_from_storage_key, private_storage_key
 from app.media.video_assets import variant_keys
-from app.models import MediaAsset, MediaScan, Post, Story, User, Vehicle
+from app.models import MediaAsset, MediaScan, ModerationAction, Post, Story, User, Vehicle
 from app.services.media_cleanup import forget_open_scans_of
+from app.services.media_gate import _object_exists, write_local_bytes
+from tests.conftest import reload_settings
 from tests.test_content_deletion import _add, _client_as, _drop_users, _local_env, _person
 
 
@@ -159,20 +164,49 @@ async def test_deleted_videos_leave_the_review_queue(tmp_path, monkeypatch):
 
 
 def test_vehicle_clips_are_processed():
-    from lambda_media.handler import _should_process
+    from lambda_media.handler import _parse_key, _should_process
 
     user, media = uuid.uuid4(), uuid.uuid4()
     for segment in ("posts", "stories", "vehicles"):
         assert _should_process(f"users/{user}/{segment}/{media}.mov")
+        # Videos are uploaded to the private path. A private image is still waiting for its scan.
+        assert _should_process(f"users/{user}/private/{segment}/{media}.mov")
+        assert _parse_key(f"users/{user}/private/{segment}/{media}.mov") == (user, media, segment)
+        assert not _should_process(f"users/{user}/private/{segment}/{media}.jpg")
+        # A video staff took down is moved aside, and must not be processed back into view.
+        assert not _should_process(f"users/{user}/private/removed/{segment}/{media}.mov")
     assert not _should_process(f"users/{user}/videos/{media}/720p.mp4")
+    assert not _should_process(f"users/{user}/private/removed/videos/{media}/720p.mp4")
     assert not _should_process(f"users/{user}/private/vehicle-docs/{media}.mp4")
+
+
+def test_a_run_that_breaks_is_marked_as_failed(monkeypatch):
+    from lambda_media import handler
+
+    statuses = []
+    monkeypatch.setattr(handler, "ensure_asset_exists", lambda *a: None)
+    monkeypatch.setattr(handler, "set_status", lambda media_id, status, **kw: statuses.append(status))
+
+    def broken(*args):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(handler, "_process_video", broken)
+    with pytest.raises(RuntimeError):
+        handler.process_object("bucket", f"users/{uuid.uuid4()}/private/posts/{uuid.uuid4()}.mov")
+    assert statuses == ["processing", "failed"]
 
 
 def test_every_processed_copy_drops_the_files_metadata(tmp_path, monkeypatch):
     from lambda_media import transcode
 
     commands: list[list[str]] = []
-    monkeypatch.setattr(transcode, "_run", commands.append)
+
+    def run(command: list[str]) -> None:
+        commands.append(command)
+        if command[-1].endswith(".webp"):
+            Path(command[-1]).write_bytes(b"image")
+
+    monkeypatch.setattr(transcode, "_run", run)
     outputs = transcode.transcode_video(tmp_path / "in.mov", tmp_path / "out")
     for name in ("1080p", "720p", "480p"):
         end = commands[0].index(str(outputs[name]))
@@ -195,3 +229,84 @@ def test_an_upright_video_keeps_its_detail(tmp_path, size, expected):
     assert shown.strip() == expected
     tags = subprocess.run([*probe, "format_tags", str(copy)], capture_output=True, text=True, check=True).stdout
     assert "+32" not in tags
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg is not installed")
+def test_a_video_shorter_than_a_second_gets_a_poster(tmp_path):
+    from lambda_media.transcode import transcode_video
+
+    source = tmp_path / "in.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=640x360:d=0.6", "-pix_fmt", "yuv420p", str(source)], check=True)
+    outputs = transcode_video(source, tmp_path / "out")
+    assert all(path.stat().st_size for path in outputs.values())
+
+
+@pytest.mark.asyncio
+async def test_a_video_is_uploaded_to_the_private_path(monkeypatch):
+    from app.media import s3
+
+    monkeypatch.setenv("MEDIA_STORAGE_PROVIDER", "s3")
+    monkeypatch.setenv("S3_MEDIA_BUCKET", "test-bucket")
+    monkeypatch.setenv("MEDIA_BASE_URL", "https://media.example.com")
+    monkeypatch.setenv("ENVIRONMENT", "local")
+    reload_settings()
+    client = MagicMock()
+    client.generate_presigned_url.return_value = "https://s3.example.com/put"
+    with patch("boto3.client", return_value=client):
+        request = await s3.S3MediaStorage().create_upload_request(
+            user_id=uuid.uuid4(), purpose="post", content_type="video/quicktime", size_bytes=10, original_filename="a.mov"
+        )
+    signed = client.generate_presigned_url.call_args.kwargs["Params"]["Key"]
+    assert "/private/" not in request.storage_key
+    assert signed == private_storage_key(request.storage_key) and "/private/posts/" in signed
+
+
+@pytest.mark.asyncio
+async def test_anyone_looking_at_a_video_can_ask_whether_it_is_ready(tmp_path, monkeypatch):
+    _local_env(tmp_path, monkeypatch)
+    owner = _person("state")
+    (ready_key, ready), (waiting_key, waiting), (stuck_key, stuck) = (_video(owner, "post", s) for s in ("ready", "processing", "processing"))
+    stuck.updated_at = datetime.now(UTC) - timedelta(hours=2)
+    await _add(owner, ready, waiting, stuck)
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as guest:
+
+            async def ask(key: str):
+                return await guest.get("/api/v1/media/video", params={"key": key})
+
+            assert (await ask(ready_key)).json()["url_720p"] == ready.variants["720p"]
+            processing = (await ask(waiting_key)).json()
+            assert processing["status"] == "processing" and not processing["url_720p"]
+            # Processing that never ended is not "still processing" forever.
+            assert (await ask(stuck_key)).json()["status"] == "failed"
+            assert (await ask(_video(owner, "post")[0])).status_code == 404
+            assert (await ask("not-a-key-at-all")).status_code == 400
+    finally:
+        await _drop_users(owner)
+
+
+@pytest.mark.asyncio
+async def test_rejecting_a_vehicle_clip_takes_it_off_the_card(tmp_path, monkeypatch):
+    _local_env(tmp_path, monkeypatch)
+    owner, staff = _person("owner"), _person("staff", is_admin=True)
+    (bad, bad_asset), (good, good_asset) = _video(owner, "vehicle"), _video(owner, "vehicle")
+    for name in bad_asset.variants.values():
+        write_local_bytes(name, b"video")
+    vehicle = Vehicle(id=uuid.uuid4(), user_id=owner.id, make="Mazda", model="3", walkaround_url=bad, sound_url=good)
+    scan = _scan(bad)
+    scan.id = uuid.uuid4()
+    await _add(owner, staff, bad_asset, good_asset, vehicle, scan)
+    try:
+        async with _sign_in(staff) as client:
+            answer = await client.post(f"/api/v1/admin/media-scans/{scan.id}", json={"decision": "rejected", "reason": "x"})
+            assert answer.status_code == 200, answer.text
+            card = (await client.get(f"/api/v1/garage/{vehicle.id}")).json()
+        assert card["walkaround_url"] is None and card["sound_url"] == good
+        assert not any(_object_exists(name) for name in bad_asset.variants.values())
+    finally:
+        app.dependency_overrides.clear()
+        async with get_session_factory()() as db:
+            await db.execute(delete(MediaScan).where(MediaScan.storage_key == bad))
+            await db.execute(delete(ModerationAction).where(ModerationAction.actor_id == staff.id))
+            await db.commit()
+        await _drop_users(owner, staff)

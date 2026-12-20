@@ -1,9 +1,11 @@
-import { Expand, Loader2, Volume2, VolumeX } from "lucide-react";
+import { Expand, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import MediaLightbox, { type FullMediaItem } from "@/components/MediaLightbox";
+import { VideoNotice } from "@/components/ProcessedVideo";
 import { useFeedVideoAutoplay } from "@/hooks/useFeedVideoAutoplay";
-import { pickImageUrl, pickVideoPlaybackUrl, type PostMediaItem } from "@/lib/postMedia";
+import { useVideoMediaList } from "@/hooks/useVideoMedia";
+import { isProcessing, pickImageUrl, pickVideoPlaybackUrl, type PostMediaItem } from "@/lib/postMedia";
 import { mediaUrl } from "@/lib/media";
 import { cn } from "@/lib/utils";
 
@@ -32,8 +34,9 @@ function toLightboxItems(items: PostMediaItem[]): FullMediaItem[] {
   return items.map((item) => {
     if (item.type === "video") {
       const src = pickVideoPlaybackUrl(item, "detail");
+      if (!src) return { kind: "video-notice" as const, processing: isProcessing(item.video) };
       const poster = item.video?.poster_key ? mediaUrl(item.video.poster_key) : undefined;
-      return { kind: "video" as const, src: mediaUrl(src || item.url), poster };
+      return { kind: "video" as const, src: mediaUrl(src), poster };
     }
     return { kind: "image" as const, src: mediaUrl(pickImageUrl(item, "detail")) };
   });
@@ -50,16 +53,6 @@ function VideoSlide({ item, mode, autoplayEnabled, isActiveSlide, onOpenFull, me
   const videoItem = item.type === "video" ? item : null;
   const playbackUrl = videoItem ? pickVideoPlaybackUrl(videoItem, mode) : null;
   const posterKey = videoItem?.video?.poster_key;
-  const isFailed = videoItem?.video?.status === "failed";
-  const showPosterOnly = !playbackUrl && Boolean(posterKey);
-  const hasProcessedVariants = Boolean(
-    videoItem?.video?.url_480p || videoItem?.video?.url_720p || videoItem?.video?.url_1080p,
-  );
-  const isProcessing =
-    (videoItem?.video?.status === "uploaded" || videoItem?.video?.status === "processing") &&
-    !hasProcessedVariants &&
-    showPosterOnly;
-
   useFeedVideoAutoplay(id, containerRef, videoRef, shouldAutoplay && Boolean(playbackUrl), isActiveSlide);
 
   if (!videoItem) return null;
@@ -69,17 +62,7 @@ function VideoSlide({ item, mode, autoplayEnabled, isActiveSlide, onOpenFull, me
       ref={containerRef}
       className={cn("relative bg-black", isDetail ? "min-h-[200px]" : "min-h-[160px]", mediaClassName)}
     >
-      {showPosterOnly && posterKey ? (
-        <img
-          src={mediaUrl(posterKey)}
-          alt=""
-          loading="lazy"
-          className={cn(
-            "w-full object-contain mx-auto",
-            isDetail ? "h-full max-h-[75vh]" : "max-h-[min(70vh,640px)]",
-          )}
-        />
-      ) : playbackUrl ? (
+      {playbackUrl ? (
         <video
           ref={videoRef}
           src={mediaUrl(playbackUrl)}
@@ -93,24 +76,11 @@ function VideoSlide({ item, mode, autoplayEnabled, isActiveSlide, onOpenFull, me
           loop
           preload="metadata"
         />
-      ) : null}
-
-      {isProcessing && !isFailed && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40">
-          <div className="flex flex-col items-center gap-2 text-white">
-            <Loader2 className="h-8 w-8 animate-spin" />
-            <span className="text-xs font-medium">{t("videoProcessing")}</span>
-          </div>
-        </div>
+      ) : (
+        <VideoNotice processing={isProcessing(videoItem.video)} />
       )}
 
-      {isFailed && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/60 px-4 text-center text-sm text-white">
-          {t("videoProcessingFailed")}
-        </div>
-      )}
-
-      {isDetail && (
+      {isDetail && playbackUrl && (
         <button
           type="button"
           className="absolute inset-0 z-[5]"
@@ -175,8 +145,20 @@ function ImageSlide({ item, mode, onOpenFull, mediaClassName }: Pick<MediaSlideP
   );
 }
 
+/** The items with the present state of their videos, so a video shows up in an open feed once it is processed. */
+function useCurrentItems(items: PostMediaItem[]): PostMediaItem[] {
+  const videos = items.flatMap((item) => (item.type === "video" ? [{ sourceKey: item.url, video: item.video }] : []));
+  const states = useVideoMediaList(videos);
+  let next = 0;
+  return items.map((item) => {
+    if (item.type !== "video") return item;
+    const video = states[next++];
+    return video === item.video ? item : { ...item, video };
+  });
+}
+
 export default function PostMediaCarousel({
-  items,
+  items: postItems,
   mode = "feed",
   className,
   mediaClassName,
@@ -185,6 +167,7 @@ export default function PostMediaCarousel({
   const { t } = useTranslation();
   const [idx, setIdx] = useState(0);
   const [lightbox, setLightbox] = useState(false);
+  const items = useCurrentItems(postItems);
   const lightboxItems = useMemo(() => toLightboxItems(items), [items]);
 
   useEffect(() => {

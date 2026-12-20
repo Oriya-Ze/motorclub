@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -15,6 +16,9 @@ VARIANT_720 = "720p"
 VARIANT_1080 = "1080p"
 VARIANT_POSTER = "poster"
 VARIANT_THUMB = "thumb"
+
+# Longer than processing can take with its retries. Past it nothing is still working on the video.
+PROCESSING_LIMIT = timedelta(hours=1)
 
 
 def variant_keys(user_id: uuid.UUID, media_id: uuid.UUID) -> dict[str, str]:
@@ -90,7 +94,8 @@ def video_media_response(source_key: str, asset: MediaAsset | None) -> VideoMedi
             url_1080p=url_1080p or url_720p or url_480p,
         )
 
-    if asset.status == "failed":
+    stopped = asset.status != "failed" and asset.updated_at and datetime.now(UTC) - asset.updated_at > PROCESSING_LIMIT
+    if asset.status == "failed" or stopped:
         return VideoMediaResponse(
             source_key=source_key,
             status="failed",

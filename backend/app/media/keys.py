@@ -33,6 +33,15 @@ def public_storage_key(storage_key: str) -> str:
     return storage_key.replace("/private/", "/", 1)
 
 
+def private_storage_key(storage_key: str) -> str:
+    if is_private_storage_key(storage_key):
+        return storage_key
+    parts = storage_key.split("/", 2)
+    if len(parts) < 3 or parts[0] != "users":
+        return storage_key
+    return f"users/{parts[1]}/private/{parts[2]}"
+
+
 def generate_storage_key(*, user_id: UUID, purpose: MediaPurpose, extension: str, private: bool = False) -> str:
     if purpose not in VALID_PURPOSES:
         raise HTTPException(status_code=400, detail=f"Unsupported purpose: {purpose}")

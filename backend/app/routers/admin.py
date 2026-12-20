@@ -1,7 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -433,7 +433,8 @@ async def _media_preview(db: AsyncSession, storage_key: str) -> dict:
             "kind": "video",
             "status": media.status if media else "uploaded",
             "poster": (media.poster_key or media.thumb_key) if media else None,
-            "src": (media.url_720p or media.url_480p or storage_key) if media else storage_key,
+            # Nothing to play until it is processed: the uploaded file is private.
+            "src": (media.url_720p or media.url_480p) if media else None,
         }
     if is_private_storage_key(storage_key):
         try:
@@ -524,7 +525,8 @@ async def _reject_products_using(db: AsyncSession, storage_key: str) -> None:
 
 
 async def _remove_content_using(db: AsyncSession, storage_key: str, staff: User, reason: str) -> None:
-    """A rejected video takes its post down as removed by a moderator, and deletes stories built on it."""
+    """A rejected video takes its post down as removed by a moderator, deletes stories built on it, and leaves
+    the vehicle card it was on, without the clip."""
     from datetime import UTC, datetime
 
     from app.models import Story
@@ -542,6 +544,8 @@ async def _remove_content_using(db: AsyncSession, storage_key: str, staff: User,
     stories = (await db.execute(select(Story).where(Story.media_url.in_(forms)))).scalars().all()
     for story in stories:
         await db.delete(story)
+    for clip in (Vehicle.walkaround_url, Vehicle.sound_url):
+        await db.execute(update(Vehicle).where(clip.in_(forms)).values({clip: None}))
 
 
 async def _publish_posts_waiting_on(db: AsyncSession, storage_key: str) -> None:

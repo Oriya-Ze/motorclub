@@ -6,11 +6,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.deps import get_user_model, is_staff
 from app.media.factory import get_media_storage
-from app.media.keys import is_private_storage_key, parse_storage_key
+from app.media.keys import is_private_storage_key, is_video_storage_key, parse_storage_key
 from app.media.validation import validate_purpose
-from app.media.video_assets import ensure_uploaded_video_asset
-from app.models import MediaScan, User
-from app.schemas_media import MediaUploadRequestCreate, MediaUploadRequestResponse
+from app.media.video_assets import ensure_uploaded_video_asset, video_media_response
+from app.models import MediaAsset, MediaScan, User
+from app.schemas_media import MediaUploadRequestCreate, MediaUploadRequestResponse, VideoMediaResponse
 from app.services.image_moderation import content_hash, scan_bytes
 from app.services.media_gate import presigned_get_url, promote_private_image, read_media_bytes
 
@@ -119,6 +119,16 @@ async def scan_uploaded_image(
         "model_version": decision.model_version,
         "reason_code": decision.reason_code if decision.decision == "rejected" else None,
     }
+
+
+@router.get("/video", response_model=VideoMediaResponse)
+async def video_state(key: str = Query(min_length=8, max_length=500), db: AsyncSession = Depends(get_db)):
+    """Whether a video is processed, and its copies once it is. Asked by whoever is looking at it, guests included:
+    the key has an unguessable id and comes only with content the viewer may see."""
+    asset = await db.get(MediaAsset, parse_storage_key(key).media_id)
+    if asset is None or not is_video_storage_key(key):
+        raise HTTPException(status_code=404, detail="video_not_found")
+    return video_media_response(key, asset)
 
 
 @router.get("/access-url")

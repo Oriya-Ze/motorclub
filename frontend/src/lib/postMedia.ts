@@ -8,7 +8,12 @@ function isMobileViewport(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches;
 }
 
-/** Feed: 720p on both phone and desktop. Full post: 720p on a phone, 1080p on desktop. */
+export function isProcessing(video: VideoMedia | null | undefined): boolean {
+  return video?.status === "uploaded" || video?.status === "processing";
+}
+
+/** Null until the video is processed: the uploaded file is private, and some browsers could not play it anyway.
+ *  Feed: 720p on both phone and desktop. Full post: 720p on a phone, 1080p on desktop. */
 export function pickVideoPlaybackUrl(
   item: Extract<PostMediaItem, { type: "video" }>,
   mode: "feed" | "detail",
@@ -23,10 +28,8 @@ export function pickVideoPlaybackUrl(
       ? (video.url_720p ?? video.url_1080p ?? video.url_480p ?? item.url)
       : (video.url_1080p ?? video.url_720p ?? video.url_480p ?? item.url);
   }
-  if (video?.status === "failed") {
-    return null;
-  }
-  return item.url;
+  // No record: an upload from before processing existed, which plays as it is.
+  return video ? null : item.url;
 }
 
 const SOURCE_KEY_RE =

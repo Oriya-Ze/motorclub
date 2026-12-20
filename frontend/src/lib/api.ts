@@ -1340,6 +1340,10 @@ class ApiClient {
     return this.request<{ url: string }>(`/media/access-url?key=${encodeURIComponent(key)}`);
   }
 
+  getVideoMedia(key: string) {
+    return this.request<VideoMedia>(`/media/video?key=${encodeURIComponent(key)}`);
+  }
+
   getMyReport(targetType: string, targetId: string) {
     const q = new URLSearchParams({ target_type: targetType, target_id: targetId });
     return this.request<{ reported: boolean; status?: string; created_at?: string; hidden: boolean }>(`/reports/mine?${q}`);

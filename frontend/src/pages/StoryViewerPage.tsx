@@ -20,7 +20,7 @@ export default function StoryViewerPage() {
   const queryClient = useQueryClient();
   const [reporting, setReporting] = useState(false);
 
-  const { data: stories = [], isLoading, refetch } = useQuery({
+  const { data: stories = [], isLoading } = useQuery({
     queryKey: ["stories"],
     queryFn: () => api.getStories(),
   });
@@ -114,9 +114,8 @@ export default function StoryViewerPage() {
         ) : story.media_type === "video" ? (
           <ProcessedVideo
             key={story.id}
-            sourceKey={story.media_url}
+            sourceKey={story.video_media?.source_key ?? story.media_url}
             video={story.video_media}
-            refresh={refetch}
             autoPlay
             className="max-h-full max-w-full object-contain"
           />
