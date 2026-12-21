@@ -13,8 +13,6 @@ definitions:
         set -e
         cd "$CM_BUILD_DIR/frontend"
         npm ci
-        # package-lock.json was written on Linux and lacks esbuild's Mac program, without which the frontend cannot be built.
-        npm install --no-save --no-audit --no-fund "@esbuild/darwin-arm64@$(node -p 'require("esbuild/package.json").version')"
     - &bundle
       name: Build the frontend and copy it into the app
       script: |

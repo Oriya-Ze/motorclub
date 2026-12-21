@@ -2,7 +2,7 @@ threshold: medium
 # npm's sha512 package checksums read as base64 secrets. Pinned to this exact content: any change is scanned again.
 fileignoreconfig:
 - filename: frontend/package-lock.json
-  checksum: 9235f282b22099ab01e113d0dc02632dd44cc104fcf8a24006d24568a1abd929
+  checksum: 8a4842e960e0ca4a502737ad1badf175fab54c98c5fe18e0179bbcfb81185634
 # Xcode names every object in the project with a hex id. Pinned the same way.
 - filename: frontend/ios/App/App.xcodeproj/project.pbxproj
   checksum: f2d46c5745a2831fe813c4cb11e2d9e360a899c3c15bb853e640497bec5bda95
