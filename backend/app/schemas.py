@@ -113,6 +113,22 @@ class ConnectSignInRequest(BaseModel):
     id_token: str = Field(min_length=20, max_length=8192)
 
 
+class AppSignInCodeRequest(BaseModel):
+    """From the website inside the app's sign-in sheet. The access token is the one the request is made with."""
+
+    challenge: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$")
+    refresh_token: str = Field(min_length=1, max_length=8192)
+
+
+class AppSignInCodeResponse(BaseModel):
+    code: str
+
+
+class AppSignInExchange(BaseModel):
+    code: str = Field(min_length=20, max_length=128)
+    verifier: str = Field(pattern=r"^[A-Za-z0-9._~-]{43,128}$")
+
+
 class AuthResponse(BaseModel):
     google_signup: GoogleSignupPending | None = None
     user: UserPrivate | None = None

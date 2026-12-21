@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/appShell";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -258,7 +259,7 @@ export default function BusinessProfilePage() {
 
   const handleShare = async () => {
     trackEvent("share_click");
-    const url = window.location.href;
+    const url = `${SITE_URL}${window.location.pathname}${window.location.search}`;
     if (navigator.share) {
       try {
         await navigator.share({ title: business?.full_name, url });

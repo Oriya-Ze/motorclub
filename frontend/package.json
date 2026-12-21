@@ -6,9 +6,13 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
+    "build:app": "tsc -b && vite build --mode app",
+    "sync:ios": "npm run build:app && cap sync ios",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@capacitor/core": "9.2.0",
+    "@capacitor/keyboard": "9.0.0",
     "@tanstack/react-query": "^5.62.8",
     "clsx": "^2.1.1",
     "i18next": "^27.2.15",
@@ -22,6 +26,8 @@
     "tailwind-merge": "^2.6.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "9.2.0",
+    "@capacitor/ios": "9.2.0",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",

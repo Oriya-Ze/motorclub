@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/appShell";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bookmark, ChevronLeft, Flag, Mail, Pencil, Share2, Trash2, X } from "lucide-react";
 import OverflowMenu from "@/components/OverflowMenu";
@@ -92,7 +93,7 @@ export default function ProductDetailModal({ product, onClose, onChanged }: Prod
   });
 
   const share = async () => {
-    const url = `${window.location.origin}/shop?product=${product.id}`;
+    const url = `${SITE_URL}/shop?product=${product.id}`;
     if (navigator.share) {
       try {
         await navigator.share({ title: product.name, url });

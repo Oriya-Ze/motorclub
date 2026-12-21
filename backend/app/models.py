@@ -589,6 +589,18 @@ class SignInLink(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class AppSignInCode(Base):
+    """A sign-in made in the system browser, waiting up to two minutes for the iPhone app (services/app_sign_in.py)."""
+
+    __tablename__ = "app_sign_in_codes"
+
+    code_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    challenge: Mapped[str] = mapped_column(String(64))
+    sealed_tokens: Mapped[str] = mapped_column(Text)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class HiddenPost(Base):
     """A post a member hid from their own feed (offered when they report it). Others still see it."""
 

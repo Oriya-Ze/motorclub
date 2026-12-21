@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/appShell";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -55,7 +56,7 @@ export function productIdFromUrl(href: string): string | null {
 }
 
 export function productUrl(productId: string): string {
-  return `${window.location.origin}/marketplace?product=${productId}`;
+  return `${SITE_URL}/marketplace?product=${productId}`;
 }
 
 export function firstProductUrl(content: string): string | null {

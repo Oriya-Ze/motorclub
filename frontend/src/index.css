@@ -587,3 +587,53 @@
     background: hsl(357 82% 56% / 0.14);
   }
 }
+
+/* The iPhone app has no browser bar above the page, so the page itself leaves room for the clock and the notch. */
+.in-app header.sticky.top-0 {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+/* Full-screen dialogs, the story viewer and the photo viewer: their content starts below the notch, their backdrop
+   (absolute inside them) still covers the whole screen. */
+.in-app .fixed.inset-0 {
+  padding-top: max(var(--dialog-top, 0px), env(safe-area-inset-top));
+}
+
+.in-app .fixed.inset-0.p-4 {
+  --dialog-top: 1rem;
+}
+
+.in-app .fixed.inset-0.p-6 {
+  --dialog-top: 1.5rem;
+}
+
+/* A dialog as tall as the screen, inside the room that is left. */
+.in-app .fixed.inset-0 > .h-\[100dvh\] {
+  height: calc(100dvh - env(safe-area-inset-top));
+}
+
+/* The photo viewer's buttons are placed from the screen's edge. */
+.in-app .fixed.inset-0 > .absolute.top-4,
+.in-app .fixed.inset-0 > .absolute.top-5 {
+  margin-top: env(safe-area-inset-top);
+}
+
+.in-app aside.fixed.inset-y-0 {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.in-app [data-sonner-toaster][data-y-position="top"] {
+  top: calc(env(safe-area-inset-top) + 0.5rem) !important;
+}
+
+/* Text scrolling under the clock fades out instead of running into it. */
+.in-app body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 49;
+  height: env(safe-area-inset-top);
+  background: linear-gradient(hsl(var(--background) / 0.9), hsl(var(--background) / 0.55) 70%, transparent);
+  pointer-events: none;
+}

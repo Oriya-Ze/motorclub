@@ -1257,6 +1257,13 @@ const he = {
   privacyPolicy: "מדיניות פרטיות",
   termsOfService: "תנאי שימוש",
   agreeTerms: "קראתי ואני מסכים/ה ל",
+  appSignIn: {
+    title: "ברוכים הבאים ל־MotorClub",
+    sheetHint: "ההתחברות וההרשמה נפתחות בחלון מאובטח של האתר, גם עם Google ו־Apple.",
+    returning: "ההתחברות הושלמה",
+    open: "חזרה לאפליקציה",
+    expired: "ההתחברות לא הושלמה בזמן. נסו להתחבר שוב.",
+  },
   connectSignIn: {
     signInFirst: "היכנסו לחשבון הקיים שלכם, ומיד נחבר אליו את {{provider}}.",
     back: "חזרה להרשמה",

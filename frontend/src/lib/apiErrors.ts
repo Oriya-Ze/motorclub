@@ -17,6 +17,7 @@ const EXACT_ERROR_KEYS: Record<string, string> = {
   terms_required: "agreeTermsRequired",
   account_setup_done: "accountSetup.alreadyDone",
   cannot_report_own: "reports.own",
+  app_sign_in_expired: "appSignIn.expired",
   google_signup_expired: "accountSetup.expired",
   plate_not_found: "garage.editor.plateNotFound",
   plate_invalid: "garage.editor.plateInvalid",

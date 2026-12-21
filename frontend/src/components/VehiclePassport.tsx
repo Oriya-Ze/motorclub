@@ -1,3 +1,4 @@
+import { IS_APP } from "@/lib/appShell";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -455,7 +456,8 @@ function VehicleDocuments({ vehicleId }: { vehicleId: string }) {
 
   const open = async (doc: VehicleDocument) => {
     // Open the tab now, while the tap still counts as the user's action, so the browser does not block it.
-    const tab = window.open("", "_blank");
+    // The iPhone app has no tabs: a link outside opens in Safari by itself.
+    const tab = IS_APP ? null : window.open("", "_blank");
     try {
       const url = await api.vehicleDocumentUrl(vehicleId, doc.id);
       if (tab) tab.location.href = url;

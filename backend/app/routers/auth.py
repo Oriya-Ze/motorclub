@@ -13,6 +13,9 @@ from app.models import User
 from app.rate_limit import _client_ip, enforce_rate_limit
 from app.schemas import (
     AccountSetupRequest,
+    AppSignInCodeRequest,
+    AppSignInCodeResponse,
+    AppSignInExchange,
     AuthResponse,
     GoogleSignupComplete,
     GoogleSignupPending,
@@ -33,6 +36,7 @@ from app.schemas import (
     UserPublic,
     UsernameCheckResponse,
 )
+from app.services.app_sign_in import create_code, redeem_code
 from app.services.auth_lookup import check_username_availability
 from app.services.refresh_tokens import issue_session
 from app.services.turnstile import verify_turnstile_token
@@ -319,6 +323,38 @@ async def connect_sign_in(
         raise HTTPException(status_code=501, detail="OAuth sign-in is only available with Cognito auth")
     await provider.connect_sign_in(user.id, access_token=body.access_token, id_token=body.id_token)
     return {"connected": True}
+
+
+@router.post("/app/code", response_model=AppSignInCodeResponse)
+async def app_sign_in_code(
+    body: AppSignInCodeRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_user_model),
+    credentials: HTTPAuthorizationCredentials | None = Depends(security),
+):
+    """The iPhone app signs in on the website; this gives the site a one-time code to send back to the app."""
+    await enforce_rate_limit(request, "auth:app-code", identifier=str(user.id), limit=20, window_seconds=3600)
+    if not credentials:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    code = await create_code(
+        db,
+        user.id,
+        challenge=body.challenge,
+        access_token=credentials.credentials,
+        refresh_token=body.refresh_token,
+    )
+    return AppSignInCodeResponse(code=code)
+
+
+@router.post("/app/exchange", response_model=AuthResponse)
+async def app_sign_in_exchange(body: AppSignInExchange, request: Request, db: AsyncSession = Depends(get_db)):
+    await enforce_rate_limit(request, "auth:app-exchange", limit=60, window_seconds=3600)
+    redeemed = await redeem_code(db, body.code, body.verifier)
+    user = await db.get(User, redeemed[0]) if redeemed else None
+    if not redeemed or not user:
+        raise HTTPException(status_code=400, detail="app_sign_in_expired")
+    return AuthResponse(user=user_to_private(user), **redeemed[1])
 
 
 @router.post("/google/complete", response_model=AuthResponse)

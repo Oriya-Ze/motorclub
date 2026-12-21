@@ -1247,6 +1247,13 @@ const en = {
   privacyPolicy: "Privacy Policy",
   termsOfService: "Terms of Service",
   agreeTerms: "I agree to the",
+  appSignIn: {
+    title: "Welcome to MotorClub",
+    sheetHint: "Signing in and joining open in a secure window of our site, also with Google and Apple.",
+    returning: "You're signed in",
+    open: "Back to the app",
+    expired: "Signing in took too long. Please try again.",
+  },
   connectSignIn: {
     signInFirst: "Sign in to your existing account, and we'll connect {{provider}} to it.",
     back: "Back to joining",

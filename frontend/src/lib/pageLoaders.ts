@@ -1,9 +1,13 @@
+import { IS_APP } from "@/lib/appShell";
+
 /**
  * Every page except the home feed loads as its own chunk, so the first screen parses far less script.
  * The same loaders warm a page before it is opened: on touch or hover of a nav link, and once the app is idle.
  */
 export const pageLoaders = {
-  auth: () => import("@/pages/AuthPage"),
+  // Written as one condition per line so that each build drops the other's page.
+  auth: IS_APP ? () => import("@/pages/AppAuthPage") : () => import("@/pages/AuthPage"),
+  appSignIn: () => import("@/pages/AppSignInPage"),
   oauthCallback: () => import("@/pages/OAuthCallbackPage"),
   accountSetup: () => import("@/pages/AccountSetupPage"),
   connectSignIn: () => import("@/pages/ConnectSignInPage"),

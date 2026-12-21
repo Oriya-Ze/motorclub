@@ -4,6 +4,8 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { api, ApiError, type AuthResponse, type OAuthConfig, type User } from "@/lib/api";
 import { buildCognitoLogoutUrl, markOAuthStart, type OAuthProvider } from "@/lib/cognitoOAuth";
 import { clearPendingConnect } from "@/lib/signInConnect";
+import { resolveAppLanguage } from "@/i18n";
+import { IS_APP } from "@/lib/appShell";
 import { prefetchAppData } from "@/lib/prefetch";
 
 interface AuthContextType {
@@ -14,6 +16,8 @@ interface AuthContextType {
   retrySession: () => void;
   login: (email: string, password: string, captchaToken?: string) => Promise<void>;
   loginWithProvider: (provider: OAuthProvider) => Promise<void>;
+  /** The iPhone app: signs in through the website. False when the person closed the sheet. */
+  loginFromApp: (mode: "login" | "register") => Promise<boolean>;
   completeOAuthLogin: (data: { code: string; redirect_uri: string }) => Promise<{ user: User | null; signupPending: boolean }>;
   completeGoogleSignup: (username: string, fullName?: string) => Promise<void>;
   setSignedInUser: (user: User) => void;
@@ -153,6 +157,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.location.href = logoutUrl;
   };
 
+  const loginFromApp = async (mode: "login" | "register") => {
+    if (!IS_APP) throw new Error("app only"); // and the website's build drops the rest
+    const { signInOnSite } = await import("@/lib/nativeSignIn");
+    const proof = await signInOnSite(mode, resolveAppLanguage());
+    if (!proof) return false;
+    applyAuthResponse(await api.exchangeAppSignInCode(proof), setUser);
+    return true;
+  };
+
   const completeOAuthLogin = async (data: { code: string; redirect_uri: string }) => {
     const res = await api.oauthCallback(data);
     if (res.google_signup) {
@@ -221,6 +234,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         retrySession: () => checkSession.current(),
         login,
         loginWithProvider,
+        loginFromApp,
         completeOAuthLogin,
         completeGoogleSignup,
         setSignedInUser,

@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/appShell";
 import { useTranslation } from "react-i18next";
 import ShareSheet from "@/components/ShareSheet";
 import { Post } from "@/lib/api";
@@ -9,7 +10,7 @@ interface PostShareSheetProps {
 }
 
 function postUrl(postId: string) {
-  return `${window.location.origin}/posts/${postId}`;
+  return `${SITE_URL}/posts/${postId}`;
 }
 
 function shareText(post: Post, t: (key: string) => string) {

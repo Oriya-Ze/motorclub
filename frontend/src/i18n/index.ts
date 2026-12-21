@@ -1,5 +1,6 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import { appSignIn } from "@/lib/appSignIn";
 import he from "./he";
 
 // Only Hebrew ships with the first load. English and Arabic are separate chunks, fetched when chosen.
@@ -29,6 +30,8 @@ function asAppLanguage(value: string | null | undefined): AppLanguage | null {
 }
 
 function readStoredLanguage(): AppLanguage | null {
+  // In the iPhone app's sign-in sheet, the app's language, without changing what the person chose on the site.
+  if (appSignIn) return asAppLanguage(appSignIn.language);
   try {
     return asAppLanguage(localStorage.getItem(LANGUAGE_STORAGE_KEY));
   } catch {
@@ -55,7 +58,7 @@ export function dateLocale(language: string | undefined): string {
 
 export function applyAppLanguage(language: AppLanguage) {
   try {
-    localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+    if (!appSignIn) localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
   } catch {
     // ignore storage failures (private mode, etc.)
   }

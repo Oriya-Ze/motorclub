@@ -1,5 +1,6 @@
 import type { MediaPurpose } from "@/lib/mediaUpload";
 import { translateApiError } from "@/lib/apiErrors";
+import { tokenStore } from "@/lib/appSignIn";
 import {
   uploadMedia as uploadMediaImpl,
   uploadMediaFiles as uploadMediaFilesImpl,
@@ -521,6 +522,7 @@ type RefreshResult = "renewed" | "refused" | "unavailable";
 /** Auth endpoints answer for themselves: a 401 there is the answer, not a sign that the session needs refreshing. */
 const NO_REFRESH_PATHS = new Set([
   "/auth/google/complete",
+  "/auth/app/exchange",
   "/auth/login",
   "/auth/register",
   "/auth/confirm",
@@ -549,23 +551,23 @@ function tokenExpiry(token: string): number | null {
 }
 
 class ApiClient {
-  private token: string | null = localStorage.getItem("access_token");
-  private refreshToken: string | null = localStorage.getItem("refresh_token");
+  private token: string | null = tokenStore.getItem("access_token");
+  private refreshToken: string | null = tokenStore.getItem("refresh_token");
   private refreshInFlight: Promise<RefreshResult> | null = null;
 
   setToken(token: string | null) {
     this.token = token;
-    if (token) localStorage.setItem("access_token", token);
+    if (token) tokenStore.setItem("access_token", token);
     else {
-      localStorage.removeItem("access_token");
+      tokenStore.removeItem("access_token");
       this.setRefreshToken(null);
     }
   }
 
   setRefreshToken(token: string | null) {
     this.refreshToken = token;
-    if (token) localStorage.setItem("refresh_token", token);
-    else localStorage.removeItem("refresh_token");
+    if (token) tokenStore.setItem("refresh_token", token);
+    else tokenStore.removeItem("refresh_token");
   }
 
   applyAuthResponse(res: Pick<AuthResponse, "access_token" | "refresh_token">) {
@@ -607,7 +609,7 @@ class ApiClient {
         const data = (await response.json()) as AuthResponse;
         if (!data.access_token) return "refused";
         this.token = data.access_token;
-        localStorage.setItem("access_token", data.access_token);
+        tokenStore.setItem("access_token", data.access_token);
         if (data.refresh_token) this.setRefreshToken(data.refresh_token);
         return "renewed";
       } catch {
@@ -727,6 +729,19 @@ class ApiClient {
 
   connectSignIn(data: { access_token: string; id_token: string }) {
     return this.request<{ connected: boolean }>("/auth/oauth/connect", { method: "POST", body: JSON.stringify(data) });
+  }
+
+  /** The website, in the iPhone app's sign-in sheet: a one-time code for the session of this tab. */
+  createAppSignInCode(challenge: string) {
+    return this.request<{ code: string }>("/auth/app/code", {
+      method: "POST",
+      body: JSON.stringify({ challenge, refresh_token: this.refreshToken }),
+    });
+  }
+
+  /** The iPhone app: the code back into a session. */
+  exchangeAppSignInCode(data: { code: string; verifier: string }) {
+    return this.request<AuthResponse>("/auth/app/exchange", { method: "POST", body: JSON.stringify(data) });
   }
 
   accountSetup(data: { username: string; accept_terms: boolean }) {

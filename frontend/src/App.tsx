@@ -8,12 +8,15 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import HomePage from "@/pages/HomePage";
 import FeedPage from "@/pages/FeedPage";
 import { pageLoaders, preloadAllPagesWhenIdle } from "@/lib/pageLoaders";
+import { APP_SIGN_IN_DONE_PATH, APP_SIGN_IN_PATH, appSignIn } from "@/lib/appSignIn";
 import LogoLoader, { PageLoader } from "@/components/LogoLoader";
 import RouteTitle from "@/components/RouteTitle";
 import ScrollToTop from "@/components/ScrollToTop";
 import { GuestPromptProvider } from "@/components/GuestPrompt";
 
 const AuthPage = lazy(pageLoaders.auth);
+const AppSignInStart = lazy(() => pageLoaders.appSignIn().then((m) => ({ default: m.AppSignInStart })));
+const AppSignInDone = lazy(() => pageLoaders.appSignIn().then((m) => ({ default: m.AppSignInDone })));
 const OAuthCallbackPage = lazy(pageLoaders.oauthCallback);
 const AccountSetupPage = lazy(pageLoaders.accountSetup);
 const ConnectSignInPage = lazy(pageLoaders.connectSignIn);
@@ -80,6 +83,15 @@ function AccountSetupGate() {
   return <Navigate to="/auth/welcome" replace />;
 }
 
+/** In the iPhone app's sign-in sheet the site is only for signing in: wherever that ends, the way on is to the app. */
+function AppSignInGate() {
+  const { user } = useAuth();
+  const { pathname } = useLocation();
+  if (!appSignIn || !user || user.account_setup_pending) return null;
+  if (SETUP_OPEN_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))) return null;
+  return <Navigate to={APP_SIGN_IN_DONE_PATH} replace />;
+}
+
 function WorkshopRedirect() {
   const { userId } = useParams();
   return <Navigate to={userId ? `/services/${userId}` : "/shop?tab=businesses"} replace />;
@@ -108,10 +120,13 @@ export default function App() {
       <GuestPromptProvider>
       <Suspense fallback={<LogoLoader fullScreen />}>
       <AccountSetupGate />
+      <AppSignInGate />
       <RouteTitle />
       <ScrollToTop />
       <Routes>
         <Route path="/auth" element={<AuthPage />} />
+        <Route path={APP_SIGN_IN_PATH} element={<AppSignInStart />} />
+        <Route path={APP_SIGN_IN_DONE_PATH} element={<AppSignInDone />} />
         <Route path="/auth/callback" element={<OAuthCallbackPage />} />
         <Route path="/auth/welcome" element={<AccountSetupPage />} />
         <Route path="/auth/connect" element={<ConnectSignInPage />} />

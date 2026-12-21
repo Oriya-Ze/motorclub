@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/appShell";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Flag, ImagePlus, Lock, Pencil, PenLine, Share2, Star, Trash2, Upload, Volume2, Wrench } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -199,7 +200,7 @@ export default function VehiclePage() {
   const title = displayTitle(vehicle);
   const catalog = catalogTitle(vehicle);
   const photoCount = vehicle.image_urls?.length ?? 0;
-  const vehicleUrl = `${window.location.origin}/vehicles/${vehicle.id}`;
+  const vehicleUrl = `${SITE_URL}/vehicles/${vehicle.id}`;
   const ownerPath = owner ? getUserProfilePath(owner) : "/";
   const mods = vehicle.mod_items?.filter((item) => item.name) ?? [];
   const clubSince = new Date(vehicle.created_at).toLocaleDateString(dateLocale(i18n.language), {

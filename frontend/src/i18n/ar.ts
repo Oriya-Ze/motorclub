@@ -1309,6 +1309,13 @@ const ar = {
   "privacyPolicy": "سياسة الخصوصية",
   "termsOfService": "شروط الاستخدام",
   "agreeTerms": "أوافق على",
+  "appSignIn": {
+    "title": "مرحبًا بكم في MotorClub",
+    "sheetHint": "يُفتح تسجيل الدخول والتسجيل في نافذة آمنة من موقعنا، أيضًا عبر Google وApple.",
+    "returning": "تم تسجيل الدخول",
+    "open": "العودة إلى التطبيق",
+    "expired": "استغرق تسجيل الدخول وقتًا طويلًا. حاولوا مرة أخرى.",
+  },
   "connectSignIn": {
     "signInFirst": "سجّل الدخول إلى حسابك الحالي، وسنربط {{provider}} به فوراً.",
     "back": "العودة إلى الانضمام",

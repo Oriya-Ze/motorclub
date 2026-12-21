@@ -3,10 +3,13 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import path from "path";
 
-export default defineConfig({
+// "--mode app" builds the copy bundled inside the iPhone app. It has no service worker: the files are on the phone.
+export default defineConfig(({ mode }) => ({
+  build: { outDir: mode === "app" ? "dist-app" : "dist" },
   plugins: [
     react(),
     VitePWA({
+      disable: mode === "app",
       registerType: "autoUpdate",
       includeAssets: ["logo-192.png", "logo-512.png", "favicon-64.png", "icon-192.svg", "icon-512.svg"],
       manifest: false,
@@ -32,4 +35,4 @@ export default defineConfig({
     host: "0.0.0.0",
     port: 5173,
   },
-});
+}));

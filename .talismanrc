@@ -2,5 +2,5 @@ threshold: medium
 # npm's sha512 package checksums read as base64 secrets. Pinned to this exact content: any change is scanned again.
 fileignoreconfig:
 - filename: frontend/package-lock.json
-  checksum: 903b0a2d9504fba51453bb14e4e1cc72f6c04ddbce786a5625ec2dea4494f8ca
+  checksum: 9235f282b22099ab01e113d0dc02632dd44cc104fcf8a24006d24568a1abd929
 version: "1.0"

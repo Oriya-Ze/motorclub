@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/appShell";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, Crown, Lock, MessageCircle, MoreHorizontal, Send, Share2, Shield, Trash2, UserMinus, Users, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -218,7 +219,7 @@ export default function GroupDetailPage() {
   const canManage = Boolean(group.can_manage);
   const isPending = group.my_status === "pending";
   const isPrivate = group.privacy === "closed";
-  const groupUrl = `${window.location.origin}/groups/${group.id}`;
+  const groupUrl = `${SITE_URL}/groups/${group.id}`;
   const pendingCount = group.pending_count ?? joinRequests.length;
 
   const canKick = (targetRole: string, targetUserId: string) => {
