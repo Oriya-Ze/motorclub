@@ -1,0 +1,109 @@
+# The iPhone app, built on Codemagic because an iPhone app can only be compiled on a Mac.
+# Builds start only by hand, from Codemagic: there is no "triggering" section, so a push builds nothing there.
+#
+# This repository is public. Keys never go in this file:
+#   - the App Store Connect key is kept in Codemagic under the name "motorclub"
+#   - CERTIFICATE_PRIVATE_KEY is a secret variable in the Codemagic group "ios_signing"
+
+definitions:
+  scripts:
+    - &install
+      name: Install packages
+      script: |
+        set -e
+        cd "$CM_BUILD_DIR/frontend"
+        npm ci
+        # package-lock.json was written on Linux and lacks esbuild's Mac program, without which the frontend cannot be built.
+        npm install --no-save --no-audit --no-fund "@esbuild/darwin-arm64@$(node -p 'require("esbuild/package.json").version')"
+    - &bundle
+      name: Build the frontend and copy it into the app
+      script: |
+        set -e
+        cd "$CM_BUILD_DIR/frontend"
+        npm run sync:ios
+        test -f ios/App/App/public/index.html
+        test -f ios/App/App/capacitor.config.json
+
+workflows:
+  # Needs nothing from Apple: compiles the app for the simulator, opens it and takes a picture.
+  ios-check:
+    name: iPhone - check (no signing)
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    environment:
+      node: 24 # Capacitor 9 needs Node 24 and Xcode 27 or newer.
+      xcode: 27.2
+    scripts:
+      - *install
+      - *bundle
+      - name: Compile for the simulator
+        script: |
+          set -e -o pipefail
+          cd "$CM_BUILD_DIR/frontend/ios/App"
+          mkdir -p "$CM_BUILD_DIR/out"
+          xcodebuild build -project App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$CM_BUILD_DIR/derived" \
+            CODE_SIGNING_ALLOWED=NO > "$CM_BUILD_DIR/out/xcodebuild.log" 2>&1 \
+            || { grep -E "error:|BUILD FAILED" "$CM_BUILD_DIR/out/xcodebuild.log" | sort -u; tail -n 40 "$CM_BUILD_DIR/out/xcodebuild.log"; exit 1; }
+      - name: Open it in the simulator
+        script: |
+          set -e
+          cd "$CM_BUILD_DIR"
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import json, sys; print(next(d["udid"] for r, l in sorted(json.load(sys.stdin)["devices"].items(), reverse=True) if "iOS" in r for d in l if d["name"].startswith("iPhone")))')
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" derived/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch "$DEVICE" il.co.motorclub.app
+          sleep 25
+          xcrun simctl io "$DEVICE" screenshot out/app.png
+          # Still running, so it did not crash on opening.
+          xcrun simctl spawn "$DEVICE" launchctl list | grep il.co.motorclub.app
+    artifacts:
+      - out/app.png
+      - out/xcodebuild.log
+
+  # Signs the app and uploads it to App Store Connect, where it appears in TestFlight.
+  ios-testflight:
+    name: iPhone - TestFlight
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: motorclub
+    environment:
+      groups:
+        - ios_signing
+      vars:
+        BUNDLE_ID: il.co.motorclub.app
+      node: 24
+      xcode: 27.2
+    scripts:
+      - *install
+      - *bundle
+      - name: Get the certificate and the profile from Apple
+        script: |
+          set -e
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+          keychain add-certificates
+          xcode-project use-profiles --project "$CM_BUILD_DIR/frontend/ios/App/App.xcodeproj"
+      - name: Number this build
+        script: |
+          set -e
+          # Apple refuses a number it has already seen. This one counts every build of the project, so it only goes up.
+          PROJECT="$CM_BUILD_DIR/frontend/ios/App/App.xcodeproj/project.pbxproj"
+          sed -i.bak -E "s/CURRENT_PROJECT_VERSION = [0-9]+;/CURRENT_PROJECT_VERSION = $PROJECT_BUILD_NUMBER;/" "$PROJECT"
+          rm "$PROJECT.bak"
+          test "$(grep -c "CURRENT_PROJECT_VERSION = $PROJECT_BUILD_NUMBER;" "$PROJECT")" = 2
+      - name: Build the app for the App Store
+        script: |
+          set -e
+          cd "$CM_BUILD_DIR"
+          xcode-project build-ipa --project frontend/ios/App/App.xcodeproj --scheme App
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Only uploads. Testers from the club's own App Store Connect team get it without a review by Apple.
+        submit_to_testflight: false
+        submit_to_app_store: false
