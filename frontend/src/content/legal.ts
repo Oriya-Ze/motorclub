@@ -19,7 +19,7 @@ type LegalContent = {
 export const legalContent: Record<"he" | "en", LegalContent> = {
   he: {
     privacy: {
-      lastUpdated: "14 בדצמבר 2026",
+      lastUpdated: "21 בדצמבר 2026",
       intro:
         "MotorClub IL (\"האפליקציה\", \"אנחנו\") מכבדת את פרטיות המשתמשים. מדיניות זו מסבירה אילו נתונים אנו אוספים, כיצד אנו משתמשים בהם, ומהן זכויותיך.",
       sections: [
@@ -27,6 +27,7 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
           title: "איזה מידע אנו אוספים",
           paragraphs: [
             "פרטי חשבון: שם, שם משתמש, כתובת דוא\"ל, סיסמה (נשמרת באופן מוצפן דרך Amazon Cognito).",
+            "אם נכנסת עם Google או עם Apple, אנו מקבלים מהן את השם, את כתובת הדוא\"ל ומזהה קבוע של החשבון שלך אצלן. איננו מקבלים את הסיסמה שלך שם. אם בחרת ב־Apple להסתיר את הדוא\"ל, אנו מקבלים רק כתובת חלופית ש־Apple יצרה, והודעות אליה מועברות אליך דרך Apple.",
             "תוכן שאתה מפרסם: פוסטים, תמונות, סטוריז, הודעות, תגובות, מיקום (אם הוזן), ופרטי רכב במוסך.",
             "נתוני שימוש: לוגים טכניים, סוג מכשיר, ופעילות באפליקציה לצורך אבטחה, תמיכה ושיפור השירות.",
           ],
@@ -39,6 +40,7 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
             "לשמירה על אבטחה, מניעת שימוש לרעה, וטיפול בתקלות.",
             "תמונות שמועלות לאפליקציה נבדקות אוטומטית בשירות Amazon Rekognition של AWS, כדי לחסום תוכן מיני מפורש, אלימות גרפית וסמלי שנאה. עד שהבדיקה מסתיימת התמונה שמורה במקום פרטי ולא גלויה לאחרים. כשמבקשים בדיקה נוספת, איש צוות רואה את התמונה.",
             "סרטונים מתפרסמים מיד ונבדקים ידנית על ידי הצוות אחרי הפרסום. כל חבר יכול לדווח על תוכן, וצוות הניהול יכול להסיר סרטון או פוסט שמפר את הכללים.",
+            "אפשר לדווח גם על תגובה, על הודעה פרטית או בקבוצה, על נושא או תשובה בפורום ועל ביקורת. כשמדווחים על הודעה, הצוות רואה את ההודעה שדווחה, מי כתב אותה ומי דיווח, ולא את שאר השיחה. הצוות יכול למחוק תוכן שדווח.",
             "לשיפור חוויית המשתמש ופיתוח פיצ'רים חדשים.",
           ],
         },
@@ -54,6 +56,8 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
           title: "שיתוף מידע עם צדדים שלישיים",
           paragraphs: [
             "אנו משתמשים בתשתיות ענן (AWS, Neon) לצורך אחסון, אימות, בדיקת תמונות והגשת השירות, וב־Resend לשליחת מיילים.",
+            "בהרשמה ובהתחברות פועל Cloudflare Turnstile, שמבדיל בין אדם לתוכנה אוטומטית. לשם כך Cloudflare מקבלת את כתובת ה־IP ונתונים טכניים על הדפדפן.",
+            "כניסה עם Google או עם Apple עוברת דרכן, והן יודעות שנכנסת ל־MotorClub. הגופן של האתר נטען מ־Google, ומפה של עסק נטענת מ־Google רק כשלוחצים להציג אותה.",
             "לא נמכור את המידע האישי שלך לצדדים שלישיים.",
             "ייתכן שנחשוף מידע אם נידרש לפי דין, צו בית משפט, או לצורך הגנה על זכויותינו ומשתמשינו.",
           ],
@@ -76,7 +80,7 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
           paragraphs: [
             "בכפוף לדין, באפשרותך לבקש גישה, תיקון או מחיקה של המידע האישי שלך.",
             "אפשר למחוק את החשבון בכל עת בהגדרות, בלשונית אבטחה. המחיקה כוללת את הפרופיל, הפוסטים, התגובות, הסטוריז, הרכבים, המוצרים, ההודעות והתמונות שהעלית. אפשר גם למחוק בנפרד כל פוסט, תגובה, נושא בפורום או סטורי.",
-            "ניתן לפנות אלינו בדוא\"ל: privacy@motorclub.co.il",
+            "לכל שאלה או בקשה בנושא פרטיות אפשר לכתוב אל [support@motorclub.co.il](mailto:support@motorclub.co.il). הפנייה מגיעה לתיבת הדוא\"ל של הנהלת האתר ב־Gmail, ועותק שלה נשמר אצלנו 60 יום.",
           ],
         },
         {
@@ -88,7 +92,7 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
       ],
     },
     terms: {
-      lastUpdated: "1 בדצמבר 2026",
+      lastUpdated: "21 בדצמבר 2026",
       intro:
         "ברוכים הבאים ל-MotorClub IL. השימוש באפליקציה כפוף לתנאים אלה. אם אינך מסכים/ה — אל תשתמש/י בשירות.",
       sections: [
@@ -166,7 +170,7 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
           title: "דין וסמכות שיפוט",
           paragraphs: [
             "על תנאים אלה יחולו דיני מדינת ישראל. סמכות השיפוט הבלעדית — בתי המשפט המוסמכים בישראל.",
-            "לשאלות: [motorclub.co.il@gmail.com](mailto:motorclub.co.il@gmail.com)",
+            "לשאלות: [support@motorclub.co.il](mailto:support@motorclub.co.il)",
           ],
         },
       ],
@@ -174,7 +178,7 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
   },
   en: {
     privacy: {
-      lastUpdated: "December 14, 2026",
+      lastUpdated: "December 21, 2026",
       intro:
         "MotorClub IL (\"the App\", \"we\") respects your privacy. This policy explains what data we collect, how we use it, and your rights.",
       sections: [
@@ -182,6 +186,7 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
           title: "Information we collect",
           paragraphs: [
             "Account details: name, username, email, password (stored securely via Amazon Cognito).",
+            "If you sign in with Google or Apple, they give us your name, your email address and a permanent identifier of your account with them. We do not receive your password there. If you choose to hide your email with Apple, we receive only a relay address that Apple created, and messages to it reach you through Apple.",
             "Content you publish: posts, photos, stories, messages, comments, location (if provided), and garage vehicle details.",
             "Usage data: technical logs, device type, and in-app activity for security, support, and product improvement.",
           ],
@@ -194,6 +199,7 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
             "To maintain security, prevent abuse, and troubleshoot issues.",
             "Uploaded photos are checked automatically by AWS's Amazon Rekognition to block explicit sexual content, graphic violence, and hate symbols. Until the check finishes, the photo is stored privately and is not visible to others. When you ask for another review, a staff member sees the photo.",
             "Videos are published right away and reviewed by staff afterwards. Any member can report content, and the moderation team can remove a video or post that breaks the rules.",
+            "Comments, private and group messages, forum topics and replies, and reviews can be reported too. When a message is reported, staff see that message, who wrote it and who reported it, and not the rest of the conversation. Staff can delete reported content.",
             "To improve user experience and develop new features.",
           ],
         },
@@ -209,6 +215,8 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
           title: "Sharing with third parties",
           paragraphs: [
             "We use cloud infrastructure (AWS, Neon) for storage, authentication, photo checks, and delivery, and Resend to send email.",
+            "Cloudflare Turnstile runs at sign-up and sign-in to tell people from automated software. For this, Cloudflare receives the IP address and technical details about the browser.",
+            "Signing in with Google or Apple goes through them, and they know you signed in to MotorClub. The site's font loads from Google, and a business's map loads from Google only when you choose to show it.",
             "We do not sell your personal information.",
             "We may disclose information when required by law or to protect our users and rights.",
           ],
@@ -231,7 +239,7 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
           paragraphs: [
             "Subject to applicable law, you may request access, correction, or deletion of your personal data.",
             "You can delete your account at any time in Settings, under Security. This deletes your profile, posts, comments, stories, vehicles, products, messages, and the photos you uploaded. You can also delete any single post, comment, forum topic, or story.",
-            "Contact: privacy@motorclub.co.il",
+            "For any privacy question or request, write to [support@motorclub.co.il](mailto:support@motorclub.co.il). Your message reaches the site management's Gmail mailbox, and we keep a copy of it for 60 days.",
           ],
         },
         {
@@ -243,7 +251,7 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
       ],
     },
     terms: {
-      lastUpdated: "December 1, 2026",
+      lastUpdated: "December 21, 2026",
       intro:
         "Welcome to MotorClub IL. By using the app you agree to these terms. If you do not agree, do not use the service.",
       sections: [
@@ -321,7 +329,7 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
           title: "Governing law",
           paragraphs: [
             "These terms are governed by the laws of the State of Israel. Exclusive jurisdiction: competent courts in Israel.",
-            "Questions: [motorclub.co.il@gmail.com](mailto:motorclub.co.il@gmail.com)",
+            "Questions: [support@motorclub.co.il](mailto:support@motorclub.co.il)",
           ],
         },
       ],

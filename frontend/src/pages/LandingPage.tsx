@@ -153,7 +153,7 @@ export default function LandingPage() {
       <footer className="flex flex-wrap justify-center gap-x-4 gap-y-2 pt-4 text-sm text-foreground/70 border-t border-border/50">
         <Link to="/privacy-policy" className="hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md">{t("privacyPolicy")}</Link>
         <Link to="/terms-of-service" className="hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md">{t("termsOfService")}</Link>
-        <a href="mailto:legal@motorclub.co.il" className="hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md">{t("landing.contact")}</a>
+        <a href="mailto:support@motorclub.co.il" className="hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md">{t("landing.contact")}</a>
       </footer>
     </div>
   );
