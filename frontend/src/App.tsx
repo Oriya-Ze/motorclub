@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/api";
-import { buildGoogleAuthorizeUrl, clearGoogleStart, pendingGoogleStart } from "@/lib/cognitoOAuth";
+import { buildAuthorizeUrl, clearOAuthStart, pendingOAuthStart } from "@/lib/cognitoOAuth";
 import Layout from "@/components/Layout";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import HomePage from "@/pages/HomePage";
@@ -42,7 +42,7 @@ const UnsubscribeRemindersPage = lazy(() => import("@/pages/UnsubscribeReminders
 // The admin console is a separate page with its own layout, loaded only when staff open it.
 const AdminConsole = lazy(() => import("@/pages/admin/AdminConsole"));
 
-/** A member who joined with Google finishes setup (username and terms) before anything else; the terms stay readable. */
+/** A member who joined with Google or Apple finishes setup (username and terms) before anything else; the terms stay readable. */
 const SETUP_OPEN_PATHS = ["/auth", "/privacy-policy", "/terms-of-service", "/unsubscribe/vehicle-reminders"];
 
 /** The shop has its own page. Old /marketplace links (notifications, ?product=, ?mine=1, ?create=1) keep working. */
@@ -85,22 +85,22 @@ function WorkshopRedirect() {
 }
 
 export default function App() {
-  // Back from the Cognito sign-out on the way to Google: carry on to Google (see loginWithGoogle).
-  const [googleStart] = useState(() => pendingGoogleStart());
+  // Back from the Cognito sign-out on the way to Google or Apple: carry on there (see loginWithProvider).
+  const [oauthStart] = useState(() => pendingOAuthStart());
   useEffect(() => {
-    if (!googleStart) return;
-    clearGoogleStart();
+    if (!oauthStart) return;
+    clearOAuthStart();
     api
       .getOAuthConfig()
-      .then((config) => window.location.replace(buildGoogleAuthorizeUrl(config)))
+      .then((config) => window.location.replace(buildAuthorizeUrl(config, oauthStart)))
       .catch(() => window.location.replace("/auth"));
-  }, [googleStart]);
+  }, [oauthStart]);
 
   useEffect(() => {
     preloadAllPagesWhenIdle();
   }, []);
 
-  if (googleStart) return <LogoLoader fullScreen />;
+  if (oauthStart) return <LogoLoader fullScreen />;
 
   return (
     <BrowserRouter>

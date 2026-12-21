@@ -84,7 +84,8 @@ class UsernameCheckResponse(BaseModel):
 
 
 class GoogleSignupPending(BaseModel):
-    """A first Google sign-in: nothing is saved until POST /auth/google/complete. These tokens are not a session."""
+    """A first Google or Apple sign-in: nothing is saved until POST /auth/google/complete. These tokens are not a
+    session. full_name is empty when the provider gave none, and the person is asked for it."""
 
     access_token: str
     id_token: str
@@ -100,6 +101,8 @@ class GoogleSignupComplete(BaseModel):
     refresh_token: str | None = Field(default=None, max_length=8192)
     expires_in: int | None = None
     username: str = Field(min_length=3, max_length=30)
+    # Used only when the provider gave no name (Apple sends it once, on the very first sign-in).
+    full_name: str | None = Field(default=None, max_length=255)
     accept_terms: bool
 
 
@@ -127,6 +130,7 @@ class OAuthCallbackRequest(BaseModel):
 
 class OAuthConfigResponse(BaseModel):
     google_enabled: bool
+    apple_enabled: bool = False
     client_id: str | None = None
     cognito_domain: str | None = None
     region: str | None = None

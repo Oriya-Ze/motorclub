@@ -8,6 +8,7 @@ import TurnstileWidget from "@/components/TurnstileWidget";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
+import type { OAuthProvider } from "@/lib/cognitoOAuth";
 import { useAuth } from "@/contexts/AuthContext";
 import { authIntent, rememberAuthNext, safeInternalNext } from "@/lib/authNext";
 import { useDebouncedUsernameCheck } from "@/hooks/useDebouncedUsernameCheck";
@@ -29,7 +30,7 @@ export default function AuthPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user, login, register, confirmSignUp, resendConfirmation, loginWithGoogle } = useAuth();
+  const { user, login, register, confirmSignUp, resendConfirmation, loginWithProvider } = useAuth();
   const { form, mode, setMode, setForm, resetDraft, restoreFromStorage } = useAuthFormDraft();
   // The password is never stored with the draft. If the page reloads while waiting for the
   // emailed code, ask for it again so confirming can still sign the member in.
@@ -40,7 +41,7 @@ export default function AuthPage() {
   const [registerStep, setRegisterStep] = useState<1 | 2>(1);
   const [loading, setLoading] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
+  const [oauthLoading, setOauthLoading] = useState<OAuthProvider | null>(null);
   const [oauthConfig, setOauthConfig] = useState<OAuthConfig | null>(null);
   const [oauthConfigLoading, setOauthConfigLoading] = useState(true);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
@@ -92,15 +93,15 @@ export default function AuthPage() {
     resetCaptcha();
   }, [mode, resetCaptcha]);
 
-  const handleGoogleSignIn = async () => {
-    // The terms are accepted after Google, on the welcome page, before anything is saved.
-    setGoogleLoading(true);
+  const handleProviderSignIn = async (provider: OAuthProvider) => {
+    // The terms are accepted after Google or Apple, on the welcome page, before anything is saved.
+    setOauthLoading(provider);
     rememberAuthNext(nextPath);
     try {
-      await loginWithGoogle();
+      await loginWithProvider(provider);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("error"));
-      setGoogleLoading(false);
+      setOauthLoading(null);
     }
   };
 
@@ -339,16 +340,30 @@ export default function AuthPage() {
         <CardContent>
           {mode !== "confirm" && !(mode === "register" && registerStep === 2) && oauthConfig?.google_enabled && (
             <div className="space-y-4 mb-4">
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full gap-2"
-                disabled={loading || googleLoading}
-                onClick={handleGoogleSignIn}
-              >
-                <GoogleIcon />
-                {googleLoading ? t("redirectingToGoogle") : t("continueWithGoogle")}
-              </Button>
+              <div className="space-y-3">
+                {oauthConfig.apple_enabled ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full gap-2 border-black bg-black text-white hover:bg-black/85 hover:text-white dark:border-white dark:bg-white dark:text-black dark:hover:bg-white/90 dark:hover:text-black"
+                    disabled={loading || Boolean(oauthLoading)}
+                    onClick={() => void handleProviderSignIn("Apple")}
+                  >
+                    <AppleIcon />
+                    {oauthLoading === "Apple" ? t("redirectingToProvider", { provider: "Apple" }) : t("continueWithApple")}
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full gap-2"
+                  disabled={loading || Boolean(oauthLoading)}
+                  onClick={() => void handleProviderSignIn("Google")}
+                >
+                  <GoogleIcon />
+                  {oauthLoading === "Google" ? t("redirectingToProvider", { provider: "Google" }) : t("continueWithGoogle")}
+                </Button>
+              </div>
               <div className="flex items-center gap-3">
                 <div className="h-px flex-1 bg-border" />
                 <span className="text-xs text-muted-foreground">{t("orContinueWithEmail")}</span>
@@ -598,6 +613,14 @@ export default function AuthPage() {
       </Card>
       </div>
     </div>
+  );
+}
+
+function AppleIcon() {
+  return (
+    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" />
+    </svg>
   );
 }
 

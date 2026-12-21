@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/Card";
 import { useAuth } from "@/contexts/AuthContext";
 import { ApiError } from "@/lib/api";
-import { claimOAuthCode, oauthRedirectUri } from "@/lib/cognitoOAuth";
+import { claimOAuthCode, lastOAuthProvider, oauthRedirectUri } from "@/lib/cognitoOAuth";
 import { takeAuthNext } from "@/lib/authNext";
 
 const LINK_RETRY_KEY = "motorclub_oauth_link_retry";
@@ -14,16 +14,17 @@ export default function OAuthCallbackPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { completeOAuthLogin, loginWithGoogle } = useAuth();
+  const { completeOAuthLogin, loginWithProvider } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const handled = useRef(false);
 
   useEffect(() => {
     if (handled.current) return;
     handled.current = true;
-    const oauthError = params.get("error_description") || params.get("error");
-    if (oauthError) {
-      setError(oauthError);
+    const provider = lastOAuthProvider();
+    if (params.get("error")) {
+      // Mostly a person who closed the provider's screen; the reason comes in English and is not for members.
+      setError(t("oauthRetry", { provider }));
       return;
     }
 
@@ -35,7 +36,7 @@ export default function OAuthCallbackPage() {
     // The code is used once: take it out of the address so back or refresh never sends it again.
     window.history.replaceState(window.history.state, "", "/auth/callback");
     if (!claimOAuthCode(code)) {
-      setError(t("oauthRetry"));
+      setError(t("oauthRetry", { provider }));
       return;
     }
 
@@ -55,7 +56,7 @@ export default function OAuthCallbackPage() {
         navigate(takeAuthNext() ?? "/", { replace: true });
       })
       .catch((err: Error) => {
-        // Google was just linked to an existing password account: one more pass through Google signs in to it.
+        // The sign-in was just linked to an existing account: one more pass through the provider signs in to it.
         if (err instanceof ApiError && err.detail === "oauth_account_linked") {
           let retried = false;
           try {
@@ -65,15 +66,15 @@ export default function OAuthCallbackPage() {
             retried = true;
           }
           if (!retried) {
-            void loginWithGoogle().catch(() => setError(t("oauthLinkFailed")));
+            void loginWithProvider(provider).catch(() => setError(t("oauthLinkFailed", { provider })));
             return;
           }
-          setError(t("oauthLinkFailed"));
+          setError(t("oauthLinkFailed", { provider }));
           return;
         }
         setError(err.message || t("error"));
       });
-  }, [completeOAuthLogin, loginWithGoogle, navigate, params, t]);
+  }, [completeOAuthLogin, loginWithProvider, navigate, params, t]);
 
   return (
     <div className="min-h-screen gradient-bg flex items-center justify-center p-4">

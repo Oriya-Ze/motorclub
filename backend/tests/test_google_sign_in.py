@@ -23,7 +23,9 @@ class FakeCognito:
     class exceptions:
         UserNotFoundException = _NotFound
 
-    def __init__(self, native: dict | None = None, by_sub: list[str] | None = None, google_verified: str | None = None):
+    def __init__(self, native: dict | None = None, by_sub: list[str] | None = None, google_verified: str | None = None,
+                 by_sub_attrs: dict | None = None):
+        self.by_sub_attrs = by_sub_attrs or {}
         self.native = native
         self.google_verified = google_verified
         self.by_sub = by_sub or []
@@ -46,7 +48,8 @@ class FakeCognito:
 
     def list_users(self, UserPoolId, Filter, Limit):
         self.calls.append(("list", Filter))
-        return {"Users": [{"Username": name} for name in self.by_sub]}
+        attrs = [{"Name": k, "Value": v} for k, v in self.by_sub_attrs.items()]
+        return {"Users": [{"Username": name, "Attributes": attrs} for name in self.by_sub]}
 
 
 def _google_claims(email: str, *, username: str = "google_1098", verified=True) -> dict:
@@ -83,7 +86,7 @@ async def test_google_sign_in_joins_an_existing_password_account(monkeypatch):
             fake = FakeCognito(native)
             monkeypatch.setattr(provider, "_cognito_client", lambda: fake)
             with pytest.raises(HTTPException) as linked:
-                await provider._link_google_to_existing_account(_google_claims(member.email.upper()))
+                await provider._link_to_existing_account(_google_claims(member.email.upper()))
             assert linked.value.detail == "oauth_account_linked"
             assert fake.calls == [("delete", "google_1098"), ("link", "native-uuid", "1098")]
 
@@ -91,7 +94,7 @@ async def test_google_sign_in_joins_an_existing_password_account(monkeypatch):
             fake = FakeCognito(native)
             monkeypatch.setattr(provider, "_cognito_client", lambda: fake)
             with pytest.raises(HTTPException) as refused:
-                await provider._link_google_to_existing_account(_google_claims(member.email, verified=False))
+                await provider._link_to_existing_account(_google_claims(member.email, verified=False))
             assert refused.value.detail == "Email already registered" and fake.calls == []
 
             # No email_verified in the token (as in production): Cognito's own record of the Google user decides.
@@ -99,30 +102,30 @@ async def test_google_sign_in_joins_an_existing_password_account(monkeypatch):
             fake = FakeCognito(native, google_verified="true")
             monkeypatch.setattr(provider, "_cognito_client", lambda: fake)
             with pytest.raises(HTTPException) as linked_again:
-                await provider._link_google_to_existing_account(no_claim)
+                await provider._link_to_existing_account(no_claim)
             assert linked_again.value.detail == "oauth_account_linked" and ("link", "native-uuid", "1098") in fake.calls
             fake = FakeCognito(native, google_verified="false")
             monkeypatch.setattr(provider, "_cognito_client", lambda: fake)
             with pytest.raises(HTTPException) as refused_again:
-                await provider._link_google_to_existing_account(no_claim)
+                await provider._link_to_existing_account(no_claim)
             assert refused_again.value.detail == "Email already registered" and fake.calls == []
 
             # Already linked: Cognito signs in as the password account itself, nothing to do.
             fake = FakeCognito(native)
             monkeypatch.setattr(provider, "_cognito_client", lambda: fake)
-            await provider._link_google_to_existing_account(_google_claims(member.email, username="native-uuid"))
+            await provider._link_to_existing_account(_google_claims(member.email, username="native-uuid"))
             assert fake.calls == []
 
             # A new email: nothing to link.
             fake = FakeCognito(None)
             monkeypatch.setattr(provider, "_cognito_client", lambda: fake)
-            await provider._link_google_to_existing_account(_google_claims("someone-new@example.com"))
+            await provider._link_to_existing_account(_google_claims("someone-new@example.com"))
             assert fake.calls == []
 
             # A sign-up that never entered its code gives way to Google, which proves the email.
             fake = FakeCognito({"Username": "unconfirmed-uuid", "UserStatus": "UNCONFIRMED"})
             monkeypatch.setattr(provider, "_cognito_client", lambda: fake)
-            await provider._link_google_to_existing_account(_google_claims("never-confirmed@example.com"))
+            await provider._link_to_existing_account(_google_claims("never-confirmed@example.com"))
             assert fake.calls == [("delete", "unconfirmed-uuid")]
     finally:
         async with get_session_factory()() as db:
@@ -249,3 +252,86 @@ async def test_hosted_sign_in_id_token_with_at_hash_is_accepted(monkeypatch):
         with pytest.raises(HTTPException):
             await provider._decode_id_token(id_token, other)  # an ID token paired with someone else's access token
     await _dispose()
+
+
+def _apple_claims(email: str, *, name: str | None = None) -> dict:
+    claims = _google_claims(email, username="signinwithapple_001.ab.02")
+    claims["identities"] = [{"providerName": "SignInWithApple", "userId": "001.ab.02", "providerType": "SignInWithApple"}]
+    del claims["name"]
+    return {**claims, "name": name} if name else claims
+
+
+@pytest.mark.asyncio
+async def test_apple_sign_in_joins_an_account_opened_with_google(monkeypatch):
+    member = _person("viagoogle")
+    member.cognito_sub = str(uuid.uuid4())
+    async with get_session_factory()() as db:
+        db.add(member)
+        await db.commit()
+    try:
+        async with get_session_factory()() as db:
+            provider = CognitoAuthProvider(db)
+
+            async def attempt(verified: str, email: str = member.email):
+                fake = FakeCognito(None, by_sub=["google_77"], by_sub_attrs={"email": email, "email_verified": verified})
+                monkeypatch.setattr(provider, "_cognito_client", lambda: fake)
+                with pytest.raises(HTTPException) as answer:
+                    await provider._link_to_existing_account(_apple_claims(member.email))
+                return answer.value.detail, [call for call in fake.calls if call[0] != "list"]
+
+            assert await attempt("true") == (
+                "oauth_account_linked", [("delete", "signinwithapple_001.ab.02"), ("link", "google_77", "001.ab.02")]
+            )
+            # The existing account's own email was never confirmed, or is another one: nothing is joined.
+            assert await attempt("false") == ("Email already registered", [])
+            assert await attempt("true", "other@example.com") == ("Email already registered", [])
+    finally:
+        async with get_session_factory()() as db:
+            await db.execute(delete(User).where(User.id == member.id))
+            await db.commit()
+        await _dispose()
+
+
+@pytest.mark.asyncio
+async def test_apple_member_with_a_hidden_email_and_no_name(monkeypatch):
+    from app.auth.cognito import GoogleSignupRequired
+
+    email = f"x{uuid.uuid4().hex[:8]}@privaterelay.appleid.com"
+    username = f"apple_{uuid.uuid4().hex[:6]}"
+    claims = _apple_claims(email)
+    try:
+        async with get_session_factory()() as db:
+            provider = CognitoAuthProvider(db)
+
+            async def decode(*_):
+                return claims
+
+            monkeypatch.setattr(provider, "_cognito_client", lambda: FakeCognito(None))
+            monkeypatch.setattr(provider, "_decode_access_token", decode)
+            monkeypatch.setattr(provider, "_decode_id_token", decode)
+            with pytest.raises(GoogleSignupRequired) as pending:
+                await provider._complete_auth_from_tokens({"AccessToken": "a", "IdToken": "i"}, oauth=True)
+            assert pending.value.suggested_username == "" and pending.value.full_name == "", "nothing made of the random address"
+            tokens = {"access_token": "a", "id_token": "i", "refresh_token": None, "expires_in": 3600}
+            with pytest.raises(HTTPException):
+                await provider.complete_google_signup(**tokens, username=username, full_name="x")
+            member, _ = await provider.complete_google_signup(**tokens, username=username, full_name="  Dana   Levi ")
+            assert member.username == username
+            stored = await db.scalar(select(User).where(User.email == email))
+            assert stored.full_name == "Dana Levi"
+    finally:
+        async with get_session_factory()() as db:
+            await db.execute(delete(User).where(User.email == email))
+            await db.commit()
+        await _dispose()
+
+
+def test_apple_button_is_shown_only_when_turned_on(monkeypatch):
+    from app.auth import cognito as cognito_module
+
+    monkeypatch.setattr(cognito_module.settings, "cognito_domain", "d")
+    monkeypatch.setattr(cognito_module.settings, "cognito_client_secret", "s")
+    provider = CognitoAuthProvider(None)
+    assert provider.get_oauth_config()["apple_enabled"] is False
+    monkeypatch.setattr(cognito_module.settings, "apple_sign_in_enabled", True)
+    assert provider.get_oauth_config()["apple_enabled"] is True

@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowRight, MailCheck } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -76,6 +76,8 @@ export default function DeleteAccountPage() {
     return () => window.clearTimeout(timer);
   }, [cooldown]);
 
+  const { data: oauth } = useQuery({ queryKey: ["oauth-config"], queryFn: () => api.getOAuthConfig(), staleTime: Infinity });
+
   const sendCode = useMutation({
     mutationFn: () => api.requestAccountDeletionCode(),
     onSuccess: (res) => {
@@ -138,6 +140,8 @@ export default function DeleteAccountPage() {
                 <li key={item}>{t(`accountDeletion.items.${item}`)}</li>
               ))}
             </ul>
+            {/* Apple keeps listing the app under the person's Apple Account until they remove it there. */}
+            {oauth?.apple_enabled ? <p className="text-sm text-muted-foreground">{t("accountDeletion.appleNote")}</p> : null}
           </div>
 
           {!sentTo ? (

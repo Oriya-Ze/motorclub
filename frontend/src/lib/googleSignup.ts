@@ -1,5 +1,5 @@
 /**
- * A first Google sign-in that still has to choose a username and accept the terms. Nothing is saved on the server
+ * A first Google or Apple sign-in that still has to choose a username and accept the terms. Nothing is saved on the server
  * until that is done, so the tokens wait here (this tab only) and are not a session yet.
  */
 export interface GoogleSignupPending {
@@ -8,6 +8,7 @@ export interface GoogleSignupPending {
   refresh_token?: string | null;
   expires_in?: number | null;
   suggested_username: string;
+  /** Empty when the provider gave no name; the welcome page asks for it. */
   full_name: string;
 }
 

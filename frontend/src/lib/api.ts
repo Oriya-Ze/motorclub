@@ -126,7 +126,7 @@ export interface ExploreVehicle {
 }
 
 export interface AuthResponse {
-  /** A first Google sign-in: not a session; the member is created by completeGoogleSignup. */
+  /** A first Google or Apple sign-in: not a session; the member is created by completeGoogleSignup. */
   google_signup?: import("@/lib/googleSignup").GoogleSignupPending | null;
   user?: User | null;
   access_token?: string | null;
@@ -139,6 +139,7 @@ export interface AuthResponse {
 
 export interface OAuthConfig {
   google_enabled: boolean;
+  apple_enabled?: boolean;
   client_id?: string | null;
   cognito_domain?: string | null;
   region?: string | null;
@@ -718,6 +719,7 @@ class ApiClient {
     refresh_token?: string | null;
     expires_in?: number | null;
     username: string;
+    full_name?: string;
     accept_terms: boolean;
   }) {
     return this.request<AuthResponse>("/auth/google/complete", { method: "POST", body: JSON.stringify(data) });

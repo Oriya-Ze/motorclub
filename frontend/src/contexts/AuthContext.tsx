@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { clearPendingGoogleSignup, readPendingGoogleSignup, savePendingGoogleSignup } from "@/lib/googleSignup";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, type AuthResponse, type OAuthConfig, type User } from "@/lib/api";
-import { buildCognitoLogoutUrl, markGoogleStart } from "@/lib/cognitoOAuth";
+import { buildCognitoLogoutUrl, markOAuthStart, type OAuthProvider } from "@/lib/cognitoOAuth";
 import { prefetchAppData } from "@/lib/prefetch";
 
 interface AuthContextType {
@@ -12,9 +12,9 @@ interface AuthContextType {
   unreachable: boolean;
   retrySession: () => void;
   login: (email: string, password: string, captchaToken?: string) => Promise<void>;
-  loginWithGoogle: () => Promise<void>;
+  loginWithProvider: (provider: OAuthProvider) => Promise<void>;
   completeOAuthLogin: (data: { code: string; redirect_uri: string }) => Promise<{ user: User | null; signupPending: boolean }>;
-  completeGoogleSignup: (username: string) => Promise<void>;
+  completeGoogleSignup: (username: string, fullName?: string) => Promise<void>;
   setSignedInUser: (user: User) => void;
   getOAuthConfig: () => Promise<OAuthConfig>;
   register: (data: {
@@ -144,11 +144,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const getOAuthConfig = async () => api.getOAuthConfig();
 
-  const loginWithGoogle = async () => {
+  const loginWithProvider = async (provider: OAuthProvider) => {
     const config = await api.getOAuthConfig();
-    // Out of Cognito's own session first; the site continues to Google when it comes back (App).
+    // Out of Cognito's own session first; the site continues to the provider when it comes back (App).
     const logoutUrl = buildCognitoLogoutUrl(config);
-    markGoogleStart();
+    markOAuthStart(provider);
     window.location.href = logoutUrl;
   };
 
@@ -164,7 +164,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { user: res.user ?? null, signupPending: false };
   };
 
-  const completeGoogleSignup = async (username: string) => {
+  const completeGoogleSignup = async (username: string, fullName?: string) => {
     const pending = readPendingGoogleSignup();
     if (!pending) throw new Error("google_signup_expired");
     const res = await api.completeGoogleSignup({
@@ -173,6 +173,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refresh_token: pending.refresh_token,
       expires_in: pending.expires_in,
       username,
+      full_name: fullName,
       accept_terms: true,
     });
     clearPendingGoogleSignup();
@@ -217,7 +218,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         unreachable,
         retrySession: () => checkSession.current(),
         login,
-        loginWithGoogle,
+        loginWithProvider,
         completeOAuthLogin,
         completeGoogleSignup,
         setSignedInUser,

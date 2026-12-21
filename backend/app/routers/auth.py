@@ -306,7 +306,7 @@ async def account_setup(
 
 @router.post("/google/complete", response_model=AuthResponse)
 async def complete_google_signup(body: GoogleSignupComplete, request: Request, db: AsyncSession = Depends(get_db)):
-    """The last step of joining with Google: the member is created only here, with the chosen username, after the
+    """The last step of joining with Google or Apple: the member is created only here, with the chosen username, after the
     terms were accepted."""
     await enforce_rate_limit(request, "auth:google-complete", limit=20, window_seconds=3600)
     if not body.accept_terms:
@@ -320,6 +320,7 @@ async def complete_google_signup(body: GoogleSignupComplete, request: Request, d
         refresh_token=body.refresh_token,
         expires_in=body.expires_in,
         username=body.username,
+        full_name=body.full_name,
     )
     user = await db.scalar(select(User).where(User.id == auth_user.id))
     return _session_response(user, tokens)

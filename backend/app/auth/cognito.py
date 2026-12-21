@@ -43,7 +43,7 @@ _SUB = re.compile(r"^[0-9a-fA-F-]{36}$")
 
 
 def _federated_identity(claims: dict) -> tuple[str, str] | None:
-    """(provider, user id at the provider) for a Google sign-in; None for an email-and-password sign-in."""
+    """(provider, user id at the provider) for a Google or Apple sign-in; None for an email-and-password sign-in."""
     identities = claims.get("identities")
     if isinstance(identities, str):
         try:
@@ -57,7 +57,7 @@ def _federated_identity(claims: dict) -> tuple[str, str] | None:
 
 
 class GoogleSignupRequired(Exception):
-    """A first Google sign-in with a new email. No member is created yet: the person chooses a username and accepts
+    """A first Google or Apple sign-in with a new email. No member is created yet: the person chooses a username and accepts
     the terms first (POST /auth/google/complete), and only then the account exists."""
 
     def __init__(self, *, tokens: AuthTokens, id_token: str, suggested_username: str, full_name: str):
@@ -77,6 +77,17 @@ def _suggest_username(raw: str) -> str:
         return validate_username(cleaned)
     except HTTPException:
         return ""
+
+
+def _provider_full_name(claims: dict) -> str:
+    """The person's name as the provider gave it, or empty."""
+    name = claims.get("name") or f"{claims.get('given_name') or ''} {claims.get('family_name') or ''}"
+    return " ".join(str(name).split())[:255]
+
+
+def _is_relay_email(email: str) -> bool:
+    """Apple's "Hide My Email": a random address that forwards to the person."""
+    return email.strip().lower().endswith("@privaterelay.appleid.com")
 
 
 def _claim_true(value) -> bool:
@@ -372,7 +383,7 @@ class CognitoAuthProvider(AuthProvider):
         return True
 
     async def delete_identity(self, email: str, cognito_sub: str | None = None) -> None:
-        """Delete the password account and any Google sign-in of the member (a linked one goes with the account)."""
+        """Delete the password account and any Google or Apple sign-in of the member (a linked one goes with the account)."""
         self._delete_cognito_user(email)
         if not cognito_sub or not _SUB.match(cognito_sub):
             return
@@ -555,6 +566,7 @@ class CognitoAuthProvider(AuthProvider):
             return {"google_enabled": False}
         return {
             "google_enabled": True,
+            "apple_enabled": settings.apple_sign_in_enabled,
             "client_id": settings.cognito_client_id,
             "cognito_domain": settings.cognito_domain,
             "region": settings.aws_region,
@@ -605,24 +617,39 @@ class CognitoAuthProvider(AuthProvider):
         return await self._complete_auth_from_tokens(normalized, oauth=True)
 
     @staticmethod
-    def _google_email_verified(client, claims: dict, cognito_username: str) -> bool:
-        """Whether Google confirmed the email. The app client may not be allowed to read email_verified into the
-        token, so a missing claim is read from the Google user in Cognito itself."""
+    def _provider_email_verified(client, claims: dict, cognito_username: str) -> bool:
+        """Whether the provider confirmed the email. The app client may not be allowed to read email_verified into the
+        token, so a missing claim is read from the provider's user in Cognito itself."""
         if "email_verified" in claims:
             return _claim_true(claims["email_verified"])
         try:
-            google_user = client.admin_get_user(UserPoolId=settings.cognito_user_pool_id, Username=cognito_username)
+            provider_user = client.admin_get_user(UserPoolId=settings.cognito_user_pool_id, Username=cognito_username)
         except client.exceptions.UserNotFoundException:
             return False
-        attrs = {attr["Name"]: attr["Value"] for attr in google_user.get("UserAttributes", [])}
+        attrs = {attr["Name"]: attr["Value"] for attr in provider_user.get("UserAttributes", [])}
         return _claim_true(attrs.get("email_verified"))
 
-    async def _link_google_to_existing_account(self, claims: dict) -> None:
-        """A first Google sign-in with the email of an existing password account joins that account.
+    @staticmethod
+    def _provider_user_of(client, member: User) -> dict | None:
+        """The Cognito user of a member who joined with Google or Apple and has no password, if its email was
+        confirmed by that provider."""
+        if not member.cognito_sub or not _SUB.match(member.cognito_sub):
+            return None
+        found = client.list_users(UserPoolId=settings.cognito_user_pool_id, Filter=f'sub = "{member.cognito_sub}"', Limit=1)
+        for cognito_user in found.get("Users", []):
+            attrs = {attr["Name"]: attr["Value"] for attr in cognito_user.get("Attributes", [])}
+            same_email = attrs.get("email", "").strip().lower() == (member.email or "").strip().lower()
+            if same_email and _claim_true(attrs.get("email_verified")):
+                return cognito_user
+        return None
 
-        Cognito makes the Google sign-in a separate user. It is replaced by a link to the existing account, and the
-        member is sent through Google once more (409 oauth_account_linked), which then signs in to the existing
-        account with its own sub. Nothing happens for a Google user that is already linked, or for a new email.
+    async def _link_to_existing_account(self, claims: dict) -> None:
+        """A first Google or Apple sign-in with the email of an existing account joins that account, whether it has
+        a password or was opened with the other provider.
+
+        Cognito makes the new sign-in a separate user. It is replaced by a link to the existing account, and the
+        member is sent through the provider once more (409 oauth_account_linked), which then signs in to the existing
+        account with its own sub. Nothing happens for a sign-in that is already linked, or for a new email.
         """
         identity = _federated_identity(claims)
         cognito_username = str(claims.get("cognito:username") or "")
@@ -643,17 +670,18 @@ class CognitoAuthProvider(AuthProvider):
             )
         )
         if native and native.get("UserStatus") != "CONFIRMED" and not member:
-            # A sign-up that never confirmed its code: Google proves the email, so the Google account takes it.
+            # A sign-up that never confirmed its code: the provider proves the email, so its account takes it.
             client.admin_delete_user(UserPoolId=settings.cognito_user_pool_id, Username=native["Username"])
             return
         if not native and not member:
             return
-        if not native or not member or not self._google_email_verified(client, claims, cognito_username):
+        target = native or (self._provider_user_of(client, member) if member else None)
+        if not target or not member or not self._provider_email_verified(client, claims, cognito_username):
             raise HTTPException(status_code=409, detail="Email already registered")
         client.admin_delete_user(UserPoolId=settings.cognito_user_pool_id, Username=cognito_username)
         client.admin_link_provider_for_user(
             UserPoolId=settings.cognito_user_pool_id,
-            DestinationUser={"ProviderName": "Cognito", "ProviderAttributeValue": native["Username"]},
+            DestinationUser={"ProviderName": "Cognito", "ProviderAttributeValue": target["Username"]},
             SourceUser={"ProviderName": identity[0], "ProviderAttributeName": "Cognito_Subject", "ProviderAttributeValue": identity[1]},
         )
         raise HTTPException(status_code=409, detail="oauth_account_linked")
@@ -678,12 +706,12 @@ class CognitoAuthProvider(AuthProvider):
             profile_payload = await self._decode_id_token(id_token, access_token)
 
         if oauth:
-            await self._link_google_to_existing_account(profile_payload)
-        new_from_google = oauth and _federated_identity(profile_payload) is not None
+            await self._link_to_existing_account(profile_payload)
+        from_provider = oauth and _federated_identity(profile_payload) is not None
 
         lookup_email = profile_payload.get("email") or fallback_email
         attrs: dict[str, str] = {}
-        if lookup_email and not new_from_google and (not profile_payload.get("preferred_username") or not profile_payload.get("name")):
+        if lookup_email and not from_provider and (not profile_payload.get("preferred_username") or not profile_payload.get("name")):
             try:
                 attrs = self._fetch_cognito_user_attributes(lookup_email)
             except Exception:
@@ -695,18 +723,21 @@ class CognitoAuthProvider(AuthProvider):
             refresh_token=auth_result.get("RefreshToken") or auth_result.get("refresh_token"),
             expires_in=auth_result.get("ExpiresIn") or auth_result.get("expires_in"),
         )
-        if new_from_google and id_token and not await self.db.scalar(select(User.id).where(User.cognito_sub == cognito_sub)):
-            suggestion = _suggest_username(token_email.split("@", 1)[0])
+        if from_provider and id_token and not await self.db.scalar(select(User.id).where(User.cognito_sub == cognito_sub)):
+            suggestion = "" if _is_relay_email(token_email) else _suggest_username(token_email.split("@", 1)[0])
             if suggestion:
                 suggestion = await self._ensure_unique_username(suggestion)
-            raise GoogleSignupRequired(tokens=tokens, id_token=id_token, suggested_username=suggestion, full_name=full_name)
+            raise GoogleSignupRequired(
+                tokens=tokens, id_token=id_token, suggested_username=suggestion, full_name=_provider_full_name(profile_payload)
+            )
         user = await self._get_or_create_user(cognito_sub, token_email, username, full_name)
         return self._to_auth_user(user), tokens
 
     async def complete_google_signup(
-        self, *, access_token: str, id_token: str, refresh_token: str | None, expires_in: int | None, username: str
+        self, *, access_token: str, id_token: str, refresh_token: str | None, expires_in: int | None, username: str,
+        full_name: str | None = None,
     ) -> tuple[AuthUser, AuthTokens]:
-        """Create the member for a Google sign-in, once they chose a username and accepted the terms."""
+        """Create the member for a Google or Apple sign-in, once they chose a username and accepted the terms."""
         from app.services.auth_lookup import check_username_availability
 
         try:
@@ -729,8 +760,10 @@ class CognitoAuthProvider(AuthProvider):
             validate_username(username)  # raises the specific reason
         if not check["available"]:
             raise HTTPException(status_code=409, detail="Username already taken")
-        full_name = " ".join(str(claims.get("name") or "").split())[:255] or check["username"]
-        user = User(cognito_sub=sub, email=email, username=check["username"], full_name=full_name)
+        name = _provider_full_name(claims)
+        if not name and full_name and full_name.strip():
+            name = " ".join(validate_full_name(full_name).split())
+        user = User(cognito_sub=sub, email=email, username=check["username"], full_name=name or check["username"])
         self.db.add(user)
         await self.db.flush()
         self.db.add(ProfileSettings(user_id=user.id))

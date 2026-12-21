@@ -8,20 +8,25 @@ import LogoLoader from "@/components/LogoLoader";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, ApiError } from "@/lib/api";
 import { takeAuthNext } from "@/lib/authNext";
+import { lastOAuthProvider } from "@/lib/cognitoOAuth";
 import { clearPendingGoogleSignup, readPendingGoogleSignup } from "@/lib/googleSignup";
 
 /**
- * After joining with Google: choose the username the community sees and accept the terms. Until this is done the
+ * After joining with Google or Apple: choose the username the community sees and accept the terms. Until this is done the
  * rest of the app sends the member here.
  */
 export default function AccountSetupPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { user, loading, setSignedInUser, completeGoogleSignup, loginWithGoogle } = useAuth();
+  const { user, loading, setSignedInUser, completeGoogleSignup, loginWithProvider } = useAuth();
   const id = useId();
-  // New with Google: nothing is saved yet. (An account from before this flow may still be marked pending.)
+  // New with Google or Apple: nothing is saved yet. (An account from before this flow may still be marked pending.)
   const [pending] = useState(() => (user ? null : readPendingGoogleSignup()));
   const [username, setUsername] = useState(() => user?.username ?? pending?.suggested_username ?? "");
+  // Apple gives the name only on the very first sign-in, so it can be missing.
+  const askName = Boolean(pending && !pending.full_name);
+  const [fullName, setFullName] = useState("");
+  const provider = lastOAuthProvider();
   const [agree, setAgree] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expired, setExpired] = useState(false);
@@ -37,6 +42,10 @@ export default function AccountSetupPage() {
       setError(t("agreeTermsRequired"));
       return;
     }
+    if (askName && fullName.trim().length < 2) {
+      setError(t("authValidation.fullNameTooShort"));
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -44,7 +53,7 @@ export default function AccountSetupPage() {
         const updated = await api.accountSetup({ username: username.trim(), accept_terms: true });
         setSignedInUser({ ...user, ...updated, account_setup_pending: false });
       } else {
-        await completeGoogleSignup(username.trim());
+        await completeGoogleSignup(username.trim(), askName ? fullName.trim() : undefined);
       }
       navigate(takeAuthNext() ?? "/", { replace: true });
     } catch (err) {
@@ -53,7 +62,7 @@ export default function AccountSetupPage() {
         clearPendingGoogleSignup();
         setExpired(true);
       }
-      setError(detail === "google_signup_expired" ? t("accountSetup.expired") : err instanceof Error ? err.message : t("error"));
+      setError(detail === "google_signup_expired" ? t("accountSetup.expired", { provider }) : err instanceof Error ? err.message : t("error"));
     } finally {
       setSaving(false);
     }
@@ -68,6 +77,12 @@ export default function AccountSetupPage() {
             <p className="text-sm text-muted-foreground">{t("accountSetup.subtitle")}</p>
           </div>
           <form className="space-y-4" onSubmit={submit} noValidate>
+            {askName ? (
+              <div className="space-y-1">
+                <label htmlFor={`${id}-name`} className="text-sm font-medium">{t("fullName")}</label>
+                <Input id={`${id}-name`} value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="name" maxLength={100} />
+              </div>
+            ) : null}
             <div className="space-y-1">
               <label htmlFor={`${id}-username`} className="text-sm font-medium">{t("username")}</label>
               <Input
@@ -101,8 +116,8 @@ export default function AccountSetupPage() {
               <p role="alert" className="text-sm text-destructive">{error}</p>
             ) : null}
             {expired ? (
-              <Button type="button" variant="outline" className="w-full" onClick={() => void loginWithGoogle()}>
-                {t("accountSetup.restart")}
+              <Button type="button" variant="outline" className="w-full" onClick={() => void loginWithProvider(provider)}>
+                {t("accountSetup.restart", { provider })}
               </Button>
             ) : null}
             <Button type="submit" className="w-full" disabled={saving || username.trim().length < 3}>

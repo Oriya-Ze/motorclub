@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     cognito_client_id: str = ""
     cognito_client_secret: str = ""
     cognito_domain: str = ""
+    # Shows "Continue with Apple". Terraform turns it on together with the Apple provider in Cognito.
+    apple_sign_in_enabled: bool = False
     backend_cors_origins: str = ""
     upload_dir: str = "./uploads"
     private_upload_dir: str = "./private_uploads"
