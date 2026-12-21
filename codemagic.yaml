@@ -47,14 +47,24 @@ workflows:
         script: |
           set -e
           cd "$CM_BUILD_DIR"
-          DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import json, sys; print(next(d["udid"] for r, l in sorted(json.load(sys.stdin)["devices"].items(), reverse=True) if "iOS" in r for d in l if d["name"].startswith("iPhone")))')
+          # An ordinary iPhone of the newest iOS: a folding one has two displays, and a screenshot has to name one.
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          runtimes = {r: l for r, l in json.load(sys.stdin)["devices"].items() if ".iOS-" in r}
+          newest = lambda r: [int(n) for n in re.findall(r"\d+", r.split(".iOS-")[1])]
+          phones = [d for r in sorted(runtimes, key=newest, reverse=True) for d in runtimes[r] if d["name"].startswith("iPhone")]
+          plain = [d for d in phones if re.fullmatch(r"iPhone \d+e?( Plus| Pro| Pro Max)?", d["name"])]
+          chosen = (plain or phones)[0]
+          print(chosen["name"], file=sys.stderr)
+          print(chosen["udid"])
+          ')
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl install "$DEVICE" derived/Build/Products/Debug-iphonesimulator/App.app
           xcrun simctl launch "$DEVICE" il.co.motorclub.app
           sleep 25
-          xcrun simctl io "$DEVICE" screenshot out/app.png
           # Still running, so it did not crash on opening.
           xcrun simctl spawn "$DEVICE" launchctl list | grep il.co.motorclub.app
+          xcrun simctl io "$DEVICE" screenshot out/app.png || xcrun simctl io "$DEVICE" screenshot --display=1 out/app.png
     artifacts:
       - out/app.png
       - out/xcodebuild.log
