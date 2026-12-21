@@ -13,6 +13,7 @@ export type GuestAction =
   | "comment"
   | "save"
   | "report"
+  | "block"
   | "follow"
   | "message"
   | "review"

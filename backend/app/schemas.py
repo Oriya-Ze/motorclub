@@ -30,6 +30,8 @@ class UserPublic(BaseModel):
     service_area: dict | None = None
     is_verified: bool = False
     profile_public: bool = True
+    # The viewer blocked this member. Set only on the member's own profile (GET /users/{id}).
+    blocked_by_me: bool = False
 
     model_config = {"from_attributes": True}
 

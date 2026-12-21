@@ -5,10 +5,12 @@ from __future__ import annotations
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import BusinessReview, User
+from app.services.blocks import block_side
 
 ISRAEL_TZ = ZoneInfo("Asia/Jerusalem")
 
@@ -43,6 +45,20 @@ def is_open_now(hours: dict | None, *, now: datetime | None = None) -> bool | No
     if close_min <= open_min:
         return minutes >= open_min or minutes < close_min
     return open_min <= minutes < close_min
+
+
+async def active_business(db: AsyncSession, business_id, viewer: User | None = None) -> User:
+    """The business account, for this viewer. The member who blocked it is told so, and their app offers to undo it;
+    a member it blocked sees that there is no such business."""
+    from app.deps import is_staff
+
+    business = await db.get(User, business_id)
+    if not business or business.account_type != "business" or not business.is_active:
+        raise HTTPException(status_code=404, detail="Business not found")
+    side = await block_side(db, viewer.id if viewer else None, business.id)
+    if side and not is_staff(viewer):
+        raise HTTPException(status_code=404, detail="blocked_by_you" if side == "mine" else "Business not found")
+    return business
 
 
 async def review_stats(db: AsyncSession, business_id) -> tuple[float | None, int]:

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.deps import get_current_user, get_optional_user, get_optional_user_model, get_user_model, load_users, user_to_public
+from app.services.blocks import TEAM_NOTIFICATIONS, is_blocked, not_blocked
 from app.services.visibility import can_view_profile_content, viewable_owner, viewable_owner_ids
 from app.media.image_assets import build_image_media_map, public_image_key
 from app.media.video_assets import build_video_media_map
@@ -36,13 +37,25 @@ def _mod_preview(vehicle: Vehicle) -> dict | None:
     return None
 
 
+def _not_from_blocked(user_id: uuid.UUID):
+    """Notifications a blocked member caused stay out of the list and the count. The team's own always show."""
+    return or_(
+        Notification.actor_id.is_(None),
+        Notification.type.in_(TEAM_NOTIFICATIONS),
+        not_blocked(Notification.actor_id, user_id),
+    )
+
+
 @notifications_router.get("", response_model=list[NotificationResponse])
 async def list_notifications(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_user_model),
 ):
     result = await db.execute(
-        select(Notification).where(Notification.user_id == user.id).order_by(Notification.created_at.desc()).limit(50)
+        select(Notification)
+        .where(Notification.user_id == user.id, _not_from_blocked(user.id))
+        .order_by(Notification.created_at.desc())
+        .limit(50)
     )
     rows = result.scalars().all()
     actors = await load_users(db, (n.actor_id for n in rows))
@@ -62,7 +75,7 @@ async def list_notifications(
 async def unread_count(db: AsyncSession = Depends(get_db), user: User = Depends(get_user_model)):
     count = await db.scalar(
         select(func.count()).select_from(Notification).where(
-            Notification.user_id == user.id, Notification.is_read == False
+            Notification.user_id == user.id, Notification.is_read == False, _not_from_blocked(user.id)
         )
     )
     return {"count": count or 0}
@@ -99,6 +112,8 @@ async def create_notification(
     body: str | None = None,
     link: str | None = None,
 ) -> None:
+    if ntype not in TEAM_NOTIFICATIONS and await is_blocked(db, user_id, actor_id):
+        return
     db.add(Notification(user_id=user_id, actor_id=actor_id, type=ntype, title=title, body=body, link=link))
 
 
@@ -187,7 +202,9 @@ async def explore_posts(db: AsyncSession = Depends(get_db), viewer=Depends(get_c
 
     result = await db.execute(
         select(Post)
-        .where(Post.image_urls != None, publicly_visible(), not_hidden_by(viewer.id))
+        .where(
+            Post.image_urls != None, publicly_visible(), viewable_owner(Post.user_id, viewer.id), not_hidden_by(viewer.id)
+        )
         .order_by(Post.created_at.desc())
         .limit(30)
     )

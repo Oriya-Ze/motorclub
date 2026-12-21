@@ -38,6 +38,8 @@ export interface User {
   is_admin?: boolean;
   is_moderator?: boolean;
   profile_public?: boolean;
+  /** The signed-in member blocked this one. Only on a member's own page (getUser). */
+  blocked_by_me?: boolean;
 }
 
 export interface ExploreVehicleModPreview {
@@ -1689,6 +1691,18 @@ class ApiClient {
 
   followUser(userId: string) {
     return this.request<FollowStatus>(`/users/${userId}/follow`, { method: "POST" });
+  }
+
+  getBlockedUsers() {
+    return this.request<User[]>("/users/me/blocks");
+  }
+
+  blockUser(userId: string) {
+    return this.request<{ blocked: boolean }>(`/users/${userId}/block`, { method: "PUT" });
+  }
+
+  unblockUser(userId: string) {
+    return this.request<{ blocked: boolean }>(`/users/${userId}/block`, { method: "DELETE" });
   }
 
   getFollowStatus(userId: string) {

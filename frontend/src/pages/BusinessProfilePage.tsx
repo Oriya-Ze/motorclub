@@ -9,13 +9,14 @@ import {
   Share2,
   Star,
   Wrench,
+  Ban,
   Flag,
   Map as MapIcon,
   Navigation,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import Avatar from "@/components/Avatar";
 import AddVehicleForm from "@/components/AddVehicleForm";
@@ -28,6 +29,7 @@ import NotFound from "@/components/NotFound";
 import PostCard from "@/components/PostCard";
 import SavedProducts from "@/components/SavedProducts";
 import MyProducts from "@/components/MyProducts";
+import BlockDialog from "@/components/BlockDialog";
 import OverflowMenu from "@/components/OverflowMenu";
 import ProductCard, { formatIls } from "@/components/ProductCard";
 import ProductDetailModal from "@/components/ProductDetailModal";
@@ -41,7 +43,7 @@ import { Input } from "@/components/ui/Input";
 import { ProfileSkeleton, PostSkeleton } from "@/components/Skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRequireAccount } from "@/components/GuestPrompt";
-import { api, BusinessTaggedWork, Post, Product, Vehicle } from "@/lib/api";
+import { ApiError, api, BusinessTaggedWork, Post, Product, Vehicle } from "@/lib/api";
 import {
   DAY_KEYS,
   getBusinessListPath,
@@ -127,6 +129,7 @@ export default function BusinessProfilePage() {
   const [showAddVehicle, setShowAddVehicle] = useState(false);
   const [reviewRating, setReviewRating] = useState(5);
   const [reporting, setReporting] = useState(false);
+  const [blocking, setBlocking] = useState(false);
   const [reviewText, setReviewText] = useState("");
   const [reviewFormReady, setReviewFormReady] = useState(false);
   // The map loads only when asked for: an embedded map is heavy and pushed the content below the first screen.
@@ -320,6 +323,8 @@ export default function BusinessProfilePage() {
 
   if (isLoading) return <ProfileSkeleton />;
   if (!business) {
+    // The member blocked this business: their profile page says so and offers to undo it.
+    if (error instanceof ApiError && error.detail === "blocked_by_you") return <Navigate to={`/profile/${userId}`} replace />;
     if (error && !isNotFound(error)) return <LoadError page onRetry={() => void refetchBusiness()} />;
     return (
       <NotFound message={t("businessProfile.notFound")}>
@@ -414,6 +419,13 @@ export default function BusinessProfilePage() {
         />
       )}
       {isOwn && creatingService && <CreateServiceDialog showProfileLink={false} onClose={() => setCreatingService(false)} />}
+      {blocking && (
+        <BlockDialog
+          member={{ id: business.id, full_name: business.full_name, username: business.username ?? "" }}
+          onClose={() => setBlocking(false)}
+          onBlocked={() => navigate(`/profile/${business.id}`, { replace: true })}
+        />
+      )}
       {reporting && userId && <ReportDialog targetType="profile" targetId={userId} onClose={() => setReporting(false)} />}
 
       <Card className="overflow-hidden rounded-2xl">
@@ -464,7 +476,10 @@ export default function BusinessProfilePage() {
             {!isOwn && (
               <OverflowMenu
                 className="-me-2 self-start"
-                items={[{ label: t("reports.title"), icon: Flag, onSelect: () => requireAccount("report") && setReporting(true) }]}
+                items={[
+                  { label: t("reports.title"), icon: Flag, onSelect: () => requireAccount("report") && setReporting(true) },
+                  { label: t("blocks.action"), icon: Ban, onSelect: () => requireAccount("block") && setBlocking(true), destructive: true },
+                ]}
               />
             )}
           </div>

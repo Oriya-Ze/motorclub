@@ -8,6 +8,7 @@ from app.database import get_db
 from app.deps import get_current_user, get_optional_user, get_user_model, load_users, user_to_public
 from app.models import Forum, ForumReply, ForumTopic, Group, GroupMember, GroupMessage, User
 from app.routers.social import create_notification
+from app.services.blocks import blocked_among, is_blocked, not_blocked
 from app.schemas import (
     ForumReplyCreate,
     ForumReplyResponse,
@@ -155,7 +156,8 @@ async def list_group_members(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_user_model),
 ):
-    if not await _group_membership(db, group_id, user.id):
+    actor = await _group_membership(db, group_id, user.id)
+    if not actor:
         raise HTTPException(status_code=403, detail="Join the group to view members")
 
     result = await db.execute(
@@ -164,6 +166,10 @@ async def list_group_members(
         .order_by(GroupMember.joined_at.asc())
     )
     members = result.scalars().all()
+    if not _is_manager(actor.role):
+        # Managers keep the whole list, or they could not remove a member they blocked.
+        blocked = await blocked_among(db, user.id, (member.user_id for member in members))
+        members = [member for member in members if member.user_id not in blocked]
     responses: list[GroupMemberResponse] = []
     user_map = await load_users(db, (member.user_id for member in members))
     for member in members:
@@ -437,7 +443,9 @@ async def list_group_messages(
     if not await _group_membership(db, group_id, user.id):
         raise HTTPException(status_code=403, detail="Join the group to view messages")
     result = await db.execute(
-        select(GroupMessage).where(GroupMessage.group_id == group_id).order_by(GroupMessage.created_at.asc())
+        select(GroupMessage)
+        .where(GroupMessage.group_id == group_id, not_blocked(GroupMessage.user_id, user.id))
+        .order_by(GroupMessage.created_at.asc())
     )
     messages = result.scalars().all()
     responses = []
@@ -497,9 +505,12 @@ async def list_forums(db: AsyncSession = Depends(get_db), _=Depends(get_optional
 
 
 @forums_router.get("/{forum_id}/topics", response_model=list[ForumTopicResponse])
-async def list_topics(forum_id: uuid.UUID, db: AsyncSession = Depends(get_db), _=Depends(get_optional_user)):
+async def list_topics(forum_id: uuid.UUID, db: AsyncSession = Depends(get_db), viewer=Depends(get_optional_user)):
+    viewer_id = viewer.id if viewer else None
     result = await db.execute(
-        select(ForumTopic).where(ForumTopic.forum_id == forum_id).order_by(ForumTopic.created_at.desc())
+        select(ForumTopic)
+        .where(ForumTopic.forum_id == forum_id, not_blocked(ForumTopic.user_id, viewer_id))
+        .order_by(ForumTopic.created_at.desc())
     )
     topics = result.scalars().all()
     responses = []
@@ -507,7 +518,9 @@ async def list_topics(forum_id: uuid.UUID, db: AsyncSession = Depends(get_db), _
     for t in topics:
         author = user_map.get(t.user_id)
         replies_count = await db.scalar(
-            select(func.count()).select_from(ForumReply).where(ForumReply.topic_id == t.id)
+            select(func.count())
+            .select_from(ForumReply)
+            .where(ForumReply.topic_id == t.id, not_blocked(ForumReply.user_id, viewer_id))
         )
         responses.append(
             ForumTopicResponse(
@@ -561,13 +574,16 @@ async def create_topic(
 
 
 @forums_router.get("/topics/{topic_id}", response_model=ForumTopicResponse)
-async def get_topic(topic_id: uuid.UUID, db: AsyncSession = Depends(get_db), _=Depends(get_optional_user)):
+async def get_topic(topic_id: uuid.UUID, db: AsyncSession = Depends(get_db), viewer=Depends(get_optional_user)):
+    viewer_id = viewer.id if viewer else None
     topic = await db.get(ForumTopic, topic_id)
-    if not topic:
+    if not topic or await is_blocked(db, viewer_id, topic.user_id):
         raise HTTPException(status_code=404, detail="Topic not found")
     author = await db.get(User, topic.user_id)
     replies_count = await db.scalar(
-        select(func.count()).select_from(ForumReply).where(ForumReply.topic_id == topic.id)
+        select(func.count())
+        .select_from(ForumReply)
+        .where(ForumReply.topic_id == topic.id, not_blocked(ForumReply.user_id, viewer_id))
     )
     return ForumTopicResponse(
         id=topic.id,
@@ -585,9 +601,11 @@ async def get_topic(topic_id: uuid.UUID, db: AsyncSession = Depends(get_db), _=D
 
 
 @forums_router.get("/topics/{topic_id}/replies", response_model=list[ForumReplyResponse])
-async def list_replies(topic_id: uuid.UUID, db: AsyncSession = Depends(get_db), _=Depends(get_optional_user)):
+async def list_replies(topic_id: uuid.UUID, db: AsyncSession = Depends(get_db), viewer=Depends(get_optional_user)):
     result = await db.execute(
-        select(ForumReply).where(ForumReply.topic_id == topic_id).order_by(ForumReply.created_at.asc())
+        select(ForumReply)
+        .where(ForumReply.topic_id == topic_id, not_blocked(ForumReply.user_id, viewer.id if viewer else None))
+        .order_by(ForumReply.created_at.asc())
     )
     replies = result.scalars().all()
     responses = []
@@ -656,6 +674,9 @@ async def create_reply(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_user_model),
 ):
+    topic = await db.get(ForumTopic, topic_id)
+    if not topic or await is_blocked(db, user.id, topic.user_id):
+        raise HTTPException(status_code=404, detail="Topic not found")
     reply = ForumReply(topic_id=topic_id, user_id=user.id, content=body.content)
     db.add(reply)
     await db.commit()

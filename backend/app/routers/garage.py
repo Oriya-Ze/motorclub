@@ -23,6 +23,7 @@ from app.schemas import (
     VehicleUpdate,
 )
 from app.services.vehicle_brands import canonical_make, make_match_names, make_search_terms
+from app.services.blocks import is_blocked
 from app.services.visibility import can_view_profile_content, viewable_owner, viewable_owner_ids
 from app.text_search import escape_like
 
@@ -225,7 +226,8 @@ async def _visible_vehicle(
     if not vehicle:
         raise HTTPException(status_code=404, detail="Vehicle not found")
     owner = await db.get(User, vehicle.user_id)
-    if not owner:
+    # A block closes the card even while the vehicle is for sale.
+    if not owner or await is_blocked(db, viewer.id if viewer else None, owner.id):
         raise HTTPException(status_code=404, detail="Vehicle not found")
     if not await can_view_profile_content(db, owner.id, viewer.id if viewer else None):
         # Listing a vehicle for sale publishes its card, as the shop links to it, even from a private profile.

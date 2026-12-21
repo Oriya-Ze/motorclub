@@ -11,6 +11,7 @@ import LoadError from "@/components/LoadError";
 import BusinessSettingsSection from "@/components/BusinessSettingsSection";
 import BusinessUpgradeModal from "@/components/BusinessUpgradeModal";
 import Avatar from "@/components/Avatar";
+import BlockedMembers from "@/components/BlockedMembers";
 import ChangePasswordSection from "@/components/ChangePasswordSection";
 import { Button, buttonClassName } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -372,6 +373,8 @@ export default function SettingsPage() {
                     />
                   </CardContent>
                 </Card>
+
+                <BlockedMembers />
 
                 <Card>
                   <CardContent className="pt-5 pb-5 space-y-3">

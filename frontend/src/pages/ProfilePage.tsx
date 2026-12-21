@@ -1,11 +1,13 @@
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
-import { Bookmark, Car, ChevronLeft, Flag, Mail, Package, Plus, User as UserIcon } from "lucide-react";
+import { Ban, Bookmark, Car, ChevronLeft, Flag, Mail, Package, Plus, User as UserIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useMessagesPanelOptional } from "@/components/MessagesPanel";
 import { toast } from "sonner";
 import AddVehicleForm from "@/components/AddVehicleForm";
+import BlockDialog from "@/components/BlockDialog";
+import BlockedProfile from "@/components/BlockedProfile";
 import LoadError from "@/components/LoadError";
 import LoadMore from "@/components/LoadMore";
 import MyProducts from "@/components/MyProducts";
@@ -60,6 +62,7 @@ export default function ProfilePage() {
   const profileUserId = userId ?? authUser?.id;
   const isOwnProfile = Boolean(authUser && profileUserId === authUser.id);
   const [reporting, setReporting] = useState(false);
+  const [blocking, setBlocking] = useState(false);
 
   const { data: profile, isLoading: profileLoading, error: profileError, refetch: refetchProfile } = useQuery({
     queryKey: ["user", profileUserId],
@@ -129,6 +132,9 @@ export default function ProfilePage() {
     );
   }
 
+  // Before the business redirect: a blocked business's page is closed too, and this is where it is undone.
+  if (profile.blocked_by_me) return <BlockedProfile member={profile} />;
+
   if (profile.account_type === "business") {
     const requested = searchParams.get("tab");
     const qs = requested === "garage" || requested === "saved" || requested === "products" ? `?tab=${requested}` : "";
@@ -174,7 +180,10 @@ export default function ProfilePage() {
             {!isOwnProfile && profileUserId && (
               <OverflowMenu
                 className="-me-2 self-start"
-                items={[{ label: t("reports.title"), icon: Flag, onSelect: () => requireAccount("report") && setReporting(true) }]}
+                items={[
+                  { label: t("reports.title"), icon: Flag, onSelect: () => requireAccount("report") && setReporting(true) },
+                  { label: t("blocks.action"), icon: Ban, onSelect: () => requireAccount("block") && setBlocking(true), destructive: true },
+                ]}
               />
             )}
           </div>
@@ -363,6 +372,7 @@ export default function ProfilePage() {
       </div>
 
       {openProduct && <ProductDetailModal product={openProduct} onClose={() => setOpenProduct(null)} />}
+      {blocking && <BlockDialog member={profile} onClose={() => setBlocking(false)} />}
       {reporting && profileUserId && <ReportDialog targetType="profile" targetId={profileUserId} onClose={() => setReporting(false)} />}
       {followList && (
         <FollowersSheet

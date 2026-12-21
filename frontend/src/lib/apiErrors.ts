@@ -7,6 +7,7 @@ const EXACT_ERROR_KEYS: Record<string, string> = {
   invalid_characters: "apiErrors.invalidCharacters",
   business_phone_invalid: "apiErrors.businessPhoneInvalid",
   content_unavailable: "contentUnavailable",
+  member_unavailable: "blocks.unavailable",
   video_uploads_disabled: "apiErrors.videoUploadsDisabled",
   upload_expired: "apiErrors.uploadExpired",
   confirmation_mismatch: "apiErrors.confirmationMismatch",

@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Flag, Trash2, X } from "lucide-react";
+import { Ban, ChevronLeft, ChevronRight, Flag, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import BlockDialog from "@/components/BlockDialog";
+import OverflowMenu from "@/components/OverflowMenu";
 import ReportDialog from "@/components/ReportDialog";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -19,6 +21,7 @@ export default function StoryViewerPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [reporting, setReporting] = useState(false);
+  const [blocking, setBlocking] = useState(false);
 
   const { data: stories = [], isLoading } = useQuery({
     queryKey: ["stories"],
@@ -75,14 +78,14 @@ export default function StoryViewerPage() {
         </div>
         <div className="flex items-center gap-1">
           {story && story.user_id !== user?.id && (
-            <button
-              type="button"
-              onClick={() => setReporting(true)}
-              className="p-2 rounded-full hover:bg-white/10"
-              aria-label={t("reports.title")}
-            >
-              <Flag className="w-5 h-5" />
-            </button>
+            <OverflowMenu
+              className="text-foreground"
+              buttonClassName="rounded-full text-white hover:bg-white/10 hover:text-white"
+              items={[
+                { label: t("reports.title"), icon: Flag, onSelect: () => setReporting(true) },
+                { label: t("blocks.actionName", { name: displayName(story.author) }), icon: Ban, onSelect: () => setBlocking(true), destructive: true },
+              ]}
+            />
           )}
           {story && story.user_id === user?.id && (
             <button
@@ -149,6 +152,9 @@ export default function StoryViewerPage() {
 
       {story?.caption && (
         <p className="px-4 py-3 text-white text-sm text-center shrink-0">{story.caption}</p>
+      )}
+      {blocking && story && (
+        <BlockDialog member={story.author} onClose={() => setBlocking(false)} onBlocked={() => navigate("/", { replace: true })} />
       )}
       {reporting && story && <ReportDialog targetType="story" targetId={story.id} onClose={() => setReporting(false)} />}
     </div>

@@ -1,11 +1,12 @@
 import type { TFunction } from "i18next";
 import { memo, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Bookmark, Flag, Heart, MapPin, MessageCircle, MoreHorizontal, Share2, Trash2, X } from "lucide-react";
+import { Ban, Bookmark, Flag, Heart, MapPin, MessageCircle, MoreHorizontal, Share2, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import Avatar from "@/components/Avatar";
+import BlockDialog from "@/components/BlockDialog";
 import EmojiPicker, { insertEmoji } from "@/components/EmojiPicker";
 import MentionInput from "@/components/MentionInput";
 import PostMediaCarousel from "@/components/PostMediaCarousel";
@@ -134,6 +135,7 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
   const [showShare, setShowShare] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [blocking, setBlocking] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const isAuthor = user?.id === post.user_id;
@@ -428,18 +430,32 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
                     {t("deletePost")}
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="w-full flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-muted/50"
-                    onClick={() => {
-                      setShowMenu(false);
-                      if (requireAccount("report")) setReporting(true);
-                    }}
-                  >
-                    <Flag className="w-4 h-4" aria-hidden />
-                    {t("reports.title")}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="w-full flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-muted/50"
+                      onClick={() => {
+                        setShowMenu(false);
+                        if (requireAccount("report")) setReporting(true);
+                      }}
+                    >
+                      <Flag className="w-4 h-4" aria-hidden />
+                      {t("reports.title")}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="w-full flex items-center gap-2 px-4 py-2.5 text-start text-sm text-destructive hover:bg-muted/50"
+                      onClick={() => {
+                        setShowMenu(false);
+                        if (requireAccount("block")) setBlocking(true);
+                      }}
+                    >
+                      <Ban className="w-4 h-4 shrink-0" aria-hidden />
+                      <span className="max-w-[14rem] truncate">{t("blocks.actionName", { name: displayName(post.author) })}</span>
+                    </button>
+                  </>
                 )}
               </div>
             )}
@@ -581,6 +597,10 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
 
       <PostShareSheet post={post} open={showShare} onClose={() => setShowShare(false)} />
       {reporting && <ReportDialog targetType="post" targetId={post.id} onClose={() => setReporting(false)} />}
+      {blocking && (
+        // On the post's own page there is nothing left to show, so it closes like a deleted post.
+        <BlockDialog member={post.author} onClose={() => setBlocking(false)} onBlocked={variant === "detail" ? onDeleted : undefined} />
+      )}
     </>
   );
 }

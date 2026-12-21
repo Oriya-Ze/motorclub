@@ -1,11 +1,12 @@
 import type { TFunction } from "i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, MessageSquare, Send, X } from "lucide-react";
+import { ArrowRight, Ban, Flag, MessageSquare, Send, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import Avatar from "@/components/Avatar";
+import BlockDialog from "@/components/BlockDialog";
 import EmojiPicker, { insertEmoji } from "@/components/EmojiPicker";
 import {
   MessageText,
@@ -17,6 +18,8 @@ import {
   messageWithoutShareChrome,
   productUrl,
 } from "@/components/MessageBody";
+import OverflowMenu from "@/components/OverflowMenu";
+import ReportDialog from "@/components/ReportDialog";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useAuth } from "@/contexts/AuthContext";
@@ -164,6 +167,8 @@ function MessagesPanel({
   const [attachedProduct, setAttachedProduct] = useState<string | undefined>();
   const messageInputRef = useRef<HTMLInputElement>(null);
   const [recipientQuery, setRecipientQuery] = useState("");
+  const [reporting, setReporting] = useState(false);
+  const [blocking, setBlocking] = useState(false);
 
   useEffect(() => {
     openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -270,7 +275,7 @@ function MessagesPanel({
               <Link
                 to={getUserProfilePath(activeConversation!.other_user)}
                 onClick={onClose}
-                className="flex items-center gap-3 hover:opacity-80 min-w-0"
+                className="flex flex-1 items-center gap-3 hover:opacity-80 min-w-0"
               >
                 <Avatar user={activeConversation!.other_user} size="sm" />
                 <div className="min-w-0">
@@ -278,6 +283,13 @@ function MessagesPanel({
                   <p className="text-xs text-muted-foreground truncate">{formatHandle(activeConversation!.other_user)}</p>
                 </div>
               </Link>
+              <OverflowMenu
+                className="-me-2 shrink-0"
+                items={[
+                  { label: t("reports.title"), icon: Flag, onSelect: () => setReporting(true) },
+                  { label: t("blocks.action"), icon: Ban, onSelect: () => setBlocking(true), destructive: true },
+                ]}
+              />
             </div>
 
             <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-3 min-h-0 min-w-0">
@@ -394,6 +406,16 @@ function MessagesPanel({
           </>
         )}
       </aside>
+      {reporting && activeConversation && (
+        <ReportDialog targetType="profile" targetId={activeConversation.other_user.id} onClose={() => setReporting(false)} />
+      )}
+      {blocking && activeConversation && (
+        <BlockDialog
+          member={activeConversation.other_user}
+          onClose={() => setBlocking(false)}
+          onBlocked={() => onConversationChange(undefined)}
+        />
+      )}
     </>
   );
 }

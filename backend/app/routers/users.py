@@ -21,9 +21,10 @@ from app.schemas import (
     UserPrivate,
     UserPublic,
 )
+from app.services.blocks import block_member, block_side, blocked_members, is_blocked, not_blocked, unblock_member
 from app.services.business_upgrade import get_latest_request, submit_business_upgrade_request
 from app.services.phone import require_dialable_phone
-from app.services.visibility import can_view_profile_content
+from app.services.visibility import can_view_profile_content, viewable_owner
 from app.text_search import escape_like
 
 FOLLOW_ACCEPTED = "accepted"
@@ -56,7 +57,7 @@ async def search_users(
     limit: int = Query(default=20, ge=1, le=50),
     account_type: str | None = Query(default=None, max_length=20),
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_optional_user),
+    viewer=Depends(get_optional_user),
 ):
     stem = escape_like(q.strip())
     pattern = f"%{stem}%"
@@ -64,6 +65,7 @@ async def search_users(
     query = select(User).where(
         User.is_active.is_(True),
         or_(User.username.ilike(pattern), User.full_name.ilike(pattern)),
+        not_blocked(User.id, viewer.id if viewer else None),
     )
     if account_type:
         query = query.where(User.account_type == account_type)
@@ -81,12 +83,41 @@ async def search_users(
 
 
 @router.get("/{user_id}", response_model=UserPublic)
-async def get_user(user_id: uuid.UUID, db: AsyncSession = Depends(get_db), _=Depends(get_optional_user)):
+async def get_user(
+    user_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    viewer: User | None = Depends(get_optional_user_model),
+):
+    from app.deps import is_staff
+
     user = await db.get(User, user_id)
-    if not user:
+    side = await block_side(db, viewer.id if viewer else None, user_id)
+    # Someone the member blocked is told only that there is no such profile. The team still opens it for a report.
+    if not user or (side == "theirs" and not is_staff(viewer)):
         raise HTTPException(status_code=404, detail="User not found")
     public = await _profile_is_public(db, user_id)
-    return user_to_public(user).model_copy(update={"profile_public": public})
+    return user_to_public(user).model_copy(update={"profile_public": public, "blocked_by_me": side == "mine"})
+
+
+@router.get("/me/blocks", response_model=list[UserPublic])
+async def list_blocks(db: AsyncSession = Depends(get_db), user: User = Depends(get_user_model)):
+    return [user_to_public(member) for member in await blocked_members(db, user.id)]
+
+
+@router.put("/{user_id}/block")
+async def block_user(user_id: uuid.UUID, db: AsyncSession = Depends(get_db), user: User = Depends(get_user_model)):
+    if user_id == user.id:
+        raise HTTPException(status_code=400, detail="Cannot block yourself")
+    if not await db.get(User, user_id):
+        raise HTTPException(status_code=404, detail="User not found")
+    await block_member(db, user.id, user_id)
+    return {"blocked": True}
+
+
+@router.delete("/{user_id}/block")
+async def unblock_user(user_id: uuid.UUID, db: AsyncSession = Depends(get_db), user: User = Depends(get_user_model)):
+    await unblock_member(db, user.id, user_id)
+    return {"blocked": False}
 
 
 @router.patch("/me", response_model=UserPrivate)
@@ -239,7 +270,9 @@ async def get_user_posts(
     from app.services.post_moderation import publicly_visible
 
     result = await db.execute(
-        select(Post).where(Post.user_id == user_id, publicly_visible(viewer.id)).order_by(Post.created_at.desc())
+        select(Post)
+        .where(Post.user_id == user_id, publicly_visible(viewer.id), viewable_owner(Post.user_id, viewer.id))
+        .order_by(Post.created_at.desc())
     )
     return [{"id": str(p.id), "content": p.content, "created_at": p.created_at.isoformat()} for p in result.scalars()]
 
@@ -345,7 +378,7 @@ async def follow_user(
         raise HTTPException(status_code=400, detail="Cannot follow yourself")
 
     target = await db.get(User, user_id)
-    if not target:
+    if not target or await is_blocked(db, user.id, user_id):
         raise HTTPException(status_code=404, detail="User not found")
 
     existing = await db.scalar(
@@ -439,6 +472,7 @@ async def list_followers(
             Follower.following_id == user_id,
             Follower.status == FOLLOW_ACCEPTED,
             User.is_active.is_(True),
+            not_blocked(User.id, viewer.id if viewer else None),
         )
         .order_by(Follower.created_at.desc())
         .limit(200)
@@ -460,6 +494,7 @@ async def list_following(
             Follower.follower_id == user_id,
             Follower.status == FOLLOW_ACCEPTED,
             User.is_active.is_(True),
+            not_blocked(User.id, viewer.id if viewer else None),
         )
         .order_by(Follower.created_at.desc())
         .limit(200)

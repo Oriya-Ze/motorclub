@@ -9,6 +9,7 @@ from app.database import get_db
 from app.deps import get_current_user, get_user_model, user_to_public
 from app.models import Conversation, DirectMessage, User
 from app.schemas import MessageResponse, UserPublic
+from app.services.blocks import is_blocked, not_blocked
 
 router = APIRouter(prefix="/messages", tags=["messages"])
 
@@ -37,7 +38,10 @@ async def list_conversations(
     # Polled by every open page, so it runs a fixed number of queries however many conversations there are.
     result = await db.execute(
         select(Conversation).where(
-            or_(Conversation.user1_id == user.id, Conversation.user2_id == user.id)
+            or_(Conversation.user1_id == user.id, Conversation.user2_id == user.id),
+            # The member's own id is never in the list, so this looks only at the other side.
+            not_blocked(Conversation.user1_id, user.id),
+            not_blocked(Conversation.user2_id, user.id),
         )
     )
     conversations = result.scalars().all()
@@ -100,6 +104,8 @@ async def start_conversation(
     other = await db.get(User, body.user_id)
     if not other:
         raise HTTPException(status_code=404, detail="User not found")
+    if await is_blocked(db, user.id, other.id):
+        raise HTTPException(status_code=403, detail="member_unavailable")
 
     existing = await db.scalar(
         select(Conversation).where(
@@ -138,7 +144,7 @@ async def list_messages(
     user: User = Depends(get_user_model),
 ):
     conv = await db.get(Conversation, conversation_id)
-    if not conv or user.id not in (conv.user1_id, conv.user2_id):
+    if not conv or user.id not in (conv.user1_id, conv.user2_id) or await is_blocked(db, conv.user1_id, conv.user2_id):
         raise HTTPException(status_code=404, detail="Conversation not found")
 
     result = await db.execute(
@@ -166,6 +172,8 @@ async def send_message(
     conv = await db.get(Conversation, conversation_id)
     if not conv or user.id not in (conv.user1_id, conv.user2_id):
         raise HTTPException(status_code=404, detail="Conversation not found")
+    if await is_blocked(db, conv.user1_id, conv.user2_id):
+        raise HTTPException(status_code=403, detail="member_unavailable")
 
     message = DirectMessage(
         conversation_id=conversation_id,

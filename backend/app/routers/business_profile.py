@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.media.image_assets import build_image_media_map, public_image_key
-from app.deps import get_current_user, get_optional_user, get_optional_user_model, get_user_model, load_users, user_to_public
+from app.deps import get_current_user, get_optional_user_model, get_user_model, load_users, user_to_public
 from app.models import BusinessReview, BusinessService, BusinessView, User, Vehicle
 from app.schemas import (
     BusinessAnalyticsResponse,
@@ -21,18 +21,12 @@ from app.schemas import (
     BusinessTaggedWork,
     BusinessViewCreate,
 )
-from app.services.business_public import business_public_dict, review_stats
+from app.services.business_public import active_business, business_public_dict, review_stats
 from app.services.vehicle_brands import canonical_make
+from app.services.blocks import not_blocked
 from app.services.visibility import viewable_owner_ids
 
 router = APIRouter(prefix="/business", tags=["business-profile"])
-
-
-async def _get_active_business(db: AsyncSession, user_id: uuid.UUID) -> User:
-    user = await db.get(User, user_id)
-    if not user or user.account_type != "business" or not user.is_active:
-        raise HTTPException(status_code=404, detail="Business not found")
-    return user
 
 
 async def _business_public(db: AsyncSession, u: User) -> dict:
@@ -158,9 +152,9 @@ async def delete_service(
 async def get_business(
     user_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_optional_user),
+    viewer: User | None = Depends(get_optional_user_model),
 ):
-    user = await _get_active_business(db, user_id)
+    user = await active_business(db, user_id, viewer)
     return await _business_public(db, user)
 
 
@@ -168,9 +162,9 @@ async def get_business(
 async def list_business_services(
     user_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_optional_user),
+    viewer: User | None = Depends(get_optional_user_model),
 ):
-    await _get_active_business(db, user_id)
+    await active_business(db, user_id, viewer)
     result = await db.execute(
         select(BusinessService)
         .where(BusinessService.business_id == user_id, BusinessService.is_active.is_(True))
@@ -186,7 +180,7 @@ async def list_business_works(
     viewer: User | None = Depends(get_optional_user_model),
     _=Depends(get_current_user),
 ):
-    await _get_active_business(db, user_id)
+    await active_business(db, user_id, viewer)
     shop_id = str(user_id)
     result = await db.execute(
         select(Vehicle)
@@ -243,12 +237,14 @@ async def list_business_works(
 async def list_reviews(
     user_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_optional_user),
+    viewer: User | None = Depends(get_optional_user_model),
 ):
-    await _get_active_business(db, user_id)
+    await active_business(db, user_id, viewer)
     result = await db.execute(
         select(BusinessReview)
-        .where(BusinessReview.business_id == user_id)
+        .where(
+            BusinessReview.business_id == user_id, not_blocked(BusinessReview.reviewer_id, viewer.id if viewer else None)
+        )
         .order_by(BusinessReview.created_at.desc())
         .limit(50)
     )
@@ -277,7 +273,7 @@ async def create_review(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_user_model),
 ):
-    business = await _get_active_business(db, user_id)
+    business = await active_business(db, user_id, user)
     if business.id == user.id:
         raise HTTPException(status_code=400, detail="Cannot review your own business")
     existing = await db.scalar(
@@ -319,7 +315,7 @@ async def record_event(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_user_model),
 ):
-    await _get_active_business(db, user_id)
+    await active_business(db, user_id, user)
     if user.id == user_id:
         return {"ok": True}
     allowed = {"view", "call_click", "navigate_click", "whatsapp_click", "share_click"}

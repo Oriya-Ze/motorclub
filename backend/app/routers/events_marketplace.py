@@ -19,6 +19,7 @@ from app.schemas import (
     ProductUpdate,
     VehicleListingCreate,
 )
+from app.services.blocks import is_blocked, not_blocked
 from app.services.unused_uploads import require_stored
 from app.services.vehicle_brands import canonical_make
 
@@ -29,7 +30,7 @@ services_router = APIRouter(prefix="/services", tags=["services"])
 workshops_router = APIRouter(prefix="/workshops", tags=["workshops"])
 
 
-from app.services.business_public import business_public_dict, review_stats
+from app.services.business_public import active_business, business_public_dict, review_stats
 from app.text_search import escape_like
 
 
@@ -204,19 +205,15 @@ async def _product_response(
     )
 
 
-async def _get_active_business(db: AsyncSession, user_id: uuid.UUID) -> User:
-    user = await db.get(User, user_id)
-    if not user or user.account_type != "business" or not user.is_active:
-        raise HTTPException(status_code=404, detail="Business not found")
-    return user
-
-
 @events_router.get("", response_model=list[EventResponse])
 async def list_events(
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_optional_user),
 ):
-    result = await db.execute(select(Event).order_by(Event.event_date.asc()))
+    viewer_id = current_user.id if current_user else None
+    result = await db.execute(
+        select(Event).where(not_blocked(Event.creator_id, viewer_id)).order_by(Event.event_date.asc())
+    )
     events = result.scalars().all()
     responses = []
     for e in events:
@@ -299,7 +296,7 @@ async def join_event(
     user: User = Depends(get_user_model),
 ):
     event = await db.get(Event, event_id)
-    if not event:
+    if not event or await is_blocked(db, user.id, event.creator_id):
         raise HTTPException(status_code=404, detail="Event not found")
     if event_has_ended(event):
         raise HTTPException(status_code=400, detail="Event has ended")
@@ -378,9 +375,13 @@ async def list_products(
     skip: int = 0,
     limit: int = 24,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_optional_user),
+    viewer=Depends(get_optional_user),
 ):
-    filters = [User.is_active.is_(True), Product.listing_status == "published"]
+    filters = [
+        User.is_active.is_(True),
+        Product.listing_status == "published",
+        not_blocked(Product.business_id, viewer.id if viewer else None),
+    ]
     if category:
         filters.append(Product.category == category)
     if business_id:
@@ -444,7 +445,12 @@ async def list_saved_products(
         select(Product)
         .join(SavedProduct, SavedProduct.product_id == Product.id)
         .join(User, Product.business_id == User.id)
-        .where(SavedProduct.user_id == user.id, Product.listing_status == "published", User.is_active.is_(True))
+        .where(
+            SavedProduct.user_id == user.id,
+            Product.listing_status == "published",
+            User.is_active.is_(True),
+            not_blocked(Product.business_id, user.id),
+        )
         .order_by(SavedProduct.created_at.desc())
         .limit(200)
     )
@@ -460,7 +466,11 @@ async def save_product(
     user: User = Depends(get_user_model),
 ):
     product = await db.get(Product, product_id)
-    if not product or product.listing_status != "published":
+    if (
+        not product
+        or product.listing_status != "published"
+        or await is_blocked(db, user.id, product.business_id)
+    ):
         raise HTTPException(status_code=404, detail="Product not found")
     existing = await db.scalar(
         select(SavedProduct.id).where(SavedProduct.user_id == user.id, SavedProduct.product_id == product_id)
@@ -501,6 +511,8 @@ async def get_product(
         raise HTTPException(status_code=404, detail="Product not found")
     may_see_unpublished = user is not None and (product.business_id == user.id or user.is_admin or user.is_moderator)
     if product.listing_status != "published" and not may_see_unpublished:
+        raise HTTPException(status_code=404, detail="Product not found")
+    if not may_see_unpublished and await is_blocked(db, user.id if user else None, product.business_id):
         raise HTTPException(status_code=404, detail="Product not found")
     return await _product_response(db, product)
 
@@ -634,6 +646,7 @@ async def delete_product(
 
 def _list_businesses_query(
     *,
+    viewer=None,
     business_type: str | None,
     q: str | None,
     types: frozenset[str] | None = None,
@@ -642,6 +655,7 @@ def _list_businesses_query(
         User.account_type == "business",
         User.is_active.is_(True),
         User.business_hidden.is_(False),
+        not_blocked(User.id, viewer.id if viewer else None),
     )
     # A business shows up under every category it chose, not only its primary one.
     if types is not None:
@@ -677,9 +691,9 @@ async def list_businesses(
     business_type: str | None = None,
     q: str | None = None,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_optional_user),
+    viewer=Depends(get_optional_user),
 ):
-    result = await db.execute(_list_businesses_query(business_type=business_type, q=q))
+    result = await db.execute(_list_businesses_query(viewer=viewer, business_type=business_type, q=q))
     return [await _business_public(db, u) for u in result.scalars().all()]
 
 
@@ -687,9 +701,9 @@ async def list_businesses(
 async def get_business_listing(
     user_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_optional_user),
+    viewer: User | None = Depends(get_optional_user_model),
 ):
-    user = await _get_active_business(db, user_id)
+    user = await active_business(db, user_id, viewer)
     return await _business_public(db, user)
 
 
@@ -698,9 +712,9 @@ async def list_services(
     business_type: str | None = None,
     q: str | None = None,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_optional_user),
+    viewer=Depends(get_optional_user),
 ):
-    result = await db.execute(_list_businesses_query(business_type=business_type, q=q))
+    result = await db.execute(_list_businesses_query(viewer=viewer, business_type=business_type, q=q))
     return [await _business_public(db, u) for u in result.scalars().all()]
 
 
@@ -708,9 +722,9 @@ async def list_services(
 async def get_service(
     user_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_optional_user),
+    viewer: User | None = Depends(get_optional_user_model),
 ):
-    user = await _get_active_business(db, user_id)
+    user = await active_business(db, user_id, viewer)
     return await _business_public(db, user)
 
 
@@ -719,12 +733,13 @@ async def list_workshops(
     business_type: str | None = None,
     q: str | None = None,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_optional_user),
+    viewer=Depends(get_optional_user),
 ):
     if business_type and business_type not in WORKSHOP_BUSINESS_TYPES:
         raise HTTPException(status_code=400, detail="Invalid workshop specialty")
     result = await db.execute(
         _list_businesses_query(
+            viewer=viewer,
             business_type=business_type,
             q=q,
             types=WORKSHOP_BUSINESS_TYPES,
@@ -737,9 +752,9 @@ async def list_workshops(
 async def get_workshop(
     user_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_optional_user),
+    viewer: User | None = Depends(get_optional_user_model),
 ):
-    user = await _get_active_business(db, user_id)
+    user = await active_business(db, user_id, viewer)
     if not ({user.business_type, *(user.business_types or [])} & WORKSHOP_BUSINESS_TYPES):
         raise HTTPException(status_code=404, detail="Workshop not found")
     return await _business_public(db, user)

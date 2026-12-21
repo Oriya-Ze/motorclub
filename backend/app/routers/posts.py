@@ -13,6 +13,7 @@ from app.routers.social import create_notification
 from app.media.image_assets import build_image_media_map
 from app.media.video_assets import build_video_media_map
 from app.schemas import CommentCreate, CommentResponse, PostCreate, PostResponse
+from app.services.blocks import is_blocked, not_blocked, visible_comment
 from app.services.unused_uploads import require_stored
 
 router = APIRouter(prefix="/posts", tags=["posts"])
@@ -117,7 +118,7 @@ async def _batch_post_responses(
 
     comments_result = await db.execute(
         select(Comment.post_id, func.count())
-        .where(Comment.post_id.in_(post_ids))
+        .where(Comment.post_id.in_(post_ids), visible_comment(current_user_id))
         .group_by(Comment.post_id)
     )
     comments_map = dict(comments_result.all())
@@ -196,7 +197,7 @@ async def _post_to_response(db: AsyncSession, post: Post, current_user_id: uuid.
         select(func.count()).select_from(PostLike).where(PostLike.post_id == post.id)
     )
     comments_count = await db.scalar(
-        select(func.count()).select_from(Comment).where(Comment.post_id == post.id)
+        select(func.count()).select_from(Comment).where(Comment.post_id == post.id, visible_comment(current_user_id))
     )
     is_liked = False
     is_saved = False
@@ -357,7 +358,11 @@ async def notify_first_publication(db: AsyncSession, post: Post, author: User) -
     follower_ids = (
         await db.execute(
             select(VehicleFollower.user_id)
-            .where(VehicleFollower.vehicle_id == post.vehicle_id, VehicleFollower.user_id != author.id)
+            .where(
+                VehicleFollower.vehicle_id == post.vehicle_id,
+                VehicleFollower.user_id != author.id,
+                not_blocked(VehicleFollower.user_id, author.id),
+            )
             .limit(50)
         )
     ).scalars().all()
@@ -523,7 +528,9 @@ async def list_comments(
     _unavailable_if_hidden(post, user.id if user else None)
     await _require_viewable(db, post, user)
     result = await db.execute(
-        select(Comment).where(Comment.post_id == post_id).order_by(Comment.created_at.asc())
+        select(Comment)
+        .where(Comment.post_id == post_id, visible_comment(user.id if user else None))
+        .order_by(Comment.created_at.asc())
     )
     comments = result.scalars().all()
     responses = []
@@ -562,7 +569,7 @@ async def create_comment(
     parent_author_id: uuid.UUID | None = None
     if body.parent_id is not None:
         parent = await db.get(Comment, body.parent_id)
-        if parent is None or parent.post_id != post_id:
+        if parent is None or parent.post_id != post_id or await is_blocked(db, user.id, parent.user_id):
             raise HTTPException(status_code=404, detail="comment_not_found")
         if parent.parent_id is not None:
             # One level only: a reply cannot be replied to.
