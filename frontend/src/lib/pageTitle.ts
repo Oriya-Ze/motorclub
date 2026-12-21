@@ -22,6 +22,7 @@ const SECTIONS: [string, string][] = [
   ["/auth/forgot-password", "pageTitle.forgotPassword"],
   ["/auth/reset-password", "pageTitle.forgotPassword"],
   ["/auth/welcome", "pageTitle.welcome"],
+  ["/auth/connect", "pageTitle.connectSignIn"],
   ["/auth", "pageTitle.auth"],
   ["/admin", "pageTitle.admin"],
 ];

@@ -129,6 +129,7 @@ export default function BusinessProfilePage() {
   const [showAddVehicle, setShowAddVehicle] = useState(false);
   const [reviewRating, setReviewRating] = useState(5);
   const [reporting, setReporting] = useState(false);
+  const [reportingReview, setReportingReview] = useState<string | null>(null);
   const [blocking, setBlocking] = useState(false);
   const [reviewText, setReviewText] = useState("");
   const [reviewFormReady, setReviewFormReady] = useState(false);
@@ -426,6 +427,7 @@ export default function BusinessProfilePage() {
           onBlocked={() => navigate(`/profile/${business.id}`, { replace: true })}
         />
       )}
+      {reportingReview && <ReportDialog targetType="review" targetId={reportingReview} onClose={() => setReportingReview(null)} />}
       {reporting && userId && <ReportDialog targetType="profile" targetId={userId} onClose={() => setReporting(false)} />}
 
       <Card className="overflow-hidden rounded-2xl">
@@ -849,6 +851,20 @@ export default function BusinessProfilePage() {
                       <p className="font-medium text-sm">{review.reviewer?.full_name}</p>
                       <StarRating value={review.rating} readonly />
                     </div>
+                    {review.reviewer && review.reviewer.id !== authUser?.id && (
+                      <OverflowMenu
+                        className="-me-2 ms-auto"
+                        items={[
+                          {
+                            label: t("reports.title"),
+                            icon: Flag,
+                            onSelect: () => {
+                              if (requireAccount("report")) setReportingReview(review.id);
+                            },
+                          },
+                        ]}
+                      />
+                    )}
                   </div>
                   {review.text && <p className="text-sm text-muted-foreground">{review.text}</p>}
                 </CardContent>

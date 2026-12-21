@@ -135,6 +135,7 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
   const [showShare, setShowShare] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [reportingComment, setReportingComment] = useState<string | null>(null);
   const [blocking, setBlocking] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -293,14 +294,30 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
           </Link>
           <CommentText comment={c} returnTo={commentReturnTo} />
         </div>
-        {!c.parent_id && (
-          <button
-            type="button"
-            className="mt-0.5 px-3 py-1 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:underline"
-            onClick={() => startReply(c)}
-          >
-            {t("comments.reply")}
-          </button>
+        {(!c.parent_id || c.user_id !== user?.id) && (
+          <div className="mt-0.5 flex">
+            {!c.parent_id && (
+              <button
+                type="button"
+                className="px-3 py-1 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:underline"
+                onClick={() => startReply(c)}
+              >
+                {t("comments.reply")}
+              </button>
+            )}
+            {c.user_id !== user?.id && (
+              <button
+                type="button"
+                className="px-3 py-1 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:underline"
+                aria-label={t("reports.commentBy", { name: displayName(c.author) })}
+                onClick={() => {
+                  if (requireAccount("report")) setReportingComment(c.id);
+                }}
+              >
+                {t("reports.title")}
+              </button>
+            )}
+          </div>
         )}
       </div>
       {(c.user_id === user?.id || isAuthor) && (
@@ -597,6 +614,7 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
 
       <PostShareSheet post={post} open={showShare} onClose={() => setShowShare(false)} />
       {reporting && <ReportDialog targetType="post" targetId={post.id} onClose={() => setReporting(false)} />}
+      {reportingComment && <ReportDialog targetType="comment" targetId={reportingComment} onClose={() => setReportingComment(null)} />}
       {blocking && (
         // On the post's own page there is nothing left to show, so it closes like a deleted post.
         <BlockDialog member={post.author} onClose={() => setBlocking(false)} onBlocked={variant === "detail" ? onDeleted : undefined} />

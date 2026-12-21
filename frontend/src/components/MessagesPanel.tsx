@@ -168,6 +168,7 @@ function MessagesPanel({
   const messageInputRef = useRef<HTMLInputElement>(null);
   const [recipientQuery, setRecipientQuery] = useState("");
   const [reporting, setReporting] = useState(false);
+  const [reportingMessage, setReportingMessage] = useState<string | null>(null);
   const [blocking, setBlocking] = useState(false);
 
   useEffect(() => {
@@ -328,9 +329,19 @@ function MessagesPanel({
                               <SharedProductPreview href={productHref} onOpen={onClose} />
                             </div>
                           ) : null}
-                          <p className={cn("text-xs mt-1 px-1", isMine ? "text-end text-muted-foreground" : "text-muted-foreground")}>
-                            {formatTime(msg.created_at, i18n.language)}
-                          </p>
+                          <div className={cn("mt-1 flex items-center gap-1 px-1 text-xs text-muted-foreground", isMine && "justify-end")}>
+                            <span>{formatTime(msg.created_at, i18n.language)}</span>
+                            {!isMine && (
+                              <button
+                                type="button"
+                                className="-my-2 px-2 py-2 font-medium hover:text-foreground focus-visible:outline-none focus-visible:underline"
+                                aria-label={t("reports.message")}
+                                onClick={() => setReportingMessage(msg.id)}
+                              >
+                                {t("reports.title")}
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -409,6 +420,7 @@ function MessagesPanel({
       {reporting && activeConversation && (
         <ReportDialog targetType="profile" targetId={activeConversation.other_user.id} onClose={() => setReporting(false)} />
       )}
+      {reportingMessage && <ReportDialog targetType="message" targetId={reportingMessage} onClose={() => setReportingMessage(null)} />}
       {blocking && activeConversation && (
         <BlockDialog
           member={activeConversation.other_user}

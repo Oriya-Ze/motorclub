@@ -575,6 +575,20 @@ class BusinessUpgradeRequest(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class SignInLink(Base):
+    """A Google or Apple sign-in with another email that a member connected to their account. It stays its own user in
+    Cognito: linking it there would replace the account's email with the provider's (Apple's hidden address)."""
+
+    __tablename__ = "sign_in_links"
+    __table_args__ = (UniqueConstraint("cognito_sub", name="uq_sign_in_links_sub"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    cognito_sub: Mapped[str] = mapped_column(String(255))
+    provider: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class HiddenPost(Base):
     """A post a member hid from their own feed (offered when they report it). Others still see it."""
 

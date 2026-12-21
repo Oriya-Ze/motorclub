@@ -204,12 +204,12 @@ async def test_deleting_an_account_removes_its_google_sign_in(monkeypatch):
         fake = FakeCognito(None, by_sub=["google_1098"])
         monkeypatch.setattr(provider, "_cognito_client", lambda: fake)
         sub = str(uuid.uuid4())
-        await provider.delete_identity("person@example.com", sub)
+        await provider.delete_identity("person@example.com", [sub])
         assert ("list", f'sub = "{sub}"') in fake.calls and ("delete", "google_1098") in fake.calls
 
         fake = FakeCognito(None, by_sub=["x"])
         monkeypatch.setattr(provider, "_cognito_client", lambda: fake)
-        await provider.delete_identity("person@example.com", 'bad" or sub = "x')
+        await provider.delete_identity("person@example.com", ['bad" or sub = "x'])
         assert not any(call[0] == "list" for call in fake.calls), "a malformed sub never reaches the filter"
     await _dispose()
 
@@ -335,3 +335,105 @@ def test_apple_button_is_shown_only_when_turned_on(monkeypatch):
     assert provider.get_oauth_config()["apple_enabled"] is False
     monkeypatch.setattr(cognito_module.settings, "apple_sign_in_enabled", True)
     assert provider.get_oauth_config()["apple_enabled"] is True
+
+
+@pytest.mark.asyncio
+async def test_connecting_a_hidden_email_apple_sign_in_to_an_account(monkeypatch):
+    """"I already have an account": both sign-ins open one member, whose email stays, and both go with the account."""
+    from app.models import SignInLink
+    from app.routers import auth as auth_router
+    from app.services import account_deletion
+
+    member, other = _person("connecter"), _person("someoneelse")
+    member.cognito_sub, other.cognito_sub = str(uuid.uuid4()), str(uuid.uuid4())
+    async with get_session_factory()() as db:
+        db.add_all([member, other])
+        await db.commit()
+    claims = _apple_claims(f"x{uuid.uuid4().hex[:8]}@privaterelay.appleid.com")
+    fake = FakeCognito(None, by_sub=["signinwithapple_001.ab.02"])
+
+    def provider_for(db):
+        provider = CognitoAuthProvider(db)
+        monkeypatch.setattr(provider, "_cognito_client", lambda: fake)
+
+        async def decode(token, *_):
+            if token.startswith("expired"):
+                raise HTTPException(status_code=401, detail="Invalid Cognito token")
+            return claims
+
+        monkeypatch.setattr(provider, "_decode_access_token", decode)
+        monkeypatch.setattr(provider, "_decode_id_token", decode)
+        return provider
+
+    monkeypatch.setattr(auth_router, "get_auth_provider", provider_for)
+    monkeypatch.setattr(account_deletion, "get_auth_provider", provider_for)
+    body = {"access_token": "access-token-xxxxxxxxxxxx", "id_token": "id-token-xxxxxxxxxxxxxxxx"}
+    url = "/api/v1/auth/oauth/connect"
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            assert (await client.post(url, json=body)).status_code in (401, 403), "only for someone signed in"
+            app.dependency_overrides[get_user_model] = lambda: member
+            expired = await client.post(url, json={**body, "access_token": "expired-token-xxxxxxxxxxxx"})
+            assert expired.status_code == 400 and expired.json()["detail"] == "google_signup_expired"
+            assert (await client.post(url, json=body)).status_code == 200
+            assert (await client.post(url, json=body)).status_code == 200, "a second tap changes nothing"
+            app.dependency_overrides[get_user_model] = lambda: other
+            taken = await client.post(url, json=body)
+            assert taken.status_code == 409 and taken.json()["detail"] == "sign_in_already_used"
+        async with get_session_factory()() as db:
+            assert len((await db.execute(select(SignInLink).where(SignInLink.cognito_sub == claims["sub"]))).all()) == 1
+            provider = provider_for(db)
+            signed_in, _ = await provider._complete_auth_from_tokens({"AccessToken": "a", "IdToken": "i"}, oauth=True)
+            assert signed_in.id == member.id and signed_in.email == member.email
+            assert (await provider.verify_token("a")).id == member.id
+            # Even if someone else's account later has that address, the owner's choice stands.
+            claims["email"] = other.email
+            assert (await provider._complete_auth_from_tokens({"AccessToken": "a", "IdToken": "i"}, oauth=True))[0].id == member.id
+        async with get_session_factory()() as db:
+            fake.calls.clear()
+            await account_deletion.delete_account(db, await db.get(User, member.id))
+            listed = [call[1] for call in fake.calls if call[0] == "list"]
+            assert listed == [f'sub = "{member.cognito_sub}"', f'sub = "{claims["sub"]}"']
+            assert await db.scalar(select(SignInLink.id).where(SignInLink.cognito_sub == claims["sub"])) is None
+    finally:
+        app.dependency_overrides.pop(get_user_model, None)
+        async with get_session_factory()() as db:
+            await db.execute(delete(User).where(User.id.in_([member.id, other.id])))
+            await db.commit()
+        await _dispose()
+
+
+@pytest.mark.asyncio
+async def test_password_change_from_a_connected_sign_in(monkeypatch):
+    member = _person("pwchange")
+    member.cognito_sub = str(uuid.uuid4())
+    async with get_session_factory()() as db:
+        db.add(member)
+        await db.commit()
+    try:
+        async with get_session_factory()() as db:
+            provider = CognitoAuthProvider(db)
+            used: list[str] = []
+
+            class Client:
+                def change_password(self, PreviousPassword, ProposedPassword, AccessToken):
+                    used.append(AccessToken)
+
+            async def decode(token):
+                return {"sub": member.cognito_sub if token == "own" else "connected"}
+
+            async def revoke(_):
+                used.append("revoked")
+
+            monkeypatch.setattr(provider, "_cognito_client", Client)
+            monkeypatch.setattr(provider, "_decode_access_token", decode)
+            monkeypatch.setattr(provider, "revoke_refresh_token", revoke)
+            monkeypatch.setattr(provider, "_initiate_password_auth", lambda *_: {"AccessToken": "of-the-password", "RefreshToken": "r"})
+            await provider.change_password(member.id, "old", "new", "own")
+            await provider.change_password(member.id, "old", "new", "via-apple")
+            assert used == ["own", "of-the-password", "revoked"]
+    finally:
+        async with get_session_factory()() as db:
+            await db.execute(delete(User).where(User.id == member.id))
+            await db.commit()
+        await _dispose()

@@ -24,11 +24,14 @@ export interface AdminReportTarget {
   status?: string;
   hidden?: boolean;
   suspended?: boolean;
-  link: string;
+  /** None for messages: the staff see only the reported text. */
+  link: string | null;
 }
 
+export type AdminTextTarget = "comment" | "message" | "group_message" | "topic" | "reply" | "review";
+
 export interface AdminReportGroup {
-  target_type: "post" | "product" | "profile" | "story" | "vehicle";
+  target_type: "post" | "product" | "profile" | "story" | "vehicle" | AdminTextTarget;
   target_id: string;
   count: number;
   reasons: string[];

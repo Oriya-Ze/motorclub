@@ -8,6 +8,7 @@ import TurnstileWidget from "@/components/TurnstileWidget";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
+import { clearPendingConnect, CONNECT_PATH, readPendingConnect } from "@/lib/signInConnect";
 import type { OAuthProvider } from "@/lib/cognitoOAuth";
 import { useAuth } from "@/contexts/AuthContext";
 import { authIntent, rememberAuthNext, safeInternalNext } from "@/lib/authNext";
@@ -65,6 +66,8 @@ export default function AuthPage() {
   }, []);
 
   const nextPath = safeInternalNext(searchParams.get("next"));
+  // "I already have an account" after a first Google or Apple sign-in: signing in here connects the two.
+  const [connecting] = useState(() => (nextPath === CONNECT_PATH ? readPendingConnect() : null));
   const intent = authIntent(nextPath);
 
   useEffect(() => {
@@ -303,15 +306,31 @@ export default function AuthPage() {
               {mode === "confirm" ? t("confirmAccount") : t("welcome")}
             </h1>
             <p className="text-muted-foreground mt-2 text-sm">
-              {intent
-                ? t(`authIntent.${intent}`)
-                : mode === "confirm"
-                  ? t("confirmAccountDesc")
-                  : t("appSubtitle")}
+              {connecting
+                ? t("connectSignIn.signInFirst", { provider: connecting.provider })
+                : intent
+                  ? t(`authIntent.${intent}`)
+                  : mode === "confirm"
+                    ? t("confirmAccountDesc")
+                    : t("appSubtitle")}
             </p>
           </div>
 
-          {mode !== "confirm" && (
+          {connecting ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                clearPendingConnect();
+                rememberAuthNext(connecting.next);
+                navigate("/auth/welcome", { replace: true });
+              }}
+            >
+              {t("connectSignIn.back")}
+            </Button>
+          ) : null}
+          {mode !== "confirm" && !connecting && (
             <div className="flex bg-muted/50 rounded-xl p-1">
               <button
                 type="button"
@@ -338,10 +357,10 @@ export default function AuthPage() {
         </CardHeader>
 
         <CardContent>
-          {mode !== "confirm" && !(mode === "register" && registerStep === 2) && oauthConfig?.google_enabled && (
+          {mode !== "confirm" && !(mode === "register" && registerStep === 2) && oauthConfig?.google_enabled && !(connecting?.provider === "Google" && !oauthConfig.apple_enabled) && (
             <div className="space-y-4 mb-4">
               <div className="space-y-3">
-                {oauthConfig.apple_enabled ? (
+                {oauthConfig.apple_enabled && connecting?.provider !== "Apple" ? (
                   <Button
                     type="button"
                     variant="outline"
@@ -353,16 +372,18 @@ export default function AuthPage() {
                     {oauthLoading === "Apple" ? t("redirectingToProvider", { provider: "Apple" }) : t("continueWithApple")}
                   </Button>
                 ) : null}
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full gap-2"
-                  disabled={loading || Boolean(oauthLoading)}
-                  onClick={() => void handleProviderSignIn("Google")}
-                >
-                  <GoogleIcon />
-                  {oauthLoading === "Google" ? t("redirectingToProvider", { provider: "Google" }) : t("continueWithGoogle")}
-                </Button>
+                {connecting?.provider !== "Google" ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full gap-2"
+                    disabled={loading || Boolean(oauthLoading)}
+                    onClick={() => void handleProviderSignIn("Google")}
+                  >
+                    <GoogleIcon />
+                    {oauthLoading === "Google" ? t("redirectingToProvider", { provider: "Google" }) : t("continueWithGoogle")}
+                  </Button>
+                ) : null}
               </div>
               <div className="flex items-center gap-3">
                 <div className="h-px flex-1 bg-border" />

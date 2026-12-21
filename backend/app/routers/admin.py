@@ -6,12 +6,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.deps import is_platform_admin, require_admin, require_staff
-from app.models import BusinessUpgradeRequest, ContentReport, MediaScan, ModerationAction, Post, Product, User, Vehicle
+from app.models import BusinessUpgradeRequest, ContentReport, Forum, MediaScan, ModerationAction, Post, Product, User, Vehicle
 from app.schemas import (
     BusinessUpgradeApproveBody,
     BusinessUpgradeRejectBody,
     BusinessUpgradeRequestAdminResponse,
 )
+from app.services.reported_content import KINDS, author_id, staff_view
 from app.services.business_upgrade import approve_business_upgrade_request, reject_business_upgrade_request
 from app.text_search import escape_like
 
@@ -222,6 +223,13 @@ async def _report_target(db: AsyncSession, target_type: str, target_id: str) -> 
         target_uuid = uuid.UUID(target_id)
     except ValueError:
         return None
+    if target_type in KINDS:
+        row = await db.get(KINDS[target_type].model, target_uuid)
+        if row is None:
+            return None
+        author = await db.get(User, author_id(target_type, row))
+        view = staff_view(target_type, row)
+        return {"exists": True, "author": author.username if author else None, "image": None, **view, "text": view["text"][:600]}
     if target_type == "post":
         post = await db.get(Post, target_uuid)
         if not post:
@@ -375,6 +383,48 @@ async def delete_reported_vehicle(
     await db.commit()
     delete_media_files(orphaned)
     return {"id": str(vehicle_id), "deleted": True}
+
+
+@router.delete("/content/{target_type}/{target_id}")
+async def delete_reported_content(
+    target_type: str,
+    target_id: uuid.UUID,
+    body: dict,
+    db: AsyncSession = Depends(get_db),
+    staff: User = Depends(require_staff),
+):
+    """Remove a reported comment, message, forum topic or reply, or review. What a private message said is not copied
+    to the log."""
+    from app.services.media_cleanup import delete_media_files, unreferenced_media
+
+    if target_type not in KINDS:
+        raise HTTPException(status_code=404, detail="Target not found")
+    row = await db.get(KINDS[target_type].model, target_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Target not found")
+    reason = _required_reason(body)
+    author = await db.get(User, author_id(target_type, row))
+    if author and author.id != staff.id and is_platform_admin(author):
+        raise HTTPException(status_code=400, detail="cannot_moderate_admin")
+    db.add(
+        ModerationAction(
+            actor_id=staff.id,
+            action="delete_content",
+            target_type=target_type,
+            target_id=str(target_id),
+            reason=f"@{author.username if author else '?'}: {reason}",
+        )
+    )
+    if target_type == "topic":
+        forum = await db.get(Forum, row.forum_id)
+        if forum and forum.topics_count > 0:
+            forum.topics_count -= 1
+    media = [getattr(row, "image_url", None), getattr(row, "video_url", None)]
+    await db.delete(row)
+    orphaned = await unreferenced_media(db, media)
+    await db.commit()
+    delete_media_files(orphaned)
+    return {"id": str(target_id), "deleted": True}
 
 
 @router.post("/products/{product_id}/visibility")

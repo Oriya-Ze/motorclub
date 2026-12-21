@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import Avatar from "@/components/Avatar";
+import ReportDialog from "@/components/ReportDialog";
 import EmojiPicker, { insertEmoji } from "@/components/EmojiPicker";
 import GeneratedCover from "@/components/GeneratedCover";
 import { GroupMark } from "@/components/GroupCard";
@@ -66,6 +67,7 @@ export default function GroupDetailPage() {
   const tabParam = searchParams.get("tab");
   const tab: Tab = tabParam === "members" || tabParam === "about" ? tabParam : "chat";
   const [message, setMessage] = useState("");
+  const [reportingMessage, setReportingMessage] = useState<string | null>(null);
   const messageInputRef = useRef<HTMLInputElement>(null);
   const [showShare, setShowShare] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
@@ -391,7 +393,19 @@ export default function GroupDetailPage() {
                       <div className={cn("rounded-2xl px-4 py-2 text-sm inline-block", isMine ? "bg-primary text-primary-foreground" : "bg-muted")}>
                         <p className="user-text whitespace-pre-wrap">{msg.content}</p>
                       </div>
-                      <p className="text-xs text-muted-foreground mt-0.5">{formatTime(msg.created_at, i18n.language)}</p>
+                      <div className={cn("mt-0.5 flex items-center gap-1 text-xs text-muted-foreground", isMine && "justify-end")}>
+                        <span>{formatTime(msg.created_at, i18n.language)}</span>
+                        {!isMine && (
+                          <button
+                            type="button"
+                            className="-my-2 px-2 py-2 font-medium hover:text-foreground focus-visible:outline-none focus-visible:underline"
+                            aria-label={t("reports.messageBy", { name: displayName(msg.author) })}
+                            onClick={() => setReportingMessage(msg.id)}
+                          >
+                            {t("reports.title")}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
@@ -595,6 +609,7 @@ export default function GroupDetailPage() {
         text={t("shareGroupMessage").replace("{name}", group.name)}
         sentToastKey="groupSharedToUser"
       />
+      {reportingMessage && <ReportDialog targetType="group_message" targetId={reportingMessage} onClose={() => setReportingMessage(null)} />}
     </div>
   );
 }

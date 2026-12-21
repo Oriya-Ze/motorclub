@@ -7,9 +7,10 @@ import { Input } from "@/components/ui/Input";
 import LogoLoader from "@/components/LogoLoader";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, ApiError } from "@/lib/api";
-import { takeAuthNext } from "@/lib/authNext";
+import { rememberAuthNext, takeAuthNext } from "@/lib/authNext";
 import { lastOAuthProvider } from "@/lib/cognitoOAuth";
 import { clearPendingGoogleSignup, readPendingGoogleSignup } from "@/lib/googleSignup";
+import { CONNECT_PATH, savePendingConnect } from "@/lib/signInConnect";
 
 /**
  * After joining with Google or Apple: choose the username the community sees and accept the terms. Until this is done the
@@ -68,6 +69,13 @@ export default function AccountSetupPage() {
     }
   };
 
+  const goToExistingAccount = () => {
+    if (!pending) return;
+    savePendingConnect({ access_token: pending.access_token, id_token: pending.id_token, provider, next: takeAuthNext() });
+    rememberAuthNext(CONNECT_PATH);
+    navigate(`/auth?next=${CONNECT_PATH}`);
+  };
+
   return (
     <div className="min-h-screen gradient-bg flex items-center justify-center p-4">
       <Card className="w-full max-w-md shadow-glow">
@@ -124,6 +132,14 @@ export default function AccountSetupPage() {
               {saving ? t("accountSetup.saving") : t("accountSetup.submit")}
             </Button>
           </form>
+          {pending && !expired ? (
+            <div className="space-y-2 border-t border-border/60 pt-4 text-center">
+              <p className="text-sm text-muted-foreground">{t("accountSetup.haveAccountHint")}</p>
+              <Button type="button" variant="outline" className="w-full" disabled={saving} onClick={goToExistingAccount}>
+                {t("accountSetup.haveAccount")}
+              </Button>
+            </div>
+          ) : null}
         </CardContent>
       </Card>
     </div>

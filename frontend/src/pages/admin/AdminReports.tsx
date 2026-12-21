@@ -7,6 +7,16 @@ import type { AdminReportGroup } from "@/lib/adminTypes";
 import { mediaUrl } from "@/lib/media";
 import { AdminCard, AdminEmpty, AdminLoading, AdminSection, FilterTabs, REPORT_REASONS, ReasonAction, TARGET_LABELS, formatDateTime } from "@/pages/admin/shared";
 
+/** Text the staff can delete from here. A topic takes its replies with it. */
+const DELETE_LABELS: Partial<Record<AdminReportGroup["target_type"], string>> = {
+  comment: "מחיקת התגובה",
+  message: "מחיקת ההודעה",
+  group_message: "מחיקת ההודעה",
+  topic: "מחיקת הנושא",
+  reply: "מחיקת התשובה",
+  review: "מחיקת הביקורת",
+};
+
 type Status = "new" | "resolved" | "dismissed";
 
 export default function AdminReports() {
@@ -66,7 +76,11 @@ export default function AdminReports() {
                         {target.suspended ? " · מושעה" : ""}
                       </p>
                       {target.text && <p className="line-clamp-3 whitespace-pre-wrap">{target.text}</p>}
-                      <a className="text-primary underline" href={target.link} target="_blank" rel="noreferrer">פתיחה באפליקציה</a>
+                      {target.link ? (
+                        <a className="text-primary underline" href={target.link} target="_blank" rel="noreferrer">פתיחה באפליקציה</a>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">מוצגת רק ההודעה שדווחה, ולא שאר השיחה.</p>
+                      )}
                     </div>
                   </div>
                 ) : (
@@ -122,6 +136,18 @@ export default function AdminReports() {
                             throw new Error("המחיקה בוטלה");
                           }
                           await api.adminDeleteVehicle(group.target_id, reason);
+                          await closeAll(group, "resolved", reason);
+                        }}
+                      />
+                    )}
+                    {target && DELETE_LABELS[group.target_type] && (
+                      <ReasonAction
+                        label={DELETE_LABELS[group.target_type]!}
+                        variant="destructive"
+                        onSubmit={async (reason) => {
+                          const extra = group.target_type === "topic" ? " כל התשובות בנושא יימחקו איתו." : group.target_type === "comment" ? " גם התשובות עליה יימחקו." : "";
+                          if (!window.confirm(`למחוק?${extra} אי אפשר לבטל.`)) throw new Error("המחיקה בוטלה");
+                          await api.adminDeleteContent(group.target_type, group.target_id, reason);
                           await closeAll(group, "resolved", reason);
                         }}
                       />

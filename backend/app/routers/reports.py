@@ -9,13 +9,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.deps import get_user_model
 from app.models import ContentReport, HiddenPost, Post, Product, User, Vehicle
+from app.services.reported_content import KINDS, author_id, reportable
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
 REASONS = frozenset({"spam", "harassment", "sexual_or_violence", "impersonation", "fraud", "irrelevant"})
 # A vehicle card is reported for what it says, not for conduct: wrong details, or something that is not a vehicle.
 VEHICLE_REASONS = frozenset({"wrong_info", "irrelevant"})
-TARGET_TYPES = frozenset({"post", "profile", "product", "story", "vehicle"})
+TARGET_TYPES = frozenset({"post", "profile", "product", "story", "vehicle", *KINDS})
 OPEN_STATUSES = frozenset({"new", "reviewing"})
 
 
@@ -66,7 +67,14 @@ async def create_report(
         raise HTTPException(status_code=400, detail="Invalid target")
     if body.reason not in (VEHICLE_REASONS if body.target_type == "vehicle" else REASONS):
         raise HTTPException(status_code=400, detail="Invalid reason")
-    await _assert_target(db, body.target_type, body.target_id)
+    if body.target_type in KINDS:
+        item = await reportable(db, body.target_type, body.target_id, user)
+        if item is None:
+            raise HTTPException(status_code=404, detail="Target not found")
+        if author_id(body.target_type, item) == user.id:
+            raise HTTPException(status_code=400, detail="cannot_report_own")
+    else:
+        await _assert_target(db, body.target_type, body.target_id)
     hour_ago = datetime.now(UTC) - timedelta(hours=1)
     recent = await db.scalar(
         select(func.count()).select_from(ContentReport).where(

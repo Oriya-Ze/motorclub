@@ -19,6 +19,7 @@ from app.schemas import (
     ChangePasswordRequest,
     VerifyPasswordRequest,
     ConfirmSignUpRequest,
+    ConnectSignInRequest,
     ForgotPasswordRequest,
     LoginRequest,
     LogoutRequest,
@@ -302,6 +303,22 @@ async def account_setup(
     await db.commit()
     await db.refresh(user)
     return user_to_private(user)
+
+
+@router.post("/oauth/connect")
+async def connect_sign_in(
+    body: ConnectSignInRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_user_model),
+):
+    """"I already have an account": a new Google or Apple sign-in joins the account the person is signed in to."""
+    await enforce_rate_limit(request, "auth:oauth-connect", limit=20, window_seconds=3600)
+    provider = get_auth_provider(db)
+    if not isinstance(provider, CognitoAuthProvider):
+        raise HTTPException(status_code=501, detail="OAuth sign-in is only available with Cognito auth")
+    await provider.connect_sign_in(user.id, access_token=body.access_token, id_token=body.id_token)
+    return {"connected": True}
 
 
 @router.post("/google/complete", response_model=AuthResponse)

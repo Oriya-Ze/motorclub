@@ -15,6 +15,7 @@ const ALLOWED_ROOTS = [
   "/events",
   "/vehicles",
   "/feed",
+  "/auth/connect",
 ];
 
 export function safeInternalNext(raw: string | null | undefined): string | null {

@@ -6,6 +6,7 @@ import httpx
 from fastapi import HTTPException
 from jose import JWTError, jwt
 from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.base import AuthProvider, AuthTokens, AuthUser
@@ -18,7 +19,7 @@ from app.auth.validation import (
     validate_password_for_registration,
     validate_username,
 )
-from app.models import ProfileSettings, User
+from app.models import ProfileSettings, SignInLink, User
 from app.services.auth_lookup import resolve_login_email
 from app.services.pending_password_reset import (
     cleanup_expired_password_resets,
@@ -305,6 +306,15 @@ class CognitoAuthProvider(AuthProvider):
             await self.db.refresh(user)
         return user
 
+    async def _member_by_sub(self, cognito_sub: str) -> User | None:
+        """The member a Cognito sign-in belongs to: their own, or one they connected to their account."""
+        user = await self.db.scalar(select(User).where(User.cognito_sub == cognito_sub))
+        if user:
+            return user
+        return await self.db.scalar(
+            select(User).join(SignInLink, SignInLink.user_id == User.id).where(SignInLink.cognito_sub == cognito_sub)
+        )
+
     async def _get_or_create_user(
         self,
         cognito_sub: str,
@@ -314,8 +324,7 @@ class CognitoAuthProvider(AuthProvider):
         *,
         setup_pending: bool = False,
     ) -> User:
-        result = await self.db.execute(select(User).where(User.cognito_sub == cognito_sub))
-        user = result.scalar_one_or_none()
+        user = await self._member_by_sub(cognito_sub)
         if user:
             return await self._apply_profile_updates(user, email, username, full_name)
 
@@ -382,18 +391,19 @@ class CognitoAuthProvider(AuthProvider):
             return False
         return True
 
-    async def delete_identity(self, email: str, cognito_sub: str | None = None) -> None:
+    async def delete_identity(self, email: str, cognito_subs: list[str] | None = None) -> None:
         """Delete the password account and any Google or Apple sign-in of the member (a linked one goes with the account)."""
         self._delete_cognito_user(email)
-        if not cognito_sub or not _SUB.match(cognito_sub):
-            return
         client = self._cognito_client()
-        found = client.list_users(UserPoolId=settings.cognito_user_pool_id, Filter=f'sub = "{cognito_sub}"', Limit=5)
-        for cognito_user in found.get("Users", []):
-            try:
-                client.admin_delete_user(UserPoolId=settings.cognito_user_pool_id, Username=cognito_user["Username"])
-            except client.exceptions.UserNotFoundException:
+        for cognito_sub in cognito_subs or []:
+            if not _SUB.match(cognito_sub):
                 continue
+            found = client.list_users(UserPoolId=settings.cognito_user_pool_id, Filter=f'sub = "{cognito_sub}"', Limit=5)
+            for cognito_user in found.get("Users", []):
+                try:
+                    client.admin_delete_user(UserPoolId=settings.cognito_user_pool_id, Username=cognito_user["Username"])
+                except client.exceptions.UserNotFoundException:
+                    continue
 
     def _delete_cognito_user(self, email: str) -> None:
         client = self._cognito_client()
@@ -658,6 +668,8 @@ class CognitoAuthProvider(AuthProvider):
         email = (claims.get("email") or "").strip().lower()
         if not email:
             return
+        if await self.db.scalar(select(SignInLink.id).where(SignInLink.cognito_sub == claims.get("sub"))):
+            return  # connected to an account by its owner, whatever its email is
         client = self._cognito_client()
         try:
             native = client.admin_get_user(UserPoolId=settings.cognito_user_pool_id, Username=email)
@@ -723,7 +735,7 @@ class CognitoAuthProvider(AuthProvider):
             refresh_token=auth_result.get("RefreshToken") or auth_result.get("refresh_token"),
             expires_in=auth_result.get("ExpiresIn") or auth_result.get("expires_in"),
         )
-        if from_provider and id_token and not await self.db.scalar(select(User.id).where(User.cognito_sub == cognito_sub)):
+        if from_provider and id_token and not await self._member_by_sub(cognito_sub):
             suggestion = "" if _is_relay_email(token_email) else _suggest_username(token_email.split("@", 1)[0])
             if suggestion:
                 suggestion = await self._ensure_unique_username(suggestion)
@@ -733,6 +745,34 @@ class CognitoAuthProvider(AuthProvider):
         user = await self._get_or_create_user(cognito_sub, token_email, username, full_name)
         return self._to_auth_user(user), tokens
 
+    async def _pending_claims(self, access_token: str, id_token: str) -> dict:
+        """The claims of a Google or Apple sign-in that no member has yet, checked again from its tokens."""
+        try:
+            access_payload = await self._decode_access_token(access_token)
+            claims = await self._decode_id_token(id_token, access_token)
+        except HTTPException as exc:
+            raise HTTPException(status_code=400, detail="google_signup_expired") from exc
+        if claims.get("sub") != access_payload["sub"] or _federated_identity(claims) is None:
+            raise HTTPException(status_code=400, detail="google_signup_expired")
+        return claims
+
+    async def connect_sign_in(self, user_id: uuid.UUID, *, access_token: str, id_token: str) -> None:
+        """Connect a Google or Apple sign-in to the account the person is signed in to. Holding the tokens of both is
+        the proof that both are theirs, so the emails do not have to match (Apple may hide the address)."""
+        claims = await self._pending_claims(access_token, id_token)
+        owner = await self._member_by_sub(claims["sub"])
+        if owner:
+            if owner.id == user_id:
+                return
+            raise HTTPException(status_code=409, detail="sign_in_already_used")
+        provider = _federated_identity(claims)[0]
+        self.db.add(SignInLink(user_id=user_id, cognito_sub=claims["sub"], provider=provider[:32]))
+        try:
+            await self.db.commit()
+        except IntegrityError:
+            await self.db.rollback()  # connected a moment ago by another request
+            raise HTTPException(status_code=409, detail="sign_in_already_used") from None
+
     async def complete_google_signup(
         self, *, access_token: str, id_token: str, refresh_token: str | None, expires_in: int | None, username: str,
         full_name: str | None = None,
@@ -740,15 +780,9 @@ class CognitoAuthProvider(AuthProvider):
         """Create the member for a Google or Apple sign-in, once they chose a username and accepted the terms."""
         from app.services.auth_lookup import check_username_availability
 
-        try:
-            access_payload = await self._decode_access_token(access_token)
-            claims = await self._decode_id_token(id_token, access_token)
-        except HTTPException as exc:
-            raise HTTPException(status_code=400, detail="google_signup_expired") from exc
-        sub = access_payload["sub"]
-        if claims.get("sub") != sub or _federated_identity(claims) is None:
-            raise HTTPException(status_code=400, detail="google_signup_expired")
-        if await self.db.scalar(select(User.id).where(User.cognito_sub == sub)):
+        claims = await self._pending_claims(access_token, id_token)
+        sub = claims["sub"]
+        if await self._member_by_sub(sub):
             raise HTTPException(status_code=409, detail="account_setup_done")
         email = (claims.get("email") or "").strip().lower()
         if not email:
@@ -774,8 +808,7 @@ class CognitoAuthProvider(AuthProvider):
     async def verify_token(self, token: str) -> AuthUser:
         payload = await self._decode_access_token(token)
         cognito_sub = payload["sub"]
-        result = await self.db.execute(select(User).where(User.cognito_sub == cognito_sub))
-        user = result.scalar_one_or_none()
+        user = await self._member_by_sub(cognito_sub)
         if not user:
             raise HTTPException(status_code=401, detail="User not found")
         return self._to_auth_user(user)
@@ -822,6 +855,16 @@ class CognitoAuthProvider(AuthProvider):
             raise HTTPException(status_code=400, detail="Access token required to change password")
 
         client = self._cognito_client()
+        user = await self.db.get(User, user_id)
+        if user and (await self._decode_access_token(access_token))["sub"] != user.cognito_sub:
+            # Signed in through a connected Google or Apple: Cognito changes a password only for the user who holds it.
+            result = self._initiate_password_auth(user.email, current_password)
+            client.change_password(
+                PreviousPassword=current_password, ProposedPassword=new_password, AccessToken=result["AccessToken"]
+            )
+            if result.get("RefreshToken"):
+                await self.revoke_refresh_token(result["RefreshToken"])
+            return
         client.change_password(
             PreviousPassword=current_password,
             ProposedPassword=new_password,

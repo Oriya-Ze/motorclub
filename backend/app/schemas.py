@@ -106,6 +106,13 @@ class GoogleSignupComplete(BaseModel):
     accept_terms: bool
 
 
+class ConnectSignInRequest(BaseModel):
+    """The tokens of a first Google or Apple sign-in, from someone who already has an account and is signed in to it."""
+
+    access_token: str = Field(min_length=20, max_length=8192)
+    id_token: str = Field(min_length=20, max_length=8192)
+
+
 class AuthResponse(BaseModel):
     google_signup: GoogleSignupPending | None = None
     user: UserPrivate | None = None

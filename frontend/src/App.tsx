@@ -16,6 +16,7 @@ import { GuestPromptProvider } from "@/components/GuestPrompt";
 const AuthPage = lazy(pageLoaders.auth);
 const OAuthCallbackPage = lazy(pageLoaders.oauthCallback);
 const AccountSetupPage = lazy(pageLoaders.accountSetup);
+const ConnectSignInPage = lazy(pageLoaders.connectSignIn);
 const ForgotPasswordPage = lazy(pageLoaders.forgotPassword);
 const ResetPasswordPage = lazy(pageLoaders.resetPassword);
 const LegalPage = lazy(() => pageLoaders.legal().then((m) => ({ default: m.LegalPage })));
@@ -113,6 +114,7 @@ export default function App() {
         <Route path="/auth" element={<AuthPage />} />
         <Route path="/auth/callback" element={<OAuthCallbackPage />} />
         <Route path="/auth/welcome" element={<AccountSetupPage />} />
+        <Route path="/auth/connect" element={<ConnectSignInPage />} />
         <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
 

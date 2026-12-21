@@ -725,6 +725,10 @@ class ApiClient {
     return this.request<AuthResponse>("/auth/google/complete", { method: "POST", body: JSON.stringify(data) });
   }
 
+  connectSignIn(data: { access_token: string; id_token: string }) {
+    return this.request<{ connected: boolean }>("/auth/oauth/connect", { method: "POST", body: JSON.stringify(data) });
+  }
+
   accountSetup(data: { username: string; accept_terms: boolean }) {
     return this.request<User>("/auth/account-setup", { method: "POST", body: JSON.stringify(data) });
   }
@@ -1435,6 +1439,11 @@ class ApiClient {
     if (opts?.skip != null) params.set("skip", String(opts.skip));
     const q = params.toString() ? `?${params}` : "";
     return this.request<{ items: import("@/lib/adminTypes").AdminReportGroup[]; total: number }>(`/admin/reports${q}`);
+  }
+
+  /** A reported comment, message, forum topic or reply, or review. */
+  adminDeleteContent(targetType: string, targetId: string, reason: string) {
+    return this.request<{ deleted: boolean }>(`/admin/content/${targetType}/${targetId}`, { method: "DELETE", body: JSON.stringify({ reason }) });
   }
 
   updateReport(reportId: string, data: { status: string; reason?: string }) {

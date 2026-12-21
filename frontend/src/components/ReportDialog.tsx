@@ -11,12 +11,25 @@ const REASONS = ["spam", "harassment", "sexual_or_violence", "impersonation", "f
 /** A vehicle card is reported for its content only; the server accepts just these two. */
 const VEHICLE_REASONS = ["wrong_info", "irrelevant"] as const;
 
+export type ReportTarget =
+  | "post"
+  | "profile"
+  | "product"
+  | "story"
+  | "vehicle"
+  | "comment"
+  | "message"
+  | "group_message"
+  | "topic"
+  | "reply"
+  | "review";
+
 export default function ReportDialog({
   targetType,
   targetId,
   onClose,
 }: {
-  targetType: "post" | "profile" | "product" | "story" | "vehicle";
+  targetType: ReportTarget;
   targetId: string;
   onClose: () => void;
 }) {
@@ -120,6 +133,9 @@ export default function ReportDialog({
         </select>
         <label className="block text-sm" htmlFor="report-details">{t("reports.details")}</label>
         <textarea id="report-details" value={details} onChange={(event) => setDetails(event.target.value)} rows={3} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" />
+        {(targetType === "message" || targetType === "group_message") && (
+          <p className="text-xs text-muted-foreground">{t("reports.messageHint")}</p>
+        )}
         {isPost && (
           <label className="flex items-start gap-2 text-sm">
             <input

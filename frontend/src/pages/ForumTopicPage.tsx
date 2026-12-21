@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, CheckCircle, Send, Trash2 } from "lucide-react";
+import { ArrowRight, CheckCircle, Flag, Send, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import Avatar from "@/components/Avatar";
 import LoadError from "@/components/LoadError";
 import NotFound from "@/components/NotFound";
+import ReportDialog from "@/components/ReportDialog";
 import { Button } from "@/components/ui/Button";
 import OverflowMenu from "@/components/OverflowMenu";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -29,6 +30,10 @@ export default function ForumTopicPage() {
   const { user } = useAuth();
   const requireAccount = useRequireAccount();
   const [reply, setReply] = useState("");
+  const [reporting, setReporting] = useState<{ type: "topic" | "reply"; id: string } | null>(null);
+  const report = (type: "topic" | "reply", id: string) => {
+    if (requireAccount("report")) setReporting({ type, id });
+  };
 
   const deleteTopic = useMutation({
     mutationFn: () => api.deleteForumTopic(topicId!),
@@ -127,7 +132,12 @@ export default function ForumTopicPage() {
                 {new Date(topic.created_at).toLocaleDateString(dateLocale(i18n.language))}
               </p>
             </div>
-            {user?.id === topic.user_id && (
+            {user?.id !== topic.user_id ? (
+              <OverflowMenu
+                className="-me-2 -mt-2"
+                items={[{ label: t("reports.title"), icon: Flag, onSelect: () => report("topic", topic.id) }]}
+              />
+            ) : (
               <OverflowMenu
                 className="-me-2 -mt-2"
                 items={[
@@ -172,7 +182,12 @@ export default function ForumTopicPage() {
                     </div>
                     <p className="user-text whitespace-pre-wrap text-sm">{r.content}</p>
                   </div>
-                  {user?.id === r.user_id && (
+                  {user?.id !== r.user_id ? (
+                    <OverflowMenu
+                      className="-me-2 -mt-2"
+                      items={[{ label: t("reports.title"), icon: Flag, onSelect: () => report("reply", r.id) }]}
+                    />
+                  ) : (
                     <button
                       type="button"
                       className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -225,6 +240,7 @@ export default function ForumTopicPage() {
           )}
         </CardContent>
       </Card>
+      {reporting && <ReportDialog targetType={reporting.type} targetId={reporting.id} onClose={() => setReporting(null)} />}
     </div>
   );
 }

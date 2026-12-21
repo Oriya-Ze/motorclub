@@ -3,6 +3,7 @@ import { clearPendingGoogleSignup, readPendingGoogleSignup, savePendingGoogleSig
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, type AuthResponse, type OAuthConfig, type User } from "@/lib/api";
 import { buildCognitoLogoutUrl, markOAuthStart, type OAuthProvider } from "@/lib/cognitoOAuth";
+import { clearPendingConnect } from "@/lib/signInConnect";
 import { prefetchAppData } from "@/lib/prefetch";
 
 interface AuthContextType {
@@ -157,6 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (res.google_signup) {
       // New to MotorClub: nothing is saved until a username is chosen and the terms accepted.
       savePendingGoogleSignup(res.google_signup);
+      clearPendingConnect(); // this sign-in is new too, so it is the one waiting for an answer now
       return { user: null, signupPending: true };
     }
     clearPendingGoogleSignup();
