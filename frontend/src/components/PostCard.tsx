@@ -377,6 +377,8 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
         onKeyDown={
           isFeed
             ? (e) => {
+                // Only the card itself: a key typed in its comment field or pressed on one of its buttons is theirs.
+                if (e.target !== e.currentTarget) return;
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
                   if (hasMedia) openFullScreen();
