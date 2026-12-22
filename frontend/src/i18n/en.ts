@@ -950,6 +950,21 @@ const en = {
       home: "Back to MotorClub",
     },
   },
+  push: {
+    promptTitle: "Get notifications on your phone?",
+    promptBody: "We'll let you know when someone messages you, replies to you, tags you or follows you, and when a date for your vehicle is coming up.",
+    promptPrivacy: "The lock screen shows only who and what, never what a message says. You can choose what you get in Settings.",
+    allow: "Yes, send notifications",
+    later: "Not now",
+    settingsTitle: "Phone notifications",
+    settingsDesc: "In the MotorClub iPhone app. The bell in the app and on the site shows everything, and updates about your account from the site's team are always sent.",
+    messages: "Private messages",
+    comments: "Comments, replies and tags",
+    follows: "Followers and follow requests",
+    vehicleReminders: "Vehicle passport reminders",
+    denied: "Notifications are off in the iPhone's settings. To get them: Settings › MotorClub › Notifications.",
+    enable: "Turn on notifications on this phone",
+  },
   notifications: {
     vehicleReminder: {
       test: "{{name}}: vehicle licence (test) valid until {{date}}",

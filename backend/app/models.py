@@ -81,6 +81,11 @@ class ProfileSettings(Base):
     event_notifications: Mapped[bool] = mapped_column(Boolean, default=True)
     email_notifications: Mapped[bool] = mapped_column(Boolean, default=True)
     vehicle_reminder_emails: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    # Push to the member's phones (app/services/push.py). The notifications page shows everything either way.
+    push_messages: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    push_comments: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    push_follows: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    push_vehicle_reminders: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     theme: Mapped[str] = mapped_column(String(10), default="dark")
     language: Mapped[str] = mapped_column(String(5), default="he")
 
@@ -646,6 +651,19 @@ class Notification(Base):
     link: Mapped[str | None] = mapped_column(String(500), nullable=True)
     is_read: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PushDevice(Base):
+    """A phone signed in to the app that may receive pushes. Removed when the member signs out of it, and by Apple's answer
+    when the app was deleted. A token moves to whoever signed in last on that phone."""
+
+    __tablename__ = "push_devices"
+
+    token: Mapped[str] = mapped_column(String(200), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    platform: Mapped[str] = mapped_column(String(10), default="ios")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class Story(Base):

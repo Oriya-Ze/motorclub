@@ -19,7 +19,7 @@ type LegalContent = {
 export const legalContent: Record<"he" | "en", LegalContent> = {
   he: {
     privacy: {
-      lastUpdated: "21 בדצמבר 2026",
+      lastUpdated: "22 בדצמבר 2026",
       intro:
         "MotorClub IL (\"האפליקציה\", \"אנחנו\") מכבדת את פרטיות המשתמשים. מדיניות זו מסבירה אילו נתונים אנו אוספים, כיצד אנו משתמשים בהם, ומהן זכויותיך.",
       sections: [
@@ -50,6 +50,14 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
             "אם בחרת לשמור את מספר הרישוי של כלי, הוא נשמר מוצפן ורק אתה רואה אותו. אנו משתמשים בו כדי לבדוק במאגרים הציבוריים של משרד התחבורה (data.gov.il) את תוקף רישיון הרכב, את תאריך הטסט האחרון ואם יש ריקול פתוח, בהוספה ואחר כך פעם בחודש. המספר נשלח רק לחיפוש במאגרים האלה. אפשר להסיר אותו בכל עת בעמוד הכלי, והוא נמחק עם הכלי ועם החשבון.",
             "תאריכי ביטוח ומסמכים שהעלית לדרכון (רישיון רכב, פוליסה, קבלות) פרטיים: רק אתה יכול לראות ולפתוח אותם. הם לא נבדקים אוטומטית, לא מוצגים לאחרים, ונמחקים עם הכלי או עם החשבון.",
             "תזכורות לטסט, לביטוח ולריקולים נשלחות באפליקציה ובדוא\"ל, לכל היותר הודעת דוא\"ל אחת בשבוע. אפשר לכבות את הדוא\"ל בהגדרות או בקישור שבכל הודעה.",
+          ],
+        },
+        {
+          title: "התראות לטלפון",
+          paragraphs: [
+            "באפליקציית MotorClub לאייפון אפשר לקבל התראות לטלפון, רק אחרי שאישרת אותן. לשם כך אנו שומרים את המזהה ש־Apple נותנת לאפליקציה בטלפון שלך (device token) ומקשרים אותו לחשבון. המזהה הזה לא מזהה אותך מחוץ ל־MotorClub.",
+            "ההתראות נשלחות דרך שירות ההתראות של Apple (Apple Push Notification service). Apple מקבלת את המזהה ואת הטקסט שמופיע במסך הנעילה: מי ומה, למשל «דני הגיב לפוסט שלך», ובתזכורות לרכב גם שם הרכב והמועד. תוכן של הודעות פרטיות, תגובות ופוסטים לא נשלח בהתראה.",
+            "בהגדרות › העדפות אפשר לבחור אילו התראות לקבל, ובהגדרות של האייפון אפשר לכבות את כולן. כשמתנתקים מהאפליקציה בטלפון, המזהה נמחק מהחשבון. הוא נמחק גם במחיקת החשבון, וכש־Apple מודיעה שהאפליקציה הוסרה מהטלפון.",
           ],
         },
         {
@@ -178,7 +186,7 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
   },
   en: {
     privacy: {
-      lastUpdated: "December 21, 2026",
+      lastUpdated: "December 22, 2026",
       intro:
         "MotorClub IL (\"the App\", \"we\") respects your privacy. This policy explains what data we collect, how we use it, and your rights.",
       sections: [
@@ -209,6 +217,14 @@ export const legalContent: Record<"he" | "en", LegalContent> = {
             "If you choose to keep a vehicle's licence plate, it is stored encrypted and only you can see it. We use it to look up, in the Ministry of Transport's public registries (data.gov.il), the vehicle licence's expiry, the last test date and any open recall: when you add it, and then once a month. The plate is sent only to search those registries. You can remove it at any time on the vehicle's page, and it is deleted with the vehicle and with your account.",
             "Insurance dates and documents you add to the passport (vehicle licence, policy, receipts) are private: only you can see and open them. They are not scanned automatically, not shown to others, and are deleted with the vehicle or your account.",
             "Reminders for the test, insurance and recalls arrive in the app and by email, at most one email a week. You can turn the emails off in settings or through the link in every email.",
+          ],
+        },
+        {
+          title: "Phone notifications",
+          paragraphs: [
+            "In the MotorClub iPhone app you can receive notifications on your phone, only after you allow them. For this we keep the identifier Apple gives the app on your phone (device token) and link it to your account. It does not identify you outside MotorClub.",
+            "Notifications are sent through Apple's notification service (Apple Push Notification service). Apple receives the identifier and the text shown on the lock screen: who and what, for example \"Dani commented on your post\", and for vehicle reminders also the vehicle's name and the date. The content of private messages, comments and posts is not sent in a notification.",
+            "In Settings › Preferences you can choose which notifications you get, and in the iPhone's settings you can turn them all off. When you sign out of the app on the phone, the identifier is removed from your account. It is also removed when the account is deleted, and when Apple reports that the app was removed from the phone.",
           ],
         },
         {

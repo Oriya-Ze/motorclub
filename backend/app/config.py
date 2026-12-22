@@ -70,6 +70,15 @@ class Settings(BaseSettings):
     # Production reads it from Secrets Manager (VEHICLE_DATA_KEY_SECRET_ARN); locally a fixed dev key is used.
     vehicle_data_key: str = ""
     vehicle_data_key_secret_arn: str = ""
+    # Pushes to the iPhone app (app/services/push.py), sent straight to Apple. Production reads the key from Secrets
+    # Manager (APNS_SECRET_ARN, JSON with key_id, team_id and private_key); without one nothing is sent.
+    apns_secret_arn: str = ""
+    apns_key_id: str = ""
+    apns_team_id: str = ""
+    apns_private_key: str = ""
+    # TestFlight and the App Store use Apple's production service; a build run from Xcode uses api.sandbox.push.apple.com.
+    apns_host: str = "api.push.apple.com"
+    apns_topic: str = "il.co.motorclub.app"
 
     @field_validator("environment")
     @classmethod

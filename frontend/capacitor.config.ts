@@ -14,6 +14,8 @@ const config: CapacitorConfig = {
   plugins: {
     // The page shrinks above the keyboard, so message and comment fields stay in view.
     Keyboard: { resize: "native" },
+    // A push that arrives while the app is open shows as a banner too, and stays in the notification centre.
+    PushNotifications: { presentationOptions: ["banner", "list", "sound"] },
   },
 };
 

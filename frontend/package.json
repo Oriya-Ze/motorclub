@@ -13,6 +13,7 @@
   "dependencies": {
     "@capacitor/core": "9.2.0",
     "@capacitor/keyboard": "9.0.0",
+    "@capacitor/push-notifications": "9.0.3",
     "@tanstack/react-query": "^5.62.8",
     "clsx": "^2.1.1",
     "i18next": "^27.2.15",

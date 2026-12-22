@@ -21,11 +21,39 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useImageCropUpload } from "@/hooks/useImageCropUpload";
 import { APP_LANGUAGES, LANGUAGE_LABEL_KEYS, switchAppLanguage, type AppLanguage } from "@/i18n";
 import { api } from "@/lib/api";
+import { IS_APP } from "@/lib/appShell";
 import type { BusinessUpgradeFormData } from "@/lib/businessTypes";
 import { applyTheme, type Theme } from "@/lib/theme";
 import { cn, displayName, formatHandle } from "@/lib/utils";
 
 type SettingsTab = "profile" | "preferences" | "business" | "account" | "admin";
+
+/** In the app: whether this phone can receive them at all, which only iOS's own settings can change once refused. */
+function PhonePushStatus() {
+  const { t } = useTranslation();
+  const [state, setState] = useState<"granted" | "denied" | "ask" | null>(null);
+  useEffect(() => {
+    let gone = false;
+    void import("@/lib/pushNotifications")
+      .then((push) => push.pushState())
+      .then((next) => !gone && setState(next))
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+    };
+  }, []);
+  if (state === "denied") return <p role="note" className="my-2 rounded-xl border border-border p-3 text-sm">{t("push.denied")}</p>;
+  if (state !== "ask") return null;
+  const enable = async () => {
+    const push = await import("@/lib/pushNotifications");
+    setState(await push.allowPushes());
+  };
+  return (
+    <Button type="button" variant="outline" className="my-2 w-full" onClick={() => void enable()}>
+      {t("push.enable")}
+    </Button>
+  );
+}
 
 function Toggle({
   checked,
@@ -351,10 +379,13 @@ export default function SettingsPage() {
                       <Bell className="w-4 h-4 text-primary" />
                       <h3 className="font-semibold">{t("notifications.title")}</h3>
                     </div>
-                    <Toggle label={t("postNotifications")} checked={settings.post_notifications} onChange={(v) => handleToggle("post_notifications", v)} />
-                    <Toggle label={t("commentNotifications")} checked={settings.comment_notifications} onChange={(v) => handleToggle("comment_notifications", v)} />
-                    <Toggle label={t("eventNotifications")} checked={settings.event_notifications} onChange={(v) => handleToggle("event_notifications", v)} description={t("settingsEventNotificationsDesc")} />
-                    <Toggle label={t("emailNotifications")} checked={settings.email_notifications} onChange={(v) => handleToggle("email_notifications", v)} description={t("settingsEmailNotificationsDesc")} />
+                    <h4 className="text-sm font-semibold">{t("push.settingsTitle")}</h4>
+                    <p className="mb-1 text-xs text-muted-foreground">{t("push.settingsDesc")}</p>
+                    {IS_APP && <PhonePushStatus />}
+                    <Toggle label={t("push.messages")} checked={settings.push_messages !== false} onChange={(v) => handleToggle("push_messages", v)} />
+                    <Toggle label={t("push.comments")} checked={settings.push_comments !== false} onChange={(v) => handleToggle("push_comments", v)} />
+                    <Toggle label={t("push.follows")} checked={settings.push_follows !== false} onChange={(v) => handleToggle("push_follows", v)} />
+                    <Toggle label={t("push.vehicleReminders")} checked={settings.push_vehicle_reminders !== false} onChange={(v) => handleToggle("push_vehicle_reminders", v)} />
                     <Toggle label={t("passport.reminderEmails")} checked={settings.vehicle_reminder_emails !== false} onChange={(v) => handleToggle("vehicle_reminder_emails", v)} description={t("passport.reminderEmailsDesc")} />
                   </CardContent>
                 </Card>
@@ -465,8 +496,7 @@ export default function SettingsPage() {
                     size="sm"
                     onClick={() => {
                       // A full load of the home page: no bounce to the login screen, and nothing from the session stays in memory.
-                      logout();
-                      window.location.replace("/");
+                      void logout().then(() => window.location.replace("/"));
                     }}
                   >
                     {t("logout")}

@@ -100,7 +100,7 @@ export default function DeleteAccountPage() {
   const remove = useMutation({
     mutationFn: () => api.deleteAccount(code),
     onSuccess: () => {
-      logout();
+      void logout();
       toast.success(t("accountDeletion.done"));
       // A full load: nothing from the deleted session stays in memory.
       window.setTimeout(() => window.location.replace("/"), 600);

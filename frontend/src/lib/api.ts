@@ -739,6 +739,19 @@ class ApiClient {
     });
   }
 
+  /** The iPhone app: this phone may receive pushes for the signed-in member (backend: app/services/push.py). */
+  registerPushDevice(token: string) {
+    return this.request<{ registered: boolean }>("/users/me/push-devices", {
+      method: "PUT",
+      body: JSON.stringify({ token, platform: "ios" }),
+    });
+  }
+
+  /** Signing out of the app: this phone stops receiving the member's pushes. */
+  removePushDevice(token: string) {
+    return this.request<{ removed: boolean }>(`/users/me/push-devices/${encodeURIComponent(token)}`, { method: "DELETE" });
+  }
+
   /** The iPhone app: the code back into a session. */
   exchangeAppSignInCode(data: { code: string; verifier: string }) {
     return this.request<AuthResponse>("/auth/app/exchange", { method: "POST", body: JSON.stringify(data) });
@@ -1699,6 +1712,10 @@ class ApiClient {
       comment_notifications: boolean;
       event_notifications: boolean;
       email_notifications: boolean;
+      push_messages?: boolean;
+      push_comments?: boolean;
+      push_follows?: boolean;
+      push_vehicle_reminders?: boolean;
       vehicle_reminder_emails: boolean;
     }>("/users/me/settings");
   }

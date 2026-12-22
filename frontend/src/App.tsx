@@ -13,7 +13,10 @@ import LogoLoader, { PageLoader } from "@/components/LogoLoader";
 import RouteTitle from "@/components/RouteTitle";
 import ScrollToTop from "@/components/ScrollToTop";
 import { GuestPromptProvider } from "@/components/GuestPrompt";
+import { IS_APP } from "@/lib/appShell";
 
+// The iPhone app's pushes. A constant per build, so the website's files never include the plugin.
+const AppPush = IS_APP ? lazy(() => import("@/components/AppPush")) : null;
 const AuthPage = lazy(pageLoaders.auth);
 const AppSignInStart = lazy(() => pageLoaders.appSignIn().then((m) => ({ default: m.AppSignInStart })));
 const AppSignInDone = lazy(() => pageLoaders.appSignIn().then((m) => ({ default: m.AppSignInDone })));
@@ -121,6 +124,7 @@ export default function App() {
       <Suspense fallback={<LogoLoader fullScreen />}>
       <AccountSetupGate />
       <AppSignInGate />
+      {AppPush && <AppPush />}
       <RouteTitle />
       <ScrollToTop />
       <Routes>

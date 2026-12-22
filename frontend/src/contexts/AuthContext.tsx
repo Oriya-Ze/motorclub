@@ -31,7 +31,7 @@ interface AuthContextType {
   }) => Promise<AuthResponse>;
   confirmSignUp: (data: { email: string; code: string; password: string }) => Promise<void>;
   resendConfirmation: (email: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
 
@@ -213,7 +213,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await api.resendConfirmation(email);
   };
 
-  const logout = () => {
+  const logout = async () => {
+    if (IS_APP) {
+      // The server forgets this phone for the account while the session still lets it ask. A page load right
+      // after sign-out would cut that request off, so it is awaited, but never for more than 3 seconds.
+      const forget = import("@/lib/pushNotifications").then((push) => push.forgetThisPhone());
+      await Promise.race([forget.catch(() => undefined), new Promise((done) => window.setTimeout(done, 3000))]);
+    }
     void api.logoutSession();
     setUser(null);
     cacheUser(null);

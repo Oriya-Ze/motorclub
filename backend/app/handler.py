@@ -25,10 +25,12 @@ INTERNAL_TASKS = {
     "feed_sync": "/api/v1/internal/feeds/sync",
     # Uploads nobody published (app/services/unused_uploads.py): hourly. With "dry_run": true it only reports.
     "unused_uploads": "/api/v1/internal/media/unused",
+    # Pushes to the iPhone app (app/services/push.py): invoked asynchronously by the API itself, with notification ids.
+    "push": "/api/v1/internal/push/send",
 }
 
 
-def _internal_event(task: str, path: str, query: str = "") -> dict:
+def _internal_event(task: str, path: str, query: str = "", ids: list | None = None) -> dict:
     return {
         "version": "2.0",
         "routeKey": f"POST {path}",
@@ -39,11 +41,13 @@ def _internal_event(task: str, path: str, query: str = "") -> dict:
         "body": "",
         "isBase64Encoded": False,
         "motorclub_internal": task,
+        "motorclub_ids": ids or [],
     }
 
 
 def handler(event, context):
     task = event.get("motorclub_task") if isinstance(event, dict) else None
     if task in INTERNAL_TASKS:
-        event = _internal_event(task, INTERNAL_TASKS[task], "dry_run=true" if event.get("dry_run") is True else "")
+        ids = event.get("ids") if isinstance(event.get("ids"), list) else None
+        event = _internal_event(task, INTERNAL_TASKS[task], "dry_run=true" if event.get("dry_run") is True else "", ids)
     return _asgi(event, context)

@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, Field
@@ -497,6 +498,10 @@ class SettingsUpdate(BaseModel):
     event_notifications: bool | None = None
     email_notifications: bool | None = None
     vehicle_reminder_emails: bool | None = None
+    push_messages: bool | None = None
+    push_comments: bool | None = None
+    push_follows: bool | None = None
+    push_vehicle_reminders: bool | None = None
     theme: str | None = None
     language: str | None = None
 
@@ -510,10 +515,20 @@ class SettingsResponse(BaseModel):
     event_notifications: bool
     email_notifications: bool
     vehicle_reminder_emails: bool = True
+    push_messages: bool = True
+    push_comments: bool = True
+    push_follows: bool = True
+    push_vehicle_reminders: bool = True
     theme: str
     language: str
 
     model_config = {"from_attributes": True}
+
+
+class PushDeviceRequest(BaseModel):
+    # APNs device tokens are 64 hex characters today; Apple says not to rely on the length.
+    token: str = Field(min_length=32, max_length=200, pattern=r"^[0-9a-fA-F]+$")
+    platform: Literal["ios"] = "ios"
 
 
 class MessageResponse(BaseModel):

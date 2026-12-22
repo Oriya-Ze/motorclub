@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Compass, Home, Plus, ShoppingBag, User } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { NavLink, useLocation } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 import { prefetchRoute } from "@/lib/prefetch";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +29,10 @@ export default function BottomNav({ onCreate }: { onCreate: () => void }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { pathname } = useLocation();
+  const { user } = useAuth();
+  // A business account's own profile is its business page, under /services/ like the shop's businesses.
+  const ownPage = user ? `/services/${user.id}` : null;
+  const onOwnPage = ownPage !== null && (pathname === ownPage || pathname.startsWith(`${ownPage}/`));
 
   const item = ({ to, icon: Icon, labelKey, end, alsoActive }: NavItem) => (
     <NavLink
@@ -36,7 +41,8 @@ export default function BottomNav({ onCreate }: { onCreate: () => void }) {
       end={end}
       onTouchStart={() => prefetchRoute(queryClient, to)}
       className={({ isActive }) => {
-        const active = isActive || (alsoActive?.some((prefix) => pathname === prefix || pathname.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`)) ?? false);
+        const listed = alsoActive?.some((prefix) => pathname === prefix || pathname.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`)) ?? false;
+        const active = to === "/profile" ? isActive || listed || onOwnPage : isActive || (listed && !onOwnPage);
         return cn(
           "flex flex-1 flex-col items-center justify-center gap-0.5 min-h-[48px] min-w-[44px] rounded-2xl transition-colors",
           active ? "text-primary" : "text-foreground/75 hover:text-foreground",
