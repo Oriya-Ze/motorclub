@@ -106,6 +106,8 @@ jobs:
           name: frontend-dist
           path: frontend/dist
           retention-days: 7
+          # The iPhone app's link file lives in .well-known, which artifacts leave out unless told.
+          include-hidden-files: true
 
   api-image:
     name: API image
