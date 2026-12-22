@@ -88,10 +88,13 @@ export default function ForumTopicsPage() {
             {forum ? forumName(forum, i18n.language) : t("topics")}
           </h1>
         </div>
-        <Button size="sm" className="h-11 w-full gap-1.5 shrink-0 sm:h-9 sm:w-auto" onClick={() => requireAccount("topic") && setShowCreate(true)}>
-          <Plus className="w-4 h-4" />
-          {t("createTopic")}
-        </Button>
+        {/* An empty forum offers «open a topic» once, in the middle of the page. */}
+        {topics.length > 0 && (
+          <Button size="sm" className="h-11 w-full gap-1.5 shrink-0 sm:h-9 sm:w-auto" onClick={() => requireAccount("topic") && setShowCreate(true)}>
+            <Plus className="w-4 h-4" />
+            {t("createTopic")}
+          </Button>
+        )}
       </div>
 
       {forum && forumDescription(forum, i18n.language) && (

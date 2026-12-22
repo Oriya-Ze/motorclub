@@ -294,7 +294,7 @@ export default function SettingsPage() {
                         </span>
                       </div>
                       <Link to="/profile" className="shrink-0 mx-auto sm:mx-0 sm:mb-1">
-                        <Button variant="outline" size="sm">{t("profile.nav")}</Button>
+                        <Button variant="outline" size="sm">{t("workshops.viewProfile")}</Button>
                       </Link>
                     </div>
 

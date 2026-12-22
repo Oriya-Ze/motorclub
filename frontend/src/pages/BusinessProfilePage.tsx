@@ -39,6 +39,7 @@ import VehiclePlaceholder from "@/components/VehiclePlaceholder";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import { useMessagesPanelOptional } from "@/components/MessagesPanel";
 import { Button } from "@/components/ui/Button";
+import WhatsAppIcon from "@/components/WhatsAppIcon";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { ProfileSkeleton, PostSkeleton } from "@/components/Skeleton";
@@ -528,8 +529,8 @@ export default function BusinessProfilePage() {
               </div>
             )}
             {phone && (
-              <ActionIcon href={whatsappUrl(phone)} onClick={() => trackEvent("whatsapp_click")} label="WhatsApp">
-                <MessageCircle className="h-4 w-4" />
+              <ActionIcon href={whatsappUrl(phone)} onClick={() => trackEvent("whatsapp_click")} label="WhatsApp" className="text-[#25D366] hover:text-[#25D366]">
+                <WhatsAppIcon className="h-[18px] w-[18px]" />
               </ActionIcon>
             )}
             <ActionIcon onClick={() => void handleShare()} label={t("businessProfile.share")}>
