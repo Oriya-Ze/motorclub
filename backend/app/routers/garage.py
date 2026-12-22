@@ -10,7 +10,7 @@ from app.deps import get_optional_user_model, get_user_model, load_users, user_t
 from app.media.image_assets import image_media_for_keys
 from app.media.video_assets import build_video_media_map
 from app.models import Post, Product, User, Vehicle, VehicleFollower
-from app.routers.social import create_notification
+from app.routers.social import create_notification, withdraw_notification
 from app.schemas import (
     PostResponse,
     VehicleCreate,
@@ -551,12 +551,13 @@ async def unfollow_vehicle(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_user_model),
 ):
-    vehicle, _owner = await _visible_vehicle(db, vehicle_id, user)
+    vehicle, owner = await _visible_vehicle(db, vehicle_id, user)
     existing = await db.scalar(
         select(VehicleFollower).where(VehicleFollower.vehicle_id == vehicle.id, VehicleFollower.user_id == user.id)
     )
     if existing:
         await db.delete(existing)
+        await withdraw_notification(db, owner.id, user.id, ("vehicle_follow",), f"/vehicles/{vehicle.id}")
         await db.commit()
     count = await db.scalar(
         select(func.count()).select_from(VehicleFollower).where(VehicleFollower.vehicle_id == vehicle.id)

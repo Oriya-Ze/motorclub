@@ -1422,6 +1422,8 @@ const en = {
     works: "Work",
     noWorks: "No tagged cars yet",
     worksHint: "When an owner tags this business on a mod, it shows up here",
+    vehicles: "Vehicles",
+    noVehicles: "This business has no vehicles yet",
     writeReview: "Write a review",
     reviewPlaceholder: "Share your experience...",
     submitReview: "Submit review",

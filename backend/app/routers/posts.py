@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.deps import get_optional_user, get_optional_user_model, get_user_model, load_users, user_to_public
 from app.models import Comment, Post, PostLike, SavedPost, User, Vehicle, VehicleFollower
-from app.routers.social import create_notification
+from app.routers.social import create_notification, withdraw_notification
 from app.media.image_assets import build_image_media_map
 from app.media.video_assets import build_video_media_map
 from app.schemas import CommentCreate, CommentResponse, PostCreate, PostResponse
@@ -479,6 +479,7 @@ async def toggle_like(
     )
     if existing:
         await db.delete(existing)
+        await withdraw_notification(db, post.user_id, user.id, ("like",), f"/posts/{post_id}")
         await db.commit()
         return {"liked": False}
 

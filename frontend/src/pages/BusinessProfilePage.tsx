@@ -169,9 +169,7 @@ export default function BusinessProfilePage() {
 
   useEffect(() => {
     const requested = searchParams.get("tab");
-    // The business's vehicles and its tagged works share one tab.
-    if (requested === "garage") setTab("works");
-    else if (requested === "posts" || requested === "products" || requested === "services" || requested === "works" || requested === "reviews") {
+    if (requested === "posts" || requested === "products" || requested === "services" || requested === "works" || requested === "garage" || requested === "reviews") {
       setTab(requested);
     }
     if (requested === "saved" && isOwn) setTab("saved");
@@ -180,7 +178,7 @@ export default function BusinessProfilePage() {
   const { data: garage = [], isLoading: garageLoading, isError: garageFailed, refetch: refetchGarage } = useQuery({
     queryKey: ["garage", userId],
     queryFn: () => (isOwn ? api.getMyGarage() : api.getUserGarage(userId!)),
-    enabled: Boolean(userId) && tab === "works",
+    enabled: Boolean(userId) && tab === "garage",
   });
 
   // The same published products the shop shows for this business.
@@ -349,12 +347,13 @@ export default function BusinessProfilePage() {
     setJumpToReview(true);
   };
 
-  // Five tabs that fit a phone: the business's vehicles join its tagged works.
+  // Works are members' vehicles tagged with the business; vehicles are the business's own. The bar scrolls on a phone.
   const tabs: { id: Tab; label: string }[] = [
     { id: "posts", label: t("workshops.posts") },
     { id: "products", label: t("businessProfile.products") },
     { id: "services", label: t("businessProfile.services") },
     { id: "works", label: t("businessProfile.works") },
+    { id: "garage", label: t("businessProfile.vehicles") },
     { id: "reviews", label: t("businessProfile.reviews") },
     ...(isOwn ? [{ id: "saved" as Tab, label: t("savedPosts") }] : []),
   ];
@@ -363,7 +362,8 @@ export default function BusinessProfilePage() {
     tab === "posts" ? postList.isPending
     : tab === "products" ? productList.isPending && !isOwn
     : tab === "services" ? servicesLoading
-    : tab === "works" ? worksLoading || garageLoading
+    : tab === "works" ? worksLoading
+    : tab === "garage" ? garageLoading
     : tab === "saved" ? savedLoading || savedProductsLoading
     : reviewsLoading;
 
@@ -375,7 +375,8 @@ export default function BusinessProfilePage() {
     tab === "posts" ? (postList.isError && posts.length === 0 ? [postList.refetch] : [])
     : tab === "products" ? (!isOwn && productList.isError && businessProducts.length === 0 ? [productList.refetch] : [])
     : tab === "services" ? (servicesFailed && services.length === 0 ? [refetchServices] : [])
-    : tab === "works" ? [...(worksFailed && works.length === 0 ? [refetchWorks] : []), ...(garageFailed && garage.length === 0 ? [refetchGarage] : [])]
+    : tab === "works" ? (worksFailed && works.length === 0 ? [refetchWorks] : [])
+    : tab === "garage" ? (garageFailed && garage.length === 0 ? [refetchGarage] : [])
     : tab === "saved" ? [...(savedPostsFailed ? [refetchSavedPosts] : []), ...(savedProductsFailed ? [refetchSavedProducts] : [])]
     : reviewsFailed && reviews.length === 0 ? [refetchReviews] : [];
 
@@ -727,46 +728,43 @@ export default function BusinessProfilePage() {
         )}
         </div>
       ) : tab === "works" ? (
-        <div className="space-y-5">
-          {works.length === 0 && garage.length === 0 && !showAddVehicle ? (
-            <div className="text-center py-12 text-muted-foreground rounded-2xl border border-dashed border-border/60 px-4">
-              <p>{t("businessProfile.noWorks")}</p>
-              <p className="text-xs mt-2">{t("businessProfile.worksHint")}</p>
+        works.length === 0 ? (
+          <div className="text-center py-12 text-muted-foreground rounded-2xl border border-dashed border-border/60 px-4">
+            <p>{t("businessProfile.noWorks")}</p>
+            <p className="text-xs mt-2">{t("businessProfile.worksHint")}</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            {works.map((work) => (
+              <WorkCard key={work.vehicle_id} work={work} />
+            ))}
+          </div>
+        )
+      ) : tab === "garage" ? (
+        <section aria-label={t("businessPage.vehicles")} className="space-y-3">
+          {isOwn && (
+            <div className="flex justify-end">
+              <Button size="sm" variant="outline" onClick={() => setShowAddVehicle((open) => !open)}>
+                <Plus className="w-4 h-4" aria-hidden />
+                {t("garage.add")}
+              </Button>
             </div>
-          ) : null}
-          {works.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              {works.map((work) => (
-                <WorkCard key={work.vehicle_id} work={work} />
+          )}
+          {isOwn && showAddVehicle && (
+            <AddVehicleForm existingCount={garage.length} onCreated={() => setShowAddVehicle(false)} onClose={() => setShowAddVehicle(false)} />
+          )}
+          {garage.length > 0 ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {garage.map((vehicle: Vehicle) => (
+                <VehicleCard key={vehicle.id} vehicle={vehicle} showPrimary={isOwn} />
               ))}
             </div>
+          ) : showAddVehicle ? null : (
+            <div className="text-center py-12 text-muted-foreground rounded-2xl border border-dashed border-border/60 px-4">
+              {isOwn ? t("garage.emptyDesc") : t("businessProfile.noVehicles")}
+            </div>
           )}
-          {(garage.length > 0 || isOwn) && (
-            <section aria-labelledby="business-vehicles" className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h2 id="business-vehicles" className="text-base font-black">{t("businessPage.vehicles")}</h2>
-                {isOwn && (
-                  <Button size="sm" variant="outline" onClick={() => setShowAddVehicle((open) => !open)}>
-                    <Plus className="w-4 h-4" aria-hidden />
-                    {t("garage.add")}
-                  </Button>
-                )}
-              </div>
-              {isOwn && showAddVehicle && (
-                <AddVehicleForm existingCount={garage.length} onCreated={() => setShowAddVehicle(false)} onClose={() => setShowAddVehicle(false)} />
-              )}
-              {garage.length > 0 ? (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {garage.map((vehicle: Vehicle) => (
-                    <VehicleCard key={vehicle.id} vehicle={vehicle} showPrimary={isOwn} />
-                  ))}
-                </div>
-              ) : isOwn && !showAddVehicle ? (
-                <p className="text-sm text-muted-foreground">{t("garage.emptyDesc")}</p>
-              ) : null}
-            </section>
-          )}
-        </div>
+        </section>
       ) : tab === "services" ? (
         <div className="space-y-3">
         {isOwn && (

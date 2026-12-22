@@ -8,7 +8,7 @@ from app.business_types import check_business_entity, chosen_business_types, is_
 from app.database import get_db
 from app.deps import get_current_user, get_optional_user, get_optional_user_model, get_user_model, load_users, user_to_private, user_to_public
 from app.models import BusinessUpgradeRequest, Follower, Post, ProfileSettings, User
-from app.routers.social import create_notification
+from app.routers.social import create_notification, withdraw_notification
 from app.schemas import (
     AccountDeleteRequest,
     BusinessUpgradeRequestCreate,
@@ -387,6 +387,7 @@ async def follow_user(
     if existing:
         was_pending = existing.status == FOLLOW_PENDING
         await db.delete(existing)
+        await withdraw_notification(db, user_id, user.id, ("follow", "follow_request"))
         await db.commit()
         return FollowStatusResponse(following=False, status="cancelled" if was_pending else "none")
 

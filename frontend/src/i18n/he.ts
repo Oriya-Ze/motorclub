@@ -1432,6 +1432,8 @@ const he = {
     works: "עבודות",
     noWorks: "עדיין אין רכבים שתויגו לעסק",
     worksHint: "כשבעל רכב מתייג את העסק בשדרוג, הוא יופיע כאן",
+    vehicles: "רכבים",
+    noVehicles: "לעסק עדיין אין רכבים",
     writeReview: "כתוב ביקורת",
     reviewPlaceholder: "ספר על החוויה שלך...",
     submitReview: "שלח ביקורת",

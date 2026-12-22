@@ -2,7 +2,8 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import String, cast, func, or_, select
+from sqlalchemy import String, and_, cast, delete, exists, func, not_, or_, select
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -11,7 +12,7 @@ from app.services.blocks import TEAM_NOTIFICATIONS, is_blocked, not_blocked
 from app.services.visibility import can_view_profile_content, viewable_owner, viewable_owner_ids
 from app.media.image_assets import build_image_media_map, public_image_key
 from app.media.video_assets import build_video_media_map
-from app.models import Notification, Post, Story, User, Vehicle
+from app.models import Comment, Conversation, Group, Notification, Post, Product, Story, User, Vehicle
 from app.schemas import NotificationResponse, StoryCreate, StoryResponse
 from app.services.post_moderation import publicly_visible
 from app.services.vehicle_brands import canonical_make
@@ -46,6 +47,45 @@ def _not_from_blocked(user_id: uuid.UUID):
     )
 
 
+_UUID = "[0-9a-fA-F-]{36}"
+# Where a notification leads, and what has to still exist for it to open: the pattern holds the id as its group.
+_TARGETS = (
+    ("^/posts/(" + _UUID + ")", Post),
+    ("[?&]comment=(" + _UUID + ")", Comment),
+    ("^/groups/(" + _UUID + ")", Group),
+    ("^/vehicles/(" + _UUID + ")", Vehicle),
+    ("^/marketplace[?]product=(" + _UUID + ")", Product),
+    ("^/messages/(" + _UUID + ")", Conversation),
+)
+
+
+def _target_exists():
+    """A notification whose post, comment, group, vehicle, product or conversation was deleted would open on
+    «not found»: the bell leaves it out, and so does the unread count. Whatever deleted it (the member, the team,
+    a cascade, a deleted account), nothing has to remember to clean up."""
+    gone = [
+        and_(
+            Notification.link.op("~")(pattern),
+            not_(exists().where(model.id == cast(func.substring(Notification.link, pattern), PG_UUID(as_uuid=True)))),
+        )
+        for pattern, model in _TARGETS
+    ]
+    return or_(Notification.link.is_(None), not_(or_(*gone)))
+
+
+async def withdraw_notification(
+    db: AsyncSession, user_id: uuid.UUID, actor_id: uuid.UUID, types: tuple[str, ...], link: str | None = None
+) -> None:
+    """Undoing an action (unlike, unfollow, a cancelled request) takes back the notification it sent, so doing it
+    again does not stack a second one, and the bell never says someone follows who no longer does."""
+    query = delete(Notification).where(
+        Notification.user_id == user_id, Notification.actor_id == actor_id, Notification.type.in_(types)
+    )
+    if link is not None:
+        query = query.where(Notification.link == link)
+    await db.execute(query)
+
+
 @notifications_router.get("", response_model=list[NotificationResponse])
 async def list_notifications(
     db: AsyncSession = Depends(get_db),
@@ -53,7 +93,7 @@ async def list_notifications(
 ):
     result = await db.execute(
         select(Notification)
-        .where(Notification.user_id == user.id, _not_from_blocked(user.id))
+        .where(Notification.user_id == user.id, _not_from_blocked(user.id), _target_exists())
         .order_by(Notification.created_at.desc())
         .limit(50)
     )
@@ -75,7 +115,7 @@ async def list_notifications(
 async def unread_count(db: AsyncSession = Depends(get_db), user: User = Depends(get_user_model)):
     count = await db.scalar(
         select(func.count()).select_from(Notification).where(
-            Notification.user_id == user.id, Notification.is_read == False, _not_from_blocked(user.id)
+            Notification.user_id == user.id, Notification.is_read == False, _not_from_blocked(user.id), _target_exists()
         )
     )
     return {"count": count or 0}

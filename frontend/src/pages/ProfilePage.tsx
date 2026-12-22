@@ -2,7 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import { Ban, Bookmark, Car, ChevronLeft, Flag, Mail, Package, Plus, User as UserIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMessagesPanelOptional } from "@/components/MessagesPanel";
 import { toast } from "sonner";
 import AddVehicleForm from "@/components/AddVehicleForm";
@@ -13,6 +13,7 @@ import LoadMore from "@/components/LoadMore";
 import MyProducts from "@/components/MyProducts";
 import NotFound from "@/components/NotFound";
 import OverflowMenu from "@/components/OverflowMenu";
+import ProductCard from "@/components/ProductCard";
 import ProductDetailModal from "@/components/ProductDetailModal";
 import SavedProducts from "@/components/SavedProducts";
 import ProfilePostGrid from "@/components/ProfilePostGrid";
@@ -32,7 +33,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useRequireAccount } from "@/components/GuestPrompt";
 import { api, Post, Product, Vehicle } from "@/lib/api";
 import { getBusinessProfilePath } from "@/lib/businessProfile";
-import { allPosts, isNotFound, postCount, userPosts } from "@/lib/pagedQueries";
+import { allPosts, allProducts, isNotFound, postCount, shopProducts, userPosts } from "@/lib/pagedQueries";
 import { usePageTitle } from "@/lib/pageTitle";
 import { cn, displayName, formatHandle } from "@/lib/utils";
 
@@ -61,6 +62,17 @@ export default function ProfilePage() {
 
   const profileUserId = userId ?? authUser?.id;
   const isOwnProfile = Boolean(authUser && profileUserId === authUser.id);
+  // On someone else's profile «saved» is not theirs to show, and «products» is what they sell in the shop.
+  const shownTab: Tab = !isOwnProfile && tab === "saved" ? "posts" : tab;
+
+  // What a member sells, as the shop shows it; a visitor gets the tab only when there is something to see.
+  const sellerList = useInfiniteQuery({
+    ...shopProducts({ businessId: profileUserId }),
+    enabled: Boolean(profileUserId) && !isOwnProfile,
+  });
+  const sellerProducts = allProducts(sellerList.data);
+  const sells = sellerProducts.length > 0;
+  const navigate = useNavigate();
   const [reporting, setReporting] = useState(false);
   const [blocking, setBlocking] = useState(false);
 
@@ -148,10 +160,17 @@ export default function ProfilePage() {
     ...(isOwnProfile ? [{ id: "saved" as Tab, label: t("savedPosts") }] : []),
     { id: "garage", label: isOwnProfile ? t("garage.myGarage") : t("garage.tools") },
     // "My products" lives here, with the member's other things, instead of above the shop.
-    ...(isOwnProfile ? [{ id: "products" as Tab, label: t("profilePage.products") }] : []),
+    ...(isOwnProfile
+      ? [{ id: "products" as Tab, label: t("profilePage.products") }]
+      : sells || tab === "products" ? [{ id: "products" as Tab, label: t("businessProfile.products") }] : []),
   ];
 
-  const loading = tab === "posts" ? postList.isPending : tab === "saved" ? savedLoading : tab === "garage" ? garageLoading : false;
+  const loading =
+    shownTab === "posts" ? postList.isPending
+    : shownTab === "saved" ? savedLoading
+    : shownTab === "garage" ? garageLoading
+    : shownTab === "products" && !isOwnProfile ? sellerList.isPending
+    : false;
 
   return (
     <div className="mx-auto max-w-lg space-y-4 lg:grid lg:max-w-5xl lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
@@ -285,11 +304,11 @@ export default function ProfilePage() {
             key={id}
             type="button"
             role="tab"
-            aria-selected={tab === id}
+            aria-selected={shownTab === id}
             onClick={() => setTab(id)}
             className={cn(
               "flex-1 min-h-11 whitespace-nowrap rounded-xl px-1.5 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5",
-              tab === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+              shownTab === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
             )}
           >
             {/* Icons only where the four labels have room beside them. */}
@@ -339,9 +358,32 @@ export default function ProfilePage() {
             </button>
           )}
         </div>
-      ) : tab === "products" ? (
+      ) : tab === "products" && isOwnProfile ? (
         <MyProducts />
-      ) : tab === "saved" ? (
+      ) : tab === "products" ? (
+        sellerList.isError && !sells ? (
+          <LoadError onRetry={() => void sellerList.refetch()} />
+        ) : !sells ? (
+          <div className="text-center py-12 text-muted-foreground">{t("noProducts")}</div>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {sellerProducts.map((product) => (
+                <button
+                  key={product.id}
+                  type="button"
+                  // A vehicle for sale opens its card, as in the shop.
+                  onClick={() => (product.vehicle_id ? navigate(`/vehicles/${product.vehicle_id}`) : setOpenProduct(product))}
+                  className="h-full min-w-0 text-start rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                >
+                  <ProductCard product={product} className="h-full" />
+                </button>
+              ))}
+            </div>
+            <LoadMore list={sellerList} />
+          </>
+        )
+      ) : shownTab === "saved" ? (
         <div className="space-y-5">
           {(savedPostsFailed || savedProductsFailed) && (
             <LoadError

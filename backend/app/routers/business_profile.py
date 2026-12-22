@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.media.image_assets import build_image_media_map, public_image_key
-from app.deps import get_current_user, get_optional_user_model, get_user_model, load_users, user_to_public
+from app.deps import get_optional_user_model, get_user_model, load_users, user_to_public
 from app.models import BusinessReview, BusinessService, BusinessView, User, Vehicle
 from app.schemas import (
     BusinessAnalyticsResponse,
@@ -178,7 +178,6 @@ async def list_business_works(
     user_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
     viewer: User | None = Depends(get_optional_user_model),
-    _=Depends(get_current_user),
 ):
     await active_business(db, user_id, viewer)
     shop_id = str(user_id)
