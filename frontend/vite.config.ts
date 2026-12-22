@@ -8,6 +8,20 @@ export default defineConfig(({ mode }) => ({
   build: { outDir: mode === "app" ? "dist-app" : "dist" },
   plugins: [
     react(),
+    {
+      // In the app the page keeps the phone's width. iOS enlarges the page when a field with text under 16px is touched,
+      // and inside an app nothing brings it back, so the screen stayed wider than the phone after typing.
+      name: "app-viewport",
+      transformIndexHtml: (html) => {
+        if (mode !== "app") return html;
+        const site = 'content="width=device-width, initial-scale=1.0, viewport-fit=cover"';
+        if (!html.includes(site)) throw new Error("app-viewport: index.html's viewport changed; update vite.config.ts");
+        return html.replace(
+          site,
+          'content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"',
+        );
+      },
+    },
     VitePWA({
       disable: mode === "app",
       registerType: "autoUpdate",
