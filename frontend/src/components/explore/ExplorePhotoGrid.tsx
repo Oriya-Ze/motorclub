@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import Avatar from "@/components/Avatar";
 import EmptyState from "@/components/EmptyState";
+import StoredImage from "@/components/StoredImage";
 import { ExplorePhotoGridSkeleton } from "@/components/Skeleton";
 import { Button } from "@/components/ui/Button";
 import { User } from "@/lib/api";
@@ -81,12 +82,24 @@ export default function ExplorePhotoGrid({
               to={`/posts/${post.id}`}
               className="group relative aspect-square bg-asphalt rounded-xl overflow-hidden ring-1 ring-border/40"
             >
-              <img
-                src={mediaUrl(src)}
-                alt=""
-                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                loading="lazy"
-              />
+              {post.image_urls?.[0] ? (
+                // The original is deleted once processed: StoredImage loads the processed copies, and the original only in local development.
+                <StoredImage
+                  sourceKey={post.image_urls[0]}
+                  preferredKey={post.thumbnail}
+                  fit="cover"
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                />
+              ) : (
+                <img
+                  src={mediaUrl(src)}
+                  alt=""
+                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  loading="lazy"
+                />
+              )}
               {post.author && (
                 <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/70 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200">
                   <div className="flex items-center gap-1.5 min-w-0">

@@ -108,7 +108,10 @@ export default function ExplorePage() {
   if (shopPath) return <Navigate to={shopPath} replace />;
 
   if (tag) {
-    const imagePosts = tagPosts.filter((p) => p.image_urls?.[0]);
+    // A post's original image is deleted once it is processed, so each tile shows the processed copy.
+    const imagePosts = tagPosts
+      .filter((p) => p.image_urls?.[0])
+      .map((p) => ({ ...p, thumbnail: pickStoredImageUrl(p.image_urls?.[0], p.image_media, "feed") || undefined }));
     const postCountLabel =
       tagPosts.length === 1
         ? t("exploreTagPosts_one")
