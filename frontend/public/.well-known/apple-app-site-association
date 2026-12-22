@@ -1,0 +1,16 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["6292LH6748.il.co.motorclub.app"],
+        "components": [
+          { "/": "/", "exclude": true, "comment": "The home page: Cognito's sign-out returns there on the way to Google or Apple" },
+          { "/": "/auth/*", "exclude": true, "comment": "Sign-in, including the app's own in the system sheet" },
+          { "/": "/admin/*", "exclude": true, "comment": "The team console stays in the browser" },
+          { "/": "/unsubscribe/*", "exclude": true, "comment": "Links from emails that must work without signing in" },
+          { "/": "/*" }
+        ]
+      }
+    ]
+  }
+}

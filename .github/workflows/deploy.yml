@@ -238,7 +238,7 @@ jobs:
           # Logos, landing photos and icons keep their names; a day of caching, then a check.
           aws s3 cp frontend/dist "s3://$FRONTEND_BUCKET" --recursive --only-show-errors --exclude "assets/*" \
             --exclude "index.html" --exclude "sw.js" --exclude "sw-redirect.js" --exclude "registerSW.js" --exclude "workbox-*.js" \
-            --exclude "manifest.json" --exclude "manifest.webmanifest" \
+            --exclude "manifest.json" --exclude "manifest.webmanifest" --exclude ".well-known/*" \
             --cache-control "public, max-age=86400"
           # The page and the service worker: browsers check them on every visit, so a deploy shows up at once, and
           # CloudFront answers that check from the edge (s-maxage) because the invalidation below clears it on deploy.
@@ -246,6 +246,10 @@ jobs:
             --include "index.html" --include "sw.js" --include "sw-redirect.js" --include "registerSW.js" --include "workbox-*.js" \
             --include "manifest.json" --include "manifest.webmanifest" \
             --cache-control "public, max-age=0, must-revalidate, s-maxage=86400"
+          # Which links open the iPhone app. Apple reads it through its own CDN, wants JSON, and the name has no extension.
+          aws s3 cp frontend/dist/.well-known/apple-app-site-association \
+            "s3://$FRONTEND_BUCKET/.well-known/apple-app-site-association" --only-show-errors \
+            --content-type "application/json" --cache-control "public, max-age=3600"
 
       - name: Invalidate CDN
         run: |

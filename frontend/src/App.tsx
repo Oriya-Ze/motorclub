@@ -17,6 +17,7 @@ import { IS_APP } from "@/lib/appShell";
 
 // The iPhone app's pushes. A constant per build, so the website's files never include the plugin.
 const AppPush = IS_APP ? lazy(() => import("@/components/AppPush")) : null;
+const AppLinks = IS_APP ? lazy(() => import("@/components/AppLinks")) : null;
 const AuthPage = lazy(pageLoaders.auth);
 const AppSignInStart = lazy(() => pageLoaders.appSignIn().then((m) => ({ default: m.AppSignInStart })));
 const AppSignInDone = lazy(() => pageLoaders.appSignIn().then((m) => ({ default: m.AppSignInDone })));
@@ -125,6 +126,7 @@ export default function App() {
       <AccountSetupGate />
       <AppSignInGate />
       {AppPush && <AppPush />}
+      {AppLinks && <AppLinks />}
       <RouteTitle />
       <ScrollToTop />
       <Routes>
