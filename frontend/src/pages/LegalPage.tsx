@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
-import { legalContent } from "@/content/legal";
+import { legalContent, legalLanguage } from "@/content/legal";
 
 type LegalLocationState = {
   returnTo?: string;
@@ -36,7 +36,7 @@ export function LegalPage({ type }: { type: "privacy" | "terms" }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  const lang = i18n.language === "en" ? "en" : "he";
+  const lang = legalLanguage(i18n.language);
   const doc = legalContent[lang][type];
   const title = type === "privacy" ? t("privacyPolicy") : t("termsOfService");
   const returnTo = (location.state as LegalLocationState | null)?.returnTo ?? "/auth";
@@ -65,11 +65,11 @@ export function LegalPage({ type }: { type: "privacy" | "terms" }) {
           <div>
             <h1 className="text-2xl font-bold mb-2">{title}</h1>
             <p className="text-sm text-muted-foreground">
-              {lang === "he" ? "עודכן לאחרונה:" : "Last updated:"} {doc.lastUpdated}
+              {lang === "he" ? "עודכן לאחרונה:" : lang === "ar" ? "آخر تحديث:" : "Last updated:"} {doc.lastUpdated}
             </p>
           </div>
 
-          <p className="text-muted-foreground leading-relaxed">{doc.intro}</p>
+          <p className="text-muted-foreground leading-relaxed">{renderParagraph(doc.intro)}</p>
 
           {doc.sections.map((section) => (
             <section key={section.title} id={section.id} className="space-y-2">

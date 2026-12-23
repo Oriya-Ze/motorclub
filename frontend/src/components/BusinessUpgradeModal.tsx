@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import BusinessCategoryFields from "@/components/BusinessCategoryFields";
-import { legalContent } from "@/content/legal";
+import { legalContent, legalLanguage } from "@/content/legal";
 import type { BusinessEntity, BusinessType, BusinessUpgradeFormData } from "@/lib/businessTypes";
 import { digitsOnly, isDialable, PHONE_MAX_DIGITS, REGISTRATION_DIGITS } from "@/lib/numericInput";
 
@@ -39,7 +39,7 @@ export default function BusinessUpgradeModal({
   const [entity, setEntity] = useState<BusinessEntity | "">("");
   const [errors, setErrors] = useState<{ types?: string; entity?: string; terms?: string; phone?: string; contactPhone?: string }>({});
   const [acceptedTerms, setAcceptedTerms] = useState(false);
-  const businessTerms = legalContent[i18n.language === "en" ? "en" : "he"].terms.sections.find((section) => section.id === "business-terms");
+  const businessTerms = legalContent[legalLanguage(i18n.language)].terms.sections.find((section) => section.id === "business-terms");
   const id = useId();
   const firstFieldRef = useRef<HTMLInputElement>(null);
   // The parent passes a new function on every render; reading it from a ref keeps the effect from re-running and moving focus.
