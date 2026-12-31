@@ -6,7 +6,6 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import Avatar from "@/components/Avatar";
-import BlockDialog from "@/components/BlockDialog";
 import EmojiPicker, { insertEmoji } from "@/components/EmojiPicker";
 import MentionInput from "@/components/MentionInput";
 import PostMediaCarousel from "@/components/PostMediaCarousel";
@@ -472,7 +471,7 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
                       }}
                     >
                       <Ban className="w-4 h-4 shrink-0" aria-hidden />
-                      <span className="max-w-[14rem] truncate">{t("blocks.actionName", { name: displayName(post.author) })}</span>
+                      {t("reports.reportAndBlock")}
                     </button>
                   </>
                 )}
@@ -619,7 +618,12 @@ function PostCard({ post, onDeleted, variant = "feed", focusCommentId }: PostCar
       {reportingComment && <ReportDialog targetType="comment" targetId={reportingComment} onClose={() => setReportingComment(null)} />}
       {blocking && (
         // On the post's own page there is nothing left to show, so it closes like a deleted post.
-        <BlockDialog member={post.author} onClose={() => setBlocking(false)} onBlocked={variant === "detail" ? onDeleted : undefined} />
+        <ReportDialog
+          targetType="post"
+          targetId={post.id}
+          onClose={() => setBlocking(false)}
+          block={{ member: post.author, onBlocked: variant === "detail" ? onDeleted : undefined }}
+        />
       )}
     </>
   );

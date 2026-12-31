@@ -1148,6 +1148,10 @@ const en = {
     listEmpty: "You have not blocked anyone.",
   },
   reports: {
+    reportAndBlock: "Report and block",
+    titleBlock: "Report and block {{name}}",
+    submitBlock: "Report and block",
+    sentBlocked: "Report sent, and {{name}} is blocked",
     own: "You can't report something you wrote",
     commentBy: "Report {{name}}'s comment",
     messageBy: "Report {{name}}'s message",

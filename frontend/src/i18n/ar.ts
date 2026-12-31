@@ -1200,6 +1200,10 @@ const ar = {
     "listEmpty": "لم تحظر أحدًا.",
   },
   "reports": {
+    "reportAndBlock": "إبلاغ وحظر",
+    "titleBlock": "الإبلاغ عن {{name}} وحظره",
+    "submitBlock": "إبلاغ وحظر",
+    "sentBlocked": "تم إرسال البلاغ وحظر {{name}}",
     "own": "لا يمكنك الإبلاغ عن محتوى كتبته بنفسك",
     "commentBy": "الإبلاغ عن تعليق {{name}}",
     "messageBy": "الإبلاغ عن رسالة {{name}}",

@@ -5,7 +5,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
 import { useDialog } from "@/hooks/useDialog";
 import { dateLocale } from "@/i18n";
-import { api } from "@/lib/api";
+import { api, type User } from "@/lib/api";
+import { refreshAfterBlock } from "@/lib/blockCache";
+import { displayName } from "@/lib/utils";
 
 const REASONS = ["spam", "harassment", "sexual_or_violence", "impersonation", "fraud", "irrelevant"] as const;
 /** A vehicle card is reported for its content only; the server accepts just these two. */
@@ -28,10 +30,13 @@ export default function ReportDialog({
   targetType,
   targetId,
   onClose,
+  block,
 }: {
   targetType: ReportTarget;
   targetId: string;
   onClose: () => void;
+  /** «Report and block»: the same report, then the author is blocked, which takes them out of every list at once. */
+  block?: { member: Pick<User, "id" | "full_name" | "username">; onBlocked?: () => void };
 }) {
   const { t, i18n } = useTranslation();
   const dialogRef = useDialog(true, onClose);
@@ -50,6 +55,24 @@ export default function ReportDialog({
   });
   const already = mine.data?.reported ? mine.data : null;
   const stillOpen = already && (already.status === "new" || already.status === "reviewing");
+  const blockName = block ? displayName(block.member) : "";
+  const blockAuthor = async () => {
+    if (!block) return;
+    await api.blockUser(block.member.id);
+    onClose();
+    block.onBlocked?.();
+    refreshAfterBlock(queryClient, block.member.id, true);
+  };
+  const blockOnly = async () => {
+    setPending(true);
+    try {
+      await blockAuthor();
+      toast.success(t("blocks.done", { name: blockName }));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("error"));
+      setPending(false);
+    }
+  };
   const refreshLists = () => {
     for (const key of [["posts"], ["explore-posts"], ["explore-search"], ["my-report", targetType, targetId]]) {
       void queryClient.invalidateQueries({ queryKey: key });
@@ -79,8 +102,13 @@ export default function ReportDialog({
         target_id: targetId,
         reason,
         details: details.trim() || undefined,
-        hide_post: isPost && hidePost,
+        hide_post: isPost && (hidePost || Boolean(block)),
       });
+      if (block) {
+        await blockAuthor();
+        toast.success(t("reports.sentBlocked", { name: blockName }));
+        return;
+      }
       if (isPost && hidePost) {
         // The lists that leave hidden posts out are fetched again, so the post goes away right now.
         refreshLists();
@@ -101,7 +129,7 @@ export default function ReportDialog({
     <div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[250] flex items-end justify-center p-4 outline-none sm:items-center" role="dialog" aria-modal="true" aria-labelledby="report-title">
       <button type="button" className="absolute inset-0 bg-black/60" aria-label={t("composer.close")} onClick={onClose} />
       <div className="relative w-full max-w-md space-y-3 rounded-2xl border border-border bg-card p-4">
-        <h2 id="report-title" className="text-lg font-semibold">{t("reports.title")}</h2>
+        <h2 id="report-title" className="text-lg font-semibold">{block ? t("reports.titleBlock", { name: blockName }) : t("reports.title")}</h2>
         {mine.isLoading ? (
           <p className="text-sm text-muted-foreground" role="status">{t("loading")}</p>
         ) : already ? (
@@ -116,7 +144,12 @@ export default function ReportDialog({
             {isPost && already.hidden && <p className="text-sm text-muted-foreground">{t("reports.hiddenAlready")}</p>}
             <div className="flex gap-2">
               <Button type="button" variant="ghost" onClick={onClose}>{t("reports.close")}</Button>
-              {isPost && stillOpen && !already.hidden && (
+              {block && (
+                <Button type="button" variant="destructive" className="!shadow-none" disabled={pending} onClick={() => void blockOnly()}>
+                  {t("blocks.actionName", { name: blockName })}
+                </Button>
+              )}
+              {!block && isPost && stillOpen && !already.hidden && (
                 <Button type="button" className="!shadow-none" disabled={pending} onClick={() => void hideOnly()}>
                   {t("reports.hideNow")}
                 </Button>
@@ -136,7 +169,13 @@ export default function ReportDialog({
         {(targetType === "message" || targetType === "group_message") && (
           <p className="text-xs text-muted-foreground">{t("reports.messageHint")}</p>
         )}
-        {isPost && (
+        {block && (
+          <div className="space-y-2 rounded-xl border border-border bg-muted/30 p-3 text-sm text-muted-foreground">
+            <p>{t("blocks.body")}</p>
+            <p>{t("blocks.quiet", { tab: t("settingsTabs.preferences") })}</p>
+          </div>
+        )}
+        {isPost && !block && (
           <label className="flex items-start gap-2 text-sm">
             <input
               type="checkbox"
@@ -153,8 +192,8 @@ export default function ReportDialog({
         )}
         <div className="flex gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>{t("crop.cancel")}</Button>
-          <Button type="button" className="!shadow-none" disabled={pending} onClick={() => void submit()}>
-            {pending ? t("reports.sending") : t("reports.submit")}
+          <Button type="button" variant={block ? "destructive" : "default"} className="!shadow-none" disabled={pending} onClick={() => void submit()}>
+            {pending ? t("reports.sending") : block ? t("reports.submitBlock") : t("reports.submit")}
           </Button>
         </div>
         </>

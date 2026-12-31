@@ -1156,6 +1156,10 @@ const he = {
     listEmpty: "לא חסמת אף אחד.",
   },
   reports: {
+    reportAndBlock: "דיווח וחסימה",
+    titleBlock: "דיווח וחסימה של {{name}}",
+    submitBlock: "דיווח וחסימה",
+    sentBlocked: "הדיווח נשלח ו{{name}} נחסם/ה",
     own: "אי אפשר לדווח על תוכן שכתבתם בעצמכם",
     commentBy: "דיווח על התגובה של {{name}}",
     messageBy: "דיווח על ההודעה של {{name}}",
