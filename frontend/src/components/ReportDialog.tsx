@@ -73,7 +73,16 @@ export default function ReportDialog({
       setPending(false);
     }
   };
+  // A hidden post leaves the lists on screen now; the refetch that follows confirms it from the server.
+  const dropPost = () => {
+    queryClient.setQueriesData<{ pages: { id: string }[][]; pageParams: unknown[] }>({ queryKey: ["posts"] }, (data) =>
+      data && Array.isArray(data.pages)
+        ? { ...data, pages: data.pages.map((page) => (Array.isArray(page) ? page.filter((post) => post.id !== targetId) : page)) }
+        : data,
+    );
+  };
   const refreshLists = () => {
+    if (isPost) dropPost();
     for (const key of [["posts"], ["explore-posts"], ["explore-search"], ["my-report", targetType, targetId]]) {
       void queryClient.invalidateQueries({ queryKey: key });
     }
