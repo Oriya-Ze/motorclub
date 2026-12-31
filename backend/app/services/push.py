@@ -44,6 +44,8 @@ SWITCHES = {
 }
 # What the club's staff decided about the member's own account or content. Rare, so always sent.
 FROM_THE_TEAM = {"business_upgrade_approved", "business_upgrade_rejected", "product_review", "moderation", "vehicle_removed"}
+# A new report, to the team: the terms promise to act on it within 24 hours. Worded in Hebrew, like the console.
+FROM_THE_TEAM |= {"report_new"}
 PUSHED = set(SWITCHES) | FROM_THE_TEAM
 
 # The same words as the notifications page (frontend/src/i18n), so the phone and the app agree.

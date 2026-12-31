@@ -22,6 +22,7 @@ from app.schemas import (
     UserPublic,
 )
 from app.services.blocks import block_member, block_side, blocked_members, is_blocked, not_blocked, unblock_member
+from app.services.report_alerts import report_block
 from app.services.business_upgrade import get_latest_request, submit_business_upgrade_request
 from app.services.phone import require_dialable_phone
 from app.services.visibility import can_view_profile_content, viewable_owner
@@ -111,6 +112,9 @@ async def block_user(user_id: uuid.UUID, db: AsyncSession = Depends(get_db), use
     if not await db.get(User, user_id):
         raise HTTPException(status_code=404, detail="User not found")
     await block_member(db, user.id, user_id)
+    # Apple's rule 1.2: a block also tells the team, which sees it with the reports.
+    await report_block(db, user.id, user_id)
+    await db.commit()
     return {"blocked": True}
 
 

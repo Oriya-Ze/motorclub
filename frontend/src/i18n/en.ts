@@ -1135,7 +1135,7 @@ const en = {
     actionName: "Block {{name}}",
     title: "Block {{name}}?",
     body: "You will no longer see each other's profile, posts, stories, vehicles, products or comments, and neither of you can message or follow the other. If you follow each other, that ends.",
-    quiet: "They are not told. You can undo this at any time in Settings, under “{{tab}}”.",
+    quiet: "They are not told, and the MotorClub team gets a report and will review the account. You can undo this at any time in Settings, under “{{tab}}”.",
     working: "Blocking…",
     done: "{{name}} is blocked",
     undo: "Unblock",
@@ -1264,6 +1264,8 @@ const en = {
   agreeTerms: "I agree to the",
   appSignIn: {
     title: "Welcome to MotorClub",
+    agree: "I have read and agree to the <terms>Terms of Use</terms> and the <privacy>Privacy Policy</privacy>. There is no tolerance for objectionable content or abusive users.",
+    agreeFirst: "To continue, agree to the Terms of Use.",
     sheetHint: "Signing in and joining open in a secure window of our site, also with Google and Apple.",
     returning: "You're signed in",
     open: "Back to the app",

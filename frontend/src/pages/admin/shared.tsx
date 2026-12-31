@@ -153,6 +153,7 @@ export const REPORT_REASONS: Record<string, string> = {
   fraud: "חשד להונאה",
   irrelevant: "תוכן לא רלוונטי",
   wrong_info: "מידע שגוי",
+  blocked: "חסימה (חבר חסם את החשבון)",
 };
 
 export const TARGET_LABELS: Record<string, string> = {

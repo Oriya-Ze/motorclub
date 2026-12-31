@@ -127,7 +127,7 @@ export const legalContent: Record<LegalLanguage, LegalContent> = {
       ],
     },
     terms: {
-      lastUpdated: "23 בדצמבר 2026",
+      lastUpdated: "30 בדצמבר 2026",
       intro:
         "ברוכים הבאים ל־MotorClub IL, שמופעלת על ידי הנהלת MotorClub (\"הנהלת האתר\", \"אנחנו\"). השימוש באתר ובאפליקציה כפוף לתנאים אלה ול[מדיניות הפרטיות](/privacy-policy). אם אינך מסכים/ה, אל תשתמש/י בשירות.",
       sections: [
@@ -143,7 +143,7 @@ export const legalContent: Record<LegalLanguage, LegalContent> = {
           title: "כללי הקהילה",
           paragraphs: [
             "אין לפרסם תוכן מיני, אלימות גרפית או סמלי שנאה.",
-            "אין סובלנות לתוכן פוגעני או למשתמשים פוגעניים. אפשר לדווח על פוסט, סטורי, תגובה, הודעה, נושא בפורום, ביקורת או כלי, ולחסום כל משתמש. נבדוק דיווחים בהקדם האפשרי, נסיר תוכן שמפר את הכללים, ורשאים להשעות או לחסום את מי שפרסם אותו.",
+            "אין סובלנות לתוכן פוגעני או למשתמשים פוגעניים. אפשר לדווח על פוסט, סטורי, תגובה, הודעה, נושא בפורום, ביקורת או כלי, ולחסום כל משתמש. חסימה של משתמש מעבירה דיווח עליו גם לצוות. נטפל בכל דיווח תוך 24 שעות: תוכן שמפר את הכללים יוסר, ומי שפרסם אותו יורחק מהשירות, באופן זמני או לצמיתות.",
             "פרסום תכנים ושיתופם באתר ובאפליקציה, ככל שיהיו, נתונים לשיקול דעתה הבלעדי של הנהלת האתר.",
             "כל משתמש/ת אחראי/ת לשימוש שלו/ה באתר ובאפליקציה. במידה המרבית המותרת לפי דין, הנהלת האתר אינה אחראית לנזק שנגרם משימוש לא הגון של משתמשים אחרים.",
             "חלק מהחשבונות בקהילה מופעלים על ידי הנהלת MotorClub, ומפרסמים פוסטים, תגובות ולייקים כדי להעשיר את הקהילה.",
@@ -329,7 +329,7 @@ export const legalContent: Record<LegalLanguage, LegalContent> = {
       ],
     },
     terms: {
-      lastUpdated: "December 23, 2026",
+      lastUpdated: "December 30, 2026",
       intro:
         "Welcome to MotorClub IL, operated by MotorClub management (\"the site's management\", \"we\"). Your use of the site and the app is subject to these terms and to the [privacy policy](/privacy-policy). If you do not agree, do not use the service.",
       sections: [
@@ -345,7 +345,7 @@ export const legalContent: Record<LegalLanguage, LegalContent> = {
           title: "Community rules",
           paragraphs: [
             "Do not publish sexual content, graphic violence, or hate symbols.",
-            "There is no tolerance for objectionable content or abusive users. You can report a post, story, comment, message, forum topic, review or vehicle, and block any user. We will review reports as soon as possible, remove content that breaks the rules, and may suspend or block whoever posted it.",
+            "There is no tolerance for objectionable content or abusive users. You can report a post, story, comment, message, forum topic, review or vehicle, and block any user. Blocking a user also reports them to our team. We act on every report within 24 hours: content that breaks the rules is removed, and whoever posted it is removed from the service, temporarily or permanently.",
             "Publishing and sharing any content on the site and in the app is at the sole discretion of the site's management.",
             "Each user is responsible for their own use of the site and the app. To the fullest extent permitted by law, the site's management is not liable for harm caused by improper use by other users.",
             "Some accounts in the community are operated by MotorClub management, and publish posts, comments and likes to enrich the community.",
@@ -531,7 +531,7 @@ export const legalContent: Record<LegalLanguage, LegalContent> = {
       ],
     },
     terms: {
-      lastUpdated: "23 ديسمبر 2026",
+      lastUpdated: "30 ديسمبر 2026",
       intro:
         "مرحباً بك في MotorClub IL، التي تديرها إدارة MotorClub (\"إدارة الموقع\"، \"نحن\"). يخضع استخدامك للموقع وللتطبيق لهذه الشروط ول[سياسة الخصوصية](/privacy-policy). إذا كنت لا توافق عليها، فلا تستخدم الخدمة.",
       sections: [
@@ -547,7 +547,7 @@ export const legalContent: Record<LegalLanguage, LegalContent> = {
           title: "قواعد المجتمع",
           paragraphs: [
             "يُمنع نشر محتوى جنسي أو عنف صادم أو رموز كراهية.",
-            "لا تساهل مع المحتوى المسيء أو المستخدمين المسيئين. يمكنك الإبلاغ عن منشور أو قصة أو تعليق أو رسالة أو موضوع في المنتدى أو تقييم أو مركبة، وحظر أي مستخدم. سنراجع البلاغات في أقرب وقت ممكن، ونزيل المحتوى المخالف للقواعد، ويحق لنا تعليق أو حظر من نشره.",
+            "لا تساهل مع المحتوى المسيء أو المستخدمين المسيئين. يمكنك الإبلاغ عن منشور أو قصة أو تعليق أو رسالة أو موضوع في المنتدى أو تقييم أو مركبة، وحظر أي مستخدم. حظر مستخدم يُرسل بلاغًا عنه إلى فريقنا أيضًا. نتعامل مع كل بلاغ خلال 24 ساعة: يُزال المحتوى المخالف للقواعد، ويُبعَد من نشره عن الخدمة مؤقتًا أو نهائيًا.",
             "يخضع نشر المحتوى ومشاركته في الموقع والتطبيق، أياً كان، للتقدير الحصري لإدارة الموقع.",
             "كل مستخدم مسؤول عن استخدامه للموقع والتطبيق. إلى أقصى حد يسمح به القانون، لا تتحمل إدارة الموقع المسؤولية عن ضرر ناتج عن استخدام غير لائق من قِبل مستخدمين آخرين.",
             "بعض الحسابات في المجتمع تديرها إدارة MotorClub، وتنشر منشورات وتعليقات وإعجابات لإثراء المجتمع.",

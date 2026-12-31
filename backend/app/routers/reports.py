@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.deps import get_user_model
 from app.models import ContentReport, HiddenPost, Post, Product, User, Vehicle
+from app.services.report_alerts import alert_staff
 from app.services.reported_content import KINDS, author_id, reportable
 
 router = APIRouter(prefix="/reports", tags=["reports"])
@@ -111,6 +112,8 @@ async def create_report(
         status="new",
     )
     db.add(report)
+    await db.flush()
+    await alert_staff(db, report)
     await db.commit()
     await db.refresh(report)
     return {"id": str(report.id), "status": report.status, "duplicate": False}
